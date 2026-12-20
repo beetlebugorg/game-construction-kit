@@ -140,6 +140,41 @@ The NES backend of ztcl would make a game script for the NES in Tcl, as `ztcl c6
 
 Until then, the NES export of gamekit writes the CHR, and the game code comes from the agent in 6502 assembly or C, built by a tool of the person.
 
+## First person
+
+gamekit makes 3 types of game: a side scroller, a game of top-down rooms, and a first person game. The first run asks among the 3, with a big picture button for each; the New menu of the Levels tab offers the 3; the README, the guide, and the docs say 3 game types; and each type has a demo starter. The first person demo comes with part 1.
+
+### The level kind `firstperson`
+
+- The map is a grid of cells, `width` x `height`, with one layer `walls`: a row of tile keys for each row of cells, `.` for a free cell. The key of a wall names its texture in the tile set of the level.
+- The objects: `spawn` (the start, with `dir`: north, east, south, or west), `door` (a wall cell that opens; `locked` and the `key` it needs), `key`, `enemy`, and `coin`, with the settings of the object types.
+- The textures are the tiles of the tile set: 8 x 8 for a C64 character set, 16 x 16 in the preview of other sets, in the colors of the target. The Sprites tab paints them, as it paints the tiles of the other kinds.
+
+### Part 1: the level kind, the editor, the 3D view, and the tests
+
+| Piece | What |
+|---|---|
+| The model | `gk::level::new firstperson`, the check (a closed map, one spawn, the doors in a wall line, the keys of the locked doors), `describe` of a wall cell with its face, and the maze maker `gk::level::maze d x y w h key seed` (a depth-first maze with a seed, so a test gets the same maze). |
+| The raycaster | `src/level/raycast.zig`, written for gamekit: a DDA walk of the grid for each column, the distance at right angles to the view (no fish eye), the side of the hit, and the column of the texture; the objects as sprites that face the view, behind a depth buffer. `gamekit::ray render` fills an RGBA picture; `gamekit::ray hit` gives the cell and the face under a pixel. Unit tests in Zig. |
+| The editor | The map top-down on the left, as the other kinds; the 3D view on the right, at 320 x 200, twice the size. The arrow keys walk and turn in the 3D view; the map shows the place and the view of the camera. A click on a wall in the 3D view selects that cell and its face, as a click on the map does, so "make this red bricks" works in 3D too. |
+| Voice | The level tool: `maze` for "make a maze", `place kind door` for "put a door here", and a fill of the `walls` layer with a texture for "make the walls red bricks". The agent paints a new texture with the sprite tools when the set has none. |
+| The demo | A C64 starter with a small maze, 4 textures, a key, a locked door, and a coin. |
+| Tests | The model and the check, the maze with a seed, the raycaster (a known map, the distance and the cell of the middle column, the hit under a pixel), the editor (walk with the keys, a click in 3D selects the cell), the level tool actions, and the first run with 3 choices. |
+
+### Part 2: the C64 export
+
+First a research page, `docs/dev/research/c64-raycast.md`, with the cycles that the 6502 simulator of ztcl counts for each way, before the choice:
+
+1. Turns of 90 degrees and steps of one cell, with the walls drawn from a few sizes of character blocks for each depth, as the dungeon games of the C64 did. The cheapest; a frame for each step.
+2. A raycaster of 40 columns in character mode, with 32 or 64 angles, tables of sines and of the step of each ray, and the wall height drawn as a column of characters of 8 heights in a character set.
+3. The same at 80 columns with a low-resolution bitmap, 2 pixels to a column.
+
+The choice is the best one that keeps 10 frames a second or more, with the frame counts of the simulator on the page. The export writes the map, the textures, and the tables for the game script, as the level export does now.
+
+### Part 3: the NES (plan only)
+
+The PPU draws from name tables of 8 x 8 tiles, and only in the vertical blank can the game write to them: about 2,270 cycles, or some 150 to 200 bytes with unrolled copies. The ways: 32 columns of tiles with a set of tiles for the heights of the top and the bottom of a wall (CHR ROM), and the columns written over 2 or 3 frames; or CHR RAM (UxROM) and the columns drawn into the pattern tables. The colors come in areas of 16 x 16 pixels, so a texture has one color set of 3 colors and the background. This part waits for the NES game build of ztcl in gamekit.
+
 ## Next items
 
 | Item | Notes |
