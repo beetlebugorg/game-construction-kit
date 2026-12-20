@@ -1,7 +1,8 @@
 # The script tests of gamekit. `zig build test` runs this file with
 # `gamekit --script tests/run.tcl` in the folder of the repository; the
 # headless app has the commands of gamekit and the window scripts. The
-# tests of each area are next to its code: src/AREA/AREA.test.tcl.
+# tests of each area are next to its code: src/AREA/AREA.test.tcl, and
+# src/target/TARGET/TARGET.test.tcl.
 #
 # The harness makes a demo C64 project in a new temp folder, starts the
 # window in it, and sources each src/*/*.test.tcl. `test NAME BODY
@@ -88,7 +89,7 @@ gk::app::start c64
 # A second project with the NES demo, for the tests of the models.
 set gk::test::nesdir [gk::test::project nes]
 
-foreach f [lsort [glob -directory [file dirname $gk::test::root] src/*/*.test.tcl]] {
+foreach f [lsort [glob -directory [file dirname $gk::test::root] src/*/*.test.tcl src/target/*/*.test.tcl]] {
     if {[llength $argv] && ![string match *[lindex $argv 0]* [file tail $f]]} continue
     if {[catch {source $f} err]} {
         incr gk::test::fail

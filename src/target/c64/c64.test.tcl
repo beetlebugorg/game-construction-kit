@@ -1,0 +1,202 @@
+# The tests of the C64 exports on the C64 machine (VICE x64sc): each
+# export goes into a game script, the build makes the .prg file, and the
+# machine boots it. A test then reads the picture of the machine and
+# finds the color of the C64 palette nearest to a pixel, so it checks
+# what a person sees on the screen. The picture is 384 x 272 pixels and
+# the screen of 40 x 25 characters starts at pixel 32, 35.
+#
+# The tests need a ztcl::c64 with `ztcl::board::data` (a newer ztcl
+# through GAMEKIT_ZTCL) and the ROMs of the C64: without them they give
+# "skipped". No test turns the sound on.
+#
+# Copyright (c) 2026 Jeremy Collins
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+set ::gk::test::vice [expr {"c64" in [gamekit::machine kinds] && [gk::c64::romdir] ne ""
+    && [gk::c64::available] && ![catch {gk::c64::run 100000 "ztcl::board::data 0xC000 {1 2 3 4}\nputs ok"}]}]
+
+# Builds SCRIPT as the game of the project, boots it on the C64 machine,
+# and runs N frames. The caller closes the machine.
+proc gk::test::boot {script n} {
+    set main [dict get [gk::files::project] main]
+    set old [gk::files::read $main]
+    gk::files::write $main $script
+    try {
+        set rel [lindex [gk::c64::build] 0]
+    } finally {
+        gk::files::write $main $old
+    }
+    set f [open [gk::files::abs $rel] rb]
+    set bytes [read $f]
+    close $f
+    gamekit::machine open c64 {*}[gk::c64::roms [gk::c64::romdir]]
+    gamekit::machine load $bytes
+    gamekit::machine run $n
+}
+
+# The colors of the picture of the machine. Its PAL picture mixes each
+# pixel with its neighbors, and each line with the line above, so the
+# test measures them: a program shows a block of 5 x 4 characters of
+# each of the 16 colors (the reverse space, 160, in the color RAM of
+# each), and the middle of each block, the mean of 2 lines, is its color.
+proc gk::test::calibrate {} {
+    variable vicePalette
+    if {[info exists vicePalette]} return
+    set s "for {set i 0} {\$i < 16} {incr i} {\n"
+    append s "    set c \[expr {(\$i & 7) * 5 + (\$i >> 3) * 240 + 320}\]\n"
+    append s "    for {set r 0} {\$r < 4} {incr r} {\n"
+    append s "        ztcl::board::fill \[expr {1024 + \$c + \$r * 40}\] 5 160\n"
+    append s "        ztcl::board::fill \[expr {-10240 + \$c + \$r * 40}\] 5 \$i\n"
+    append s "    }\n}\nztcl::board::poke 0xD021 0\nwhile {1} {}\n"
+    boot $s 200
+    set vicePalette {}
+    for {set i 0} {$i < 16} {incr i} {
+        lappend vicePalette [mean [expr {32 + (($i & 7) * 5 + 2) * 8 + 4}] [expr {35 + (8 + ($i >> 3) * 6) * 8 + 12}]]
+    }
+    gamekit::machine close
+}
+
+# The mean color of the pixels X Y and X Y+1 of the picture.
+proc gk::test::mean {x y} {
+    if {"gk_test_c64" ni [image names]} {image create photo gk_test_c64}
+    gamekit::machine show gk_test_c64
+    lassign [gk_test_c64 get $x $y] r0 g0 b0
+    lassign [gk_test_c64 get $x [expr {$y + 1}]] r1 g1 b1
+    list [expr {($r0 + $r1) / 2}] [expr {($g0 + $g1) / 2}] [expr {($b0 + $b1) / 2}]
+}
+
+# The index of the C64 color nearest to the pixel X Y of the picture.
+proc gk::test::grab {x y} {
+    variable vicePalette
+    lassign [mean $x $y] r g b
+    set best 0
+    set bestd 1e9
+    set i 0
+    foreach c $vicePalette {
+        lassign $c pr pg pb
+        set dist [expr {($r - $pr) ** 2 + ($g - $pg) ** 2 + ($b - $pb) ** 2}]
+        if {$dist < $bestd} {set best $i; set bestd $dist}
+        incr i
+    }
+    return $best
+}
+
+# The color of the pixel DX DY in the character CX CY of the screen.
+proc gk::test::cell {cx cy {dx 0} {dy 0}} {
+    grab [expr {32 + $cx * 8 + $dx}] [expr {35 + $cy * 8 + $dy}]
+}
+
+# A level from the character set of the test of chars (brick A in color
+# 2, sky B), with a ground row and a block.
+proc gk::test::charLevel {kind} {
+    gk::sprite::save tilesets/chars.tiles [dict create target c64 mode chars palette {0 11 12} tiles [list \
+        [dict create key A name brick solid 1 color 2 rows {3333 3113 3113 3333 1331 1221 1331 3333}] \
+        [dict create key B name sky solid 0 color 6 rows [lrepeat 8 0000]]]]
+    set d [gk::level::new $kind 40 25]
+    dict set d tileset chars
+    set l [lindex [gk::level::layerNames $d] 0]
+    dict set d layers $l [lrepeat 25 [string repeat B 40]]
+    set d [gk::level::box $d $l 0 24 39 24 A 1]
+    set d [gk::level::box $d $l 5 10 12 12 A 1]
+    return $d
+}
+
+# A side level with the sprites: $D018 = 18 puts the screen at $C400 and
+# the characters at $C800 in bank 3. The brick is red (2) with its gray
+# (11), the sky is the background (0), and the beetle (sprite color 5)
+# shows at the place of the enemy at frame 0, from level_side_where: 4
+# tiles (its range) to the left of its cell 20, 5.
+test c64-vice-side {
+    if {!$::gk::test::vice} {
+        set r skipped
+    } else {
+        gk::test::calibrate
+        set d [gk::test::charLevel side]
+        set d [gk::level::place $d enemy "" 1 20 5]
+        gk::level::save levels/side.level $d
+        set script "[gk::c64::exportLevel levels/side.level]\n[gk::c64::exportText]\n"
+        append script "level_side_show\nlevel_side_where 0 0\nsprite_beetle_show 0 0 \$level_side_x \$level_side_y\nwhile {1} {}\n"
+        gk::test::boot $script 300
+        set r [list [expr {[gamekit::machine peek 0xD018] & 254}] [gk::test::cell 1 24 1 1] [gk::test::cell 6 11 3 1] \
+            [gk::test::cell 6 11 1 1] [gk::test::cell 30 3]]
+        set colors {}
+        for {set y 0} {$y < 21} {incr y} {
+            for {set x 0} {$x < 24} {incr x 2} {lappend colors [gk::test::cell 16 5 $x $y]}
+        }
+        lappend r [expr {5 in $colors}]
+        gamekit::machine close
+        file delete [gk::files::abs levels/side.level] [gk::files::abs tilesets/chars.tiles]
+    }
+    set r
+} [expr {$::gk::test::vice ? {18 2 11 2 0 1} : "skipped"}]
+
+# A top-down level shows the same way.
+test c64-vice-topdown {
+    if {!$::gk::test::vice} {
+        set r skipped
+    } else {
+        gk::test::calibrate
+        gk::level::save levels/top.level [gk::test::charLevel topdown]
+        gk::test::boot "[gk::c64::exportLevel levels/top.level]\nlevel_top_show\nwhile {1} {}\n" 300
+        set r [list [gk::test::cell 39 24 1 1] [gk::test::cell 12 10 1 1] [gk::test::cell 13 10 1 1] [gk::test::cell 5 12 3 1]]
+        gamekit::machine close
+        file delete [gk::files::abs levels/top.level] [gk::files::abs tilesets/chars.tiles]
+    }
+    set r
+} [expr {$::gk::test::vice ? {2 2 0 11} : "skipped"}]
+
+# A tune of the music export plays on the SID: the samples of a frame
+# have a peak. The sound of the machine stays off.
+test c64-vice-music {
+    if {!$::gk::test::vice} {
+        set r skipped
+    } else {
+        gk::test::calibrate
+        set d [gk::tune::make sid calm]
+        lassign [gk::tune::exportC64 $d calm] text
+        gk::test::boot "$text\ntune_calm_setup\nwhile {1} {tune_calm_play}\n" 150
+        set peak 0
+        for {set i 0} {$i < 25} {incr i} {
+            gamekit::machine run 2
+            set peak [expr {max($peak, [dict get [gamekit::machine info] peak])}]
+        }
+        gamekit::machine close
+        set r [expr {$peak > 1000}]
+    }
+    set r
+} [expr {$::gk::test::vice ? 1 : "skipped"}]
+
+# The first person view of the Star Maze: the ceiling is the background,
+# the floor is the first shared color, and the middle row has walls in
+# the colors of their tiles. Right on the joystick turns the view: the
+# loop counts the frames it draws at $0002, 20 or more in 2 seconds.
+test c64-vice-maze {
+    if {!$::gk::test::vice} {
+        set r skipped
+    } else {
+        gk::test::calibrate
+        set dir [gk::test::project maze]
+        gk::test::in $dir {
+            set text [gk::c64::exportMaze levels/maze.level]
+            set ts [gk::level::tileset [gk::level::load levels/maze.level]]
+            lassign [lmap n [dict get $ts palette] {gk::sprite::num $n}] bg mc1
+            set walls [lmap t [dict get $ts tiles] {expr {[gk::sprite::num [dict get $t color]] & 7}}]
+            gk::test::boot "$text\nlevel_maze_show\nset n 0\nwhile {1} {\n    if {\[level_maze_step\]} {level_maze_frame; incr n; ztcl::board::poke 2 \$n}\n}\n" 300
+            set r [list [expr {[gk::test::cell 25 0 1 1] == $bg}] [expr {[gk::test::cell 20 24] == $mc1}]]
+            set mid {}
+            for {set c 0} {$c < 40} {incr c} {
+                for {set x 0} {$x < 8} {incr x 2} {lappend mid [gk::test::cell $c 12 $x 3]}
+            }
+            lappend r [expr {[llength [lmap k [lsort -unique $mid] {expr {$k in $walls ? $k : [continue]}}]] > 0}]
+            set before [dict get [gamekit::machine info] checksum]
+            set n0 [gamekit::machine peek 2]
+            gamekit::machine pad 1 right
+            gamekit::machine run 100
+            set n [expr {([gamekit::machine peek 2] - $n0) & 255}]
+            puts stderr "c64-vice-maze: $n frames of a turn in 100 frames of the C64"
+            lappend r [expr {[dict get [gamekit::machine info] checksum] != $before}] [expr {$n >= 20}]
+            gamekit::machine close
+        }
+    }
+    set r
+} [expr {$::gk::test::vice ? {1 1 1 1 1} : "skipped"}]

@@ -11,15 +11,17 @@
 # `build/level-NAME-c64.tcl`: the characters at $C800, the screen codes
 # of the first screen (40 x 25 cells from the top left) at $C400, and
 # the proc `level_NAME_show`. The proc selects bank 3 ($DD00), the
-# screen and the characters ($D018 = $14), the multicolor mode ($D016),
+# screen and the characters ($D018 = 18: the screen at $0400 of the
+# bank and the characters at $0800), the multicolor mode ($D016),
 # the 3 shared colors ($D021 to $D023), and fills the color RAM from the
 # color of the character of each cell, plus 8 (the multicolor bit). The
 # sprites of build/sprites-c64.tcl then have $C000 to $C3FF: 16 frames.
 #
 # The export writes `build/sprites-c64.tcl`: one `ztcl::board::data`
 # command for each frame of each C64 sprite, 64 bytes apart from $C000,
-# with a comment that names the sprite and the frame. A game script
-# pastes the lines it needs. $C000 is in bank 3 of the VIC-II, so a game
+# with a comment that names the sprite and the frame, and the proc
+# sprite_NAME_show of each sprite (spriteShow). A game script pastes the
+# lines it needs. $C000 is in bank 3 of the VIC-II, so a game
 # that shows these sprites selects that bank.
 #
 # Copyright (c) 2026 Jeremy Collins
@@ -124,6 +126,7 @@ proc gk::c64::exportText {} {
         set d [gk::sprite::load $rel]
         if {[gk::sprite::target $d] ne "c64"} continue
         set i 0
+        set first [expr {($addr & 0x3fff) / 64}]
         foreach f [gk::sprite::frames $d] {
             binary scan [gamekit::sprite encode [dict get $d format] $f] cu* bytes
             append out "# [file rootname [file tail $rel]] frame $i: pointer [expr {($addr & 0x3fff) / 64}]\n"
@@ -131,7 +134,45 @@ proc gk::c64::exportText {} {
             incr addr 64
             incr i
         }
+        append out [spriteShow $d [file rootname [file tail $rel]] $first]
     }
+    return $out
+}
+
+# The proc `sprite_ID_show SLOT FRAME X Y` of the sprite D, whose frames
+# start at the sprite pointer FIRST: it sets the pointer of sprite SLOT
+# (0 to 7) in the screen at $C400, its colors, the multicolor bit, and
+# its place, and turns it on. X and Y are pixels from the top left of
+# the screen: the VIC-II places a sprite 24 pixels to the right and 50
+# lines down of that corner. The VIC-II has one pair of shared colors
+# ($D025 and $D026) for all the sprites, so the last sprite shown sets
+# them for each multicolor sprite.
+proc gk::c64::spriteShow {d name first} {
+    set id [string map {- _} $name]
+    regsub -all {[^A-Za-z0-9_]} $id _ id
+    set c [dict get $d colors]
+    set color [gk::sprite::num [dict get $c sprite]]
+    set out "proc sprite_${id}_show {slot frame x y} {\n"
+    append out "    set bit \[expr {1 << \$slot}\]\n"
+    append out "    ztcl::board::poke \[expr {-14344 + \$slot}\] \[expr {$first + \$frame}\]\n"
+    append out "    ztcl::board::poke \[expr {-12249 + \$slot}\] $color\n"
+    if {[dict get $d format] eq "c64multi"} {
+        append out "    ztcl::board::poke 0xD025 [gk::sprite::num [dict get $c mc1]]\n"
+        append out "    ztcl::board::poke 0xD026 [gk::sprite::num [dict get $c mc2]]\n"
+        append out "    ztcl::board::poke 0xD01C \[expr {\[ztcl::board::peek 0xD01C\] | \$bit}\]\n"
+    } else {
+        append out "    ztcl::board::poke 0xD01C \[expr {\[ztcl::board::peek 0xD01C\] & (255 - \$bit)}\]\n"
+    }
+    append out "    set x \[expr {\$x + 24}\]\n"
+    append out "    ztcl::board::poke \[expr {-12288 + \$slot * 2}\] \[expr {\$x & 255}\]\n"
+    append out "    ztcl::board::poke \[expr {-12287 + \$slot * 2}\] \[expr {\$y + 50}\]\n"
+    append out "    if {\$x > 255} {\n"
+    append out "        ztcl::board::poke 0xD010 \[expr {\[ztcl::board::peek 0xD010\] | \$bit}\]\n"
+    append out "    } else {\n"
+    append out "        ztcl::board::poke 0xD010 \[expr {\[ztcl::board::peek 0xD010\] & (255 - \$bit)}\]\n"
+    append out "    }\n"
+    append out "    ztcl::board::poke 0xD015 \[expr {\[ztcl::board::peek 0xD015\] | \$bit}\]\n"
+    append out "}\n"
     return $out
 }
 
@@ -196,9 +237,13 @@ proc gk::c64::exportLevel {rel} {
 # each: kind (0 spawn, 1 enemy, 2 coin, 3 door, 4 platform, 5 other), x
 # and y in tiles, moves (0 stays, 1 left and right, 2 up and down),
 # speed, range in tiles, and the last setting: the points of a coin, 1
-# for a locked door, else 0. `level_ID_where I FRAME` gives the place of
-# object I at frame FRAME in pixels, as x * 256 + y: a thing that moves
-# goes RANGE tiles each way and back, SPEED pixels in 2 frames.
+# for a locked door, else 0. `level_ID_where I FRAME` sets the globals
+# level_ID_x and level_ID_y to the place of object I at frame FRAME in
+# pixels: a thing that moves goes RANGE tiles each way and back, SPEED
+# pixels in 2 frames. The ints of the 6502 subset have 16 bits, so the
+# place is two values (x * 256 + y overflows from x = 128), and the
+# frame goes modulo 8 times the range in pixels, a whole number of
+# trips, before the multiply.
 proc gk::c64::exportThings {d id} {
     set table {}
     set n 0
@@ -223,20 +268,21 @@ proc gk::c64::exportThings {d id} {
         incr n
     }
     set out "# $n objects: kind x y moves speed range points-or-locked, 7 for each.\n"
-    append out "set level_${id}_things {$table}\n"
+    append out "set level_${id}_things {$table}\nset level_${id}_x 0\nset level_${id}_y 0\n"
     append out "proc level_${id}_where {i frame} {\n"
-    append out "    global level_${id}_things\n"
+    append out "    global level_${id}_things level_${id}_x level_${id}_y\n"
     append out "    set b \[expr {\$i * 7}\]\n"
     append out "    set x \[expr {\[lindex \$level_${id}_things \[expr {\$b + 1}\]\] * 8}\]\n"
     append out "    set y \[expr {\[lindex \$level_${id}_things \[expr {\$b + 2}\]\] * 8}\]\n"
     append out "    set moves \[lindex \$level_${id}_things \[expr {\$b + 3}\]\]\n"
     append out "    set r \[expr {\[lindex \$level_${id}_things \[expr {\$b + 5}\]\] * 8}\]\n"
     append out "    if {\$moves > 0 && \$r > 0} {\n"
-    append out "        set p \[expr {(\$frame * \[lindex \$level_${id}_things \[expr {\$b + 4}\]\] / 2) % (\$r * 4)}\]\n"
+    append out "        set p \[expr {(\$frame % (\$r * 8) * \[lindex \$level_${id}_things \[expr {\$b + 4}\]\] / 2) % (\$r * 4)}\]\n"
     append out "        if {\$p < \$r * 2} {set off \[expr {\$p - \$r}\]} else {set off \[expr {\$r * 3 - \$p}\]}\n"
     append out "        if {\$moves == 1} {set x \[expr {\$x + \$off}\]} else {set y \[expr {\$y + \$off}\]}\n"
     append out "    }\n"
-    append out "    return \[expr {\$x * 256 + \$y}\]\n"
+    append out "    set level_${id}_x \$x\n"
+    append out "    set level_${id}_y \$y\n"
     append out "}\n"
     return $out
 }

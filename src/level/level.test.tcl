@@ -360,8 +360,8 @@ test things-c64-export {
     $i eval $text
     set r [$i eval {set level_t_things}]
     foreach {n f} {1 0 1 8 1 16 1 24 1 32 3 4 3 8 3 0} {
-        set p [$i eval [list level_t_where $n $f]]
-        lappend r [expr {$p / 256}],[expr {$p % 256}]
+        $i eval [list level_t_where $n $f]
+        lappend r [$i eval {set level_t_x}],[$i eval {set level_t_y}]
     }
     interp delete $i
     set r

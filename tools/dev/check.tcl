@@ -149,11 +149,13 @@ proc dev::check::size {} {
 }
 
 # The models are the files that the MCP server and the tests use with no
-# window: they must not call Tk. See docs/dev/architecture.md.
+# window: they must not call Tk. See docs/dev/architecture.md. A test
+# file runs in the headless app and is no model.
 proc dev::check::layers {} {
     set out {}
     set models [concat [glob -nocomplain src/*/model.tcl] [glob -nocomplain src/project/*.tcl] [glob -nocomplain src/target/*/*.tcl]]
     foreach f $models {
+        if {[string match *.test.tcl $f]} continue
         set n 0
         foreach line [split [dev::readFile $f] \n] {
             incr n
