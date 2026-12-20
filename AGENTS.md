@@ -1,6 +1,6 @@
 # Agent instructions
 
-gamekit (Game Construction Kit) is a desktop app for making Commodore 64 and NES games with an agent program. A terminal pane runs the agent program, the editors show the assets of the game, and an MCP server lets the agent see the editors and the part of an asset that the person clicked. It is a ztk app on ztcl, built from source by `build.zig`.
+gamekit (Game Construction Kit) is a desktop app for making Commodore 64 and NES games with an agent program. The whole window is the game: the editors and the game, with Bit, a small helper that the person talks to ([docs/voice.md](docs/voice.md)). The agent program runs in the background, and an MCP server lets it see the editors and the part of an asset that the person clicked. It is a ztk app on ztcl, built from source by `build.zig`.
 
 Read these pages before you work:
 

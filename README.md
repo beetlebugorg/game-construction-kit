@@ -2,7 +2,7 @@
 
 Make Commodore 64 and NES games by talking to an AI agent, and see every piece of the game while you do.
 
-gamekit is a desktop app with two halves. On the left, a terminal runs your agent program (Claude Code by default). On the right are editors for the parts of a retro game: sprites, tiles, levels, sounds, and the game build. The agent writes the files; the editors draw them the moment they change.
+gamekit is a desktop app that you talk to. The whole window is your game: editors for the parts of a retro game (sprites, tiles, levels, sounds) and the game itself, running. A small robot named Bit sits in the corner. Hold the space bar, tell Bit what you want, and the AI agent behind it (Claude Code) changes the game while Bit tells you what it did. It's made to be easy enough for a young child: no terminal, no settings to start, and a big Oops button.
 
 The trick is pointing. You don't need to know that the thing you're looking at is "object 3 in the ground layer". Click it, say "make this longer", and the agent gets the file, the cell, the layer, the tile, or the object with its properties through MCP.
 

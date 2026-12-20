@@ -1,16 +1,15 @@
-# The window of gamekit: the terminal pane of the agent program at the
-# left, and the tabs of the editors at the right, with a status bar of
-# the selection at the bottom.
+# The window of gamekit: the tabs of the editors and the game fill it,
+# and Bit, the helper, sits in the bar at the bottom with its bubble and
+# the big Oops button. There is no terminal: the child talks to Bit
+# (src/voice/talk.tcl), and the agent runs in the background
+# (src/agent/agent.tcl). The grown-ups' menu has the settings and the
+# drawer of the log.
 #
 # `gk::app::start` writes the files of the agent program in the project
 # (`template.tcl`), builds the window, starts the bridge of the MCP
 # server, opens the first asset of each editor, and starts the poll of
-# the files. A change of a file goes to the `reload` of each editor.
-#
-# The terminal pane runs the agent program (`--agent`, default `claude`
-# from the PATH) in the project folder, or the shell of the user when
-# there is no agent program. With `--headless` it runs no program, and
-# a script writes to it.
+# the files. A change of a file goes to the `reload` of each editor. At
+# the first launch the speech model downloads in the background.
 #
 # Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: GPL-3.0-or-later
@@ -18,56 +17,89 @@
 namespace eval gk::app {
     variable tabs {sprites Sprites levels Levels sound Sound game Game}
     variable status ""
+    variable hint "Click a thing, then hold the space bar and talk to Bit."
 }
 
 proc gk::app::start {{demo c64}} {
     ztk::style theme pixel
     gk::theme::init $::gk::dark
     gk::template::setup $demo
+    gk::voice::load
     set p [gk::files::project]
     wm title . "Game Construction Kit - [dict get $p name]"
     wm geometry . 1440x860
-    ttk::panedwindow .pw -orient horizontal
-    ttk::frame .pw.left
-    if {$::gk::headless || $::gk::agent eq "-"} {
-        ztk::terminal .pw.left.term -width 48 -height 30 -font [gk::theme::font term] -inputcommand gk::app::termInput
-    } else {
-        set prog [expr {$::gk::agent ne "" ? $::gk::agent : $::gk::shell}]
-        ztk::terminal .pw.left.term -width 48 -height 30 -font [gk::theme::font term] -command [list $prog] -cwd $::gk::project \
-            -exitcommand gk::app::agentExit
-    }
-    pack .pw.left.term -fill both -expand 1
-    ttk::notebook .pw.tabs
+    ttk::style configure Big.TButton -font [gk::theme::font title] -padding {18 12}
+    ttk::frame .main
+    ttk::notebook .main.tabs
     variable tabs
     foreach {key label} $tabs {
         switch $key {
-            sprites {gk::sprited::build .pw.tabs.sprites}
-            levels {gk::leveled::build .pw.tabs.levels}
-            sound {gk::sounded::build .pw.tabs.sound}
-            game {gk::game::build .pw.tabs.game}
+            sprites {gk::sprited::build .main.tabs.sprites}
+            levels {gk::leveled::build .main.tabs.levels}
+            sound {gk::sounded::build .main.tabs.sound}
+            game {gk::game::build .main.tabs.game}
         }
-        .pw.tabs add .pw.tabs.$key -text $label
+        .main.tabs add .main.tabs.$key -text $label
     }
-    .pw add .pw.left -weight 2
-    .pw add .pw.tabs -weight 5
+    gk::drawer::build .main.drawer
+    pack .main.tabs -side left -fill both -expand 1
+    ttk::frame .bar
+    gk::bit::build .bar.bit .bar.bubble
+    ttk::label .bar.bubble -text "Hi! I'm Bit. Hold the space bar and tell me what to make." \
+        -font [gk::theme::font title] -wraplength 900 -anchor w -justify left
+    ttk::entry .bar.type -font [gk::theme::font title]
+    set ::gk::talk::typing .bar.type
+    bind .bar.type <Return> {gk::talk::typed; break}
+    bind .bar.type <Escape> gk::talk::untype
+    ttk::button .bar.oops -text "Oops!" -style Big.TButton -command gk::talk::oops
+    bind .bar.bit <ButtonPress-1> gk::talk::press
+    bind .bar.bit <ButtonRelease-1> gk::talk::release
+    pack .bar.bit -side left -padx {8 0} -pady 4
+    pack .bar.oops -side right -padx 16 -pady 10 -ipadx 14 -ipady 10
+    pack .bar.bubble -side left -fill x -expand 1 -padx 8
     ttk::frame .status
-    ttk::label .status.sel -text "Nothing is selected. Click a part of an asset, then tell the agent what to change." -anchor w
+    variable hint
+    ttk::label .status.sel -text $hint -anchor w -foreground [gk::theme::color dim]
     ttk::label .status.bridge -text "" -anchor e -foreground [gk::theme::color dim]
+    gk::grownups::build .status.grownups
+    pack .status.grownups -side right -padx 8
     pack .status.bridge -side right -padx 8
     pack .status.sel -side left -fill x -expand 1 -padx 8
-    pack .status -side bottom -fill x -pady 4
-    pack .pw -side top -fill both -expand 1
+    pack .status -side bottom -fill x -pady {0 4}
+    pack .bar -side bottom -fill x
+    pack .main -side top -fill both -expand 1
     gk::sel::onchange gk::app::selChanged
     gk::files::onchange gk::app::fileChanged
     if {[catch {gk::bridge::start} port]} {
         .status.bridge configure -text "no MCP bridge: $port"
+        gk::log "no MCP bridge: $port"
     } else {
         .status.bridge configure -text "MCP bridge on port $port"
     }
+    set ::gk::agent::listener gk::talk::agent
+    set ::gk::voice::stt::speech::onprogress gk::app::download
+    gk::talk::bind
     openFirst
     gk::files::snapshot
-    if {!$::gk::headless} {after 400 gk::files::watch}
-    focus .pw.left.term
+    gk::undo::checkpoint
+    if {!$::gk::headless} {
+        after 400 gk::files::watch
+        # The ears of Bit download in the background at the first launch.
+        after 1000 {
+            if {![gk::voice::stt::speech::fetch]} {catch gk::voice::stt::speech::warmup}
+        }
+    }
+    focus .
+}
+
+proc gk::app::download {f} {
+    set first [expr {$::gk::bit::progress < 0}]
+    gk::bit::progress $f
+    if {$f >= 0 && $first} {
+        gk::bit::say "I'm getting my ears ready. You can type to me until then: press Return."
+    } elseif {$f < 0} {
+        gk::bit::say "I can hear you now! Hold the space bar and talk to me."
+    }
 }
 
 proc gk::app::openFirst {} {
@@ -79,30 +111,16 @@ proc gk::app::openFirst {} {
     if {[llength $n]} {catch {gk::sounded::open [lindex $n 0]}}
 }
 
-# The keys of the terminal when it runs no program: an echo, so the pane
-# shows what the person types.
-proc gk::app::termInput {data} {
-    .pw.left.term write [string map [list \r \r\n] $data]
-}
-
-proc gk::app::agentExit {status} {
-    .pw.left.term write "\r\n\[the program ended with status $status\]\r\n"
-}
-
-# Types a request into the terminal pane, as the person would.
+# Sends a request to the agent, as if the child said it.
 proc gk::app::ask {text} {
-    if {$::gk::headless || $::gk::agent eq "-"} {
-        .pw.left.term write "> $text\r\n"
-    } else {
-        .pw.left.term paste $text
-        after 50 {.pw.left.term send \r}
-    }
-    focus .pw.left.term
-    gk::log "asked the agent: $text"
+    gk::talk::request $text
 }
 
 proc gk::app::selChanged {d text} {
-    .status.sel configure -text [expr {[dict size $d] ? "Selected $text" : $text}]
+    variable hint
+    # The file is for the agent: the child sees the thing.
+    regsub {^[^:]*: } $text "" thing
+    .status.sel configure -text [expr {[dict size $d] ? "You picked $thing" : $hint}]
 }
 
 proc gk::app::fileChanged {rel} {
@@ -126,13 +144,13 @@ proc gk::app::show {which} {
     variable tabs
     if {$which eq "window" || $which eq ""} {return .}
     if {![dict exists $tabs $which]} {error "bad editor \"$which\": must be window, [join [dict keys $tabs] {, }]"}
-    .pw.tabs select .pw.tabs.$which
+    .main.tabs select .main.tabs.$which
     update idletasks
-    return .pw.tabs.$which
+    return .main.tabs.$which
 }
 
 proc gk::app::currentTab {} {
-    set w [.pw.tabs select]
+    set w [.main.tabs select]
     return [lindex [split $w .] end]
 }
 

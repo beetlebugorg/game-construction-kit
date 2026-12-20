@@ -1,0 +1,209 @@
+# Tests of the voice of Bit: the order of the backends, the first words,
+# the words of undo, the agent with a fake program, and the latency
+# targets of docs/dev/plan.md (each measured here):
+#   - Bit shows that it hears under 100 ms after the press;
+#   - the text is back under 1 s after the child stops (needs the model);
+#   - the first spoken word under 2 s after the request (needs a voice);
+#   - the window never waits on the agent (no gap of the event loop over
+#     100 ms during a turn of 1.5 s).
+#
+# Copyright (c) 2026 Jeremy Collins
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+# A fake STT backend in place of ztcl::speech for one body.
+proc gk::test::fakeStt {body} {
+    rename ::gk::voice::stt::speech::available ::gk::test::sttAvail
+    rename ::gk::voice::stt::speech::start ::gk::test::sttStart
+    rename ::gk::voice::stt::speech::stop ::gk::test::sttStop
+    proc ::gk::voice::stt::speech::available {} {return ""}
+    proc ::gk::voice::stt::speech::start {cmd} {set ::gk::test::sttCmd $cmd}
+    proc ::gk::voice::stt::speech::stop {} {
+        if {$::gk::test::sttCmd ne ""} {
+            set c $::gk::test::sttCmd
+            set ::gk::test::sttCmd ""
+            {*}$c final $::gk::test::sttText
+        }
+    }
+    try {uplevel 1 $body} finally {
+        foreach p {available start stop} {
+            rename ::gk::voice::stt::speech::$p {}
+        }
+        rename ::gk::test::sttAvail ::gk::voice::stt::speech::available
+        rename ::gk::test::sttStart ::gk::voice::stt::speech::start
+        rename ::gk::test::sttStop ::gk::voice::stt::speech::stop
+    }
+}
+set ::gk::test::sttCmd ""
+set ::gk::test::sttText ""
+
+test voice-order {
+    set r [list [dict keys [gk::voice::backends stt]] [dict keys [gk::voice::backends tts]]]
+    lappend r [dict get [gk::voice::backends stt] cloud]
+} {{speech system cloud} {ours system cloud} {no cloud service yet}}
+
+test voice-pick-skips-cloud {
+    proc ::gk::voice::stt::cloud::available {} {return ""}
+    set a [gk::voice::pick stt]
+    gk::voice::setting cloud 1
+    set b [gk::voice::pick stt]
+    gk::voice::setting cloud 0
+    proc ::gk::voice::stt::cloud::available {} {return "no cloud service yet"}
+    # With no model, the first local backend that works is none, so the
+    # cloud comes only with the setting on.
+    list [expr {$a in {speech ""}}] [expr {$b in {speech cloud}}]
+} {1 1}
+
+test ack-phrases {
+    lmap t {"make this longer" "Please make my knight jump higher" "Can you add a door here?"
+        "what is this" "the sky should be green" "make the big red dragon fly over all the castle walls"} {
+        gk::ack::phrase $t
+    }
+} {{OK, making it longer!} {OK, making your knight jump higher!} {OK, adding a door here!} {Let me look!} {OK, let me try!} {OK, on it!}}
+
+test talk-words {
+    lmap t {Undo "Oops!" "undo that" "stop" "make it blue"} {gk::talk::command $t}
+} {undo undo undo quiet {}}
+
+test undo-oops {
+    set before [gk::files::read sounds/jump.sound]
+    gk::undo::checkpoint
+    gk::files::write sounds/jump.sound "chip sid wave noise freq 100\n"
+    set n [gk::undo::oops]
+    list $n [expr {[gk::files::read sounds/jump.sound] eq $before}]
+} {1 1}
+
+# A press shows "listening" at once: the target is under 100 ms. The
+# test runs the script of the binding of a click on Bit.
+test latency-listen {
+    gk::test::fakeStt {
+        set t0 [clock microseconds]
+        uplevel #0 [bind .bar.bit <ButtonPress-1>]
+        set ok [gk::test::until {[gk::bit::state] eq "listening"} 1000]
+        set ms [expr {([clock microseconds] - $t0) / 1000.0}]
+        uplevel #0 [bind .bar.bit <ButtonRelease-1>]
+        set ::gk::test::sttText ""
+        gk::talk::release force
+    }
+    list $ok [expr {$ms < 100}] [gk::bit::state]
+} {1 1 idle}
+
+# The agent with the fake program: the first words come at once, the
+# answer after the turn, and the event loop never stops for long while
+# the agent works on a slow request.
+test agent-turn-fake {
+    set old $::gk::agent
+    set ::gk::agent [list $::gk::exe --script [file join [file dirname $::gk::test::root] tests fake-agent.tcl]]
+    set ::gk::agent::session ""
+    file delete [gk::files::abs .gamekit/session]
+    set ::gk::talk::marks {}
+    gk::talk::request "make this slow one longer"
+    set ack [gk::bit::text]
+    # The gaps of the event loop while the agent works.
+    # The target is 100 ms. A Debug build draws the window 5 to 10 times
+    # slower, so it gets 250 ms.
+    set limit [expr {$::gk::optimize eq "debug" ? 250 : 100}]
+    set ::gk::test::gap 0
+    set ::gk::test::last [clock milliseconds]
+    proc ::gk::test::beat {} {
+        set now [clock milliseconds]
+        set ::gk::test::gap [expr {max($::gk::test::gap, $now - $::gk::test::last)}]
+        set ::gk::test::last $now
+        if {[gk::agent::busy]} {after 10 ::gk::test::beat}
+    }
+    ::gk::test::beat
+    set ok [gk::test::until {![gk::agent::busy]} 8000]
+    set answer [gk::bit::text]
+    set session [string trim [gk::files::read .gamekit/session]]
+    gk::agent::stop
+    set ::gk::agent $old
+    set asked [lindex [lsearch -inline -index 0 $gk::agent::turns you] 1]
+    list $ok $ack $asked $answer \
+        $session [expr {$::gk::test::gap < $limit ? 1 : "gap $::gk::test::gap ms"}]
+} {1 {OK, making it slow one longer!} {make this slow one longer} {It is longer now! You can try it.} fake-session-1 1}
+
+test agent-error-plain-words {
+    set old $::gk::agent
+    set ::gk::agent [list $::gk::exe --script [file join [file dirname $::gk::test::root] tests fake-agent.tcl]]
+    gk::talk::request "make it fail"
+    gk::test::until {![gk::agent::busy]} 8000
+    set text [gk::bit::text]
+    gk::agent::stop
+    set ::gk::agent $old
+    list $text [gk::bit::state]
+} {{Oops, that did not work. Try again?} sorry}
+
+# The first spoken word: the voice of the system starts at once with the
+# short answer, and says it in well under 2 s. Measured with `say -o` on
+# macOS (the time to make the whole sound of the short answer).
+test latency-first-word {
+    if {[gk::voice::pick tts] ne "system" || [file tail [gk::voice::tts::system::program]] ne "say"} {
+        set r skipped
+    } else {
+        set out [file join [gk::test::tempdir] ack.aiff]
+        set t0 [clock milliseconds]
+        exec [gk::voice::tts::system::program] -r 190 -o $out -- [gk::ack::phrase "make this longer"]
+        set ms [expr {[clock milliseconds] - $t0}]
+        set r [expr {$ms < 2000 ? "ok" : "slow: $ms ms"}]
+    }
+    set r
+} [expr {$::gk::os eq "macos" ? "ok" : "skipped"}]
+
+# The text after the child stops: a request of `say` at 16 kHz goes into
+# the stream of ztcl::speech at the speed of the audio; the final text
+# must come under 1 s after the end of the voice. Needs the model in the
+# cache (the first launch downloads it), `say`, and a release build: the
+# kernels of a Debug build are 5 times slower.
+test latency-text {
+    if {![gk::voice::stt::speech::cached] || [auto_execok say] eq "" || $::gk::optimize eq "debug"} {
+        set r skipped
+    } else {
+        set wav [file join [gk::test::tempdir] ask.wav]
+        exec say -o $wav --data-format=LEI16@16000 -- "Make this platform longer."
+        set f [open $wav rb]
+        set data [read $f]
+        close $f
+        # The samples after the header of 44 bytes (say writes a plain WAV
+        # with a FLLR chunk first: find the data chunk).
+        set at [expr {[string first data $data] + 8}]
+        binary scan [string range $data $at end] s* ints
+        set samples [lmap v $ints {expr {$v / 32768.0}}]
+        set m [gk::voice::stt::speech::warmup]
+        set ::gk::test::final ""
+        set s [$m stream {*}[gk::voice::stt::speech::options] \
+            -final {apply {d {if {$::gk::test::final eq ""} {set ::gk::test::final [clock milliseconds]}; append ::gk::test::words [dict get $d text]}}}]
+        set ::gk::test::words ""
+        # 20 ms blocks at the speed of the audio, then silence.
+        set n [llength $samples]
+        set start [clock milliseconds]
+        for {set i 0} {$i < $n} {incr i 320} {
+            $s feed [lrange $samples $i [expr {$i + 319}]]
+            set due [expr {$start + ($i + 320) / 16}]
+            while {[clock milliseconds] < $due} {gk::test::until 0 [expr {$due - [clock milliseconds]}]}
+        }
+        set end [clock milliseconds]
+        set silence [lrepeat 320 0.0]
+        while {$::gk::test::final eq "" && [clock milliseconds] - $end < 3000} {
+            $s feed $silence
+            gk::test::until 0 20
+        }
+        $s close
+        set ms [expr {$::gk::test::final eq "" ? 9999 : $::gk::test::final - $end}]
+        set r [expr {$ms < 1000 && [string match -nocase *platform* $::gk::test::words] ? "ok" : "$ms ms: $::gk::test::words"}]
+    }
+    set r
+} [expr {[gk::voice::stt::speech::cached] && $::gk::os eq "macos" && $::gk::optimize ne "debug" ? "ok" : "skipped"}]
+
+# The grown-ups' menu opens only after a hold of 3 s.
+test grownups-hold {
+    set n $::gk::grownups::opened
+    gk::grownups::press
+    gk::test::until 0 500
+    gk::grownups::release
+    set short [expr {$::gk::grownups::opened - $n}]
+    gk::grownups::press
+    set t0 [clock milliseconds]
+    gk::test::until {$::gk::grownups::opened > $n} 4000
+    set ms [expr {[clock milliseconds] - $t0}]
+    catch {.grownups unpost}
+    list $short [expr {$::gk::grownups::opened - $n}] [expr {$ms >= 2900}]
+} {0 1 1}

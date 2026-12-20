@@ -29,7 +29,10 @@ The rule "Zig first" puts each computation of bytes or of samples in layer 1, so
 | `src/target/c64/` | The C64 | `build.tcl`: the build and the run through `ztcl c64`, and the export of sprites. Milestone 2 adds the VICE wrapper here. |
 | `src/target/nes/` | The NES | `ines.zig`, `preview.zig` (the preview program), `export.tcl`, `machine.zig` and `nestopia.cpp` (Nestopia UE behind the API of a machine). |
 | `src/mcp/` | MCP | `bridge.tcl`, `server.tcl`, `tools.tcl`. |
-| `src/ui/` | The window | `app.tcl` (the panes, the tabs, the status bar, the agent program), `theme.tcl`. |
+| `src/ui/` | The window | `app.tcl` (the tabs, the bar of Bit, the status bar), `bit.tcl` (Bit and its bubble), `drawer.tcl` (the log of the turns), `grownups.tcl` (the menu and the voice settings), `theme.tcl`. |
+| `src/voice/` | The voice | `voice.tcl` (the interface of a backend, the order, the settings), one file for each backend (`stt_speech.tcl`, `stt_system.tcl`, `stt_cloud.tcl`, `tts_ours.tcl`, `tts_system.tcl`, `tts_cloud.tcl`), `fetch.tcl` (the download of a model), `talk.tcl` (push to talk and the turn). |
+| `src/agent/` | The agent | `agent.tcl` (`claude -p` with JSON lines), `ack.tcl` (the first words of Bit). |
+| `src/project/undo.tcl` | Undo | The checkpoints of the files for Oops. |
 | `tests/` | The test harness | `run.tcl`. The tests of each area are next to its code: `src/AREA/AREA.test.tcl`. The unit tests of Zig are in each `.zig` file. |
 | `tools/dev/` | `./dev` | `main.tcl`, `check.tcl`, `land.tcl`, `release.tcl`. |
 | `tools/release/` | Release programs | `build.tcl`. |
@@ -41,13 +44,14 @@ Each source file stays under 2,000 lines (the check `size`). A file that grows s
 
 ```text
 +-------------------- gamekit (window) --------------------+
-| terminal pane: the agent program  | tabs: the editors     |
-|        |                          | models | Zig API       |
-|        | (stdio)                  | bridge: 127.0.0.1:PORT|
-+--------|----------------------------------^---------------+
-         v                                  |
-   gamekit --mcp .   ---- TOKEN + request --+
-   (models, no window)
+| tabs: the editors and the game     models | Zig API      |
+| Bit: mic -> ztcl::speech -> text   bridge: 127.0.0.1:PORT|
+|      voice <- say / SAPI / espeak        ^               |
++------|-----------------------------------|---------------+
+       v (JSON lines on stdin and stdout)  |
+   claude -p ----> gamekit --mcp . -- TOKEN + request
+                   (models, no window)
+   gamekit --fetch-speech MODEL (the first launch: the model)
 ```
 
 1. The window starts the bridge on a loopback port and writes `.gamekit/bridge` with the port and a random token.

@@ -45,6 +45,18 @@ proc gk::test::in {dir body} {
     try {uplevel 1 $body} finally {set ::gk::project $old}
 }
 
+# Runs the event loop until COND is true at the global level, or MS
+# passed. Gives 1 when COND came true.
+proc gk::test::until {cond {ms 5000}} {
+    set end [expr {[clock milliseconds] + $ms}]
+    while {![uplevel #0 [list expr $cond]]} {
+        if {[clock milliseconds] > $end} {return 0}
+        after 5 {set ::gk::test::tick 1}
+        vwait ::gk::test::tick
+    }
+    return 1
+}
+
 proc test {name body expected} {
     if {[catch {uplevel 1 $body} result opts]} {
         set result "ERROR: $result\n$::errorInfo"

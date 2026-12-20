@@ -41,6 +41,7 @@ proc gk::files::read {rel} {
 }
 
 proc gk::files::write {rel text} {
+    if {[llength [info commands ::gk::undo::before]]} {gk::undo::before}
     set path [abs $rel]
     file mkdir [file dirname $path]
     set f [open $path w]

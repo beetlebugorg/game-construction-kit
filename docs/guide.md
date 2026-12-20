@@ -1,6 +1,6 @@
 # Guide
 
-gamekit is a window with two parts. At the left, a terminal pane runs the agent program, Claude Code by default. At the right, the tabs of the editors show the game: Sprites, Levels, Sound, and Game. The status bar at the bottom shows the selection: the part of an asset that you clicked last.
+The window of gamekit is the game: the tabs Sprites, Levels, Sound, and Game. Bit, at the bottom left, is the way to talk to the agent ([voice.md](voice.md)): hold the space bar and talk. The status bar at the bottom shows the thing that you clicked last.
 
 ## Start
 
@@ -16,7 +16,8 @@ In an empty folder, gamekit makes a demo project: "Comet Garden" for the C64 (`-
 
 | Flag | Meaning |
 |---|---|
-| `--agent PROGRAM` | The program of the terminal pane. The default is `claude` from the PATH, else your shell. |
+| `--agent PROGRAM` | The agent program behind Bit. The default is `claude` from the PATH; `-` is none. |
+| `--fetch-speech MODEL` | Downloads a speech model; the window runs it at the first launch. |
 | `--dark` | The dark color scheme. |
 | `--headless` | No window on the screen, for tests and screenshots. |
 | `--demo c64\|nes\|none` | The demo project of an empty folder. |
@@ -24,13 +25,13 @@ In an empty folder, gamekit makes a demo project: "Comet Garden" for the C64 (`-
 | `--mcp [folder]` | The MCP server, for the agent program. |
 | `--script FILE` | Runs a Tcl file in a headless app, for the tests and `./dev`. |
 
-gamekit uses the theme `pixel` of ztk: the pixel font Press Start 2P, lines of 2 pixels, and stepped corners. The terminal pane keeps a monospace font.
+gamekit uses the theme `pixel` of ztk: the pixel font Press Start 2P, lines of 2 pixels, and stepped corners.
 
 ## Work with the agent
 
-1. Ask for an asset in the terminal: "Make a 16x16 NES knight with two walking frames."
+1. Hold the space bar and ask Bit for an asset: "Make a knight with two walking pictures."
 2. The agent writes the file. The editor reloads it, and you see it.
-3. Click the part that you want to change, and say what to change: "make this platform two tiles longer", "this pixel is too bright", "the end of this sound is too long".
+3. Click the part that you want to change, and say what to change: "make this platform longer", "this is too bright", "the end of this sound is too long". Oops! puts it back.
 4. The agent calls the MCP tool `selection`, and gets the file, the layer, the tile, the object, or the pixels that you clicked. It edits the file, checks it, and looks at a screenshot of the editor.
 
 You can also edit in the editors yourself: paint pixels, paint tiles, and change the parameters of a sound. The editors write the file at the end of each change, and the agent reads the file again.

@@ -2,11 +2,15 @@
 
 ## Do I need Claude Code?
 
-No. The terminal pane runs any program (`--agent PROGRAM`), or your shell. The editors work with no agent program. The MCP tools work with each agent program that speaks MCP.
+Bit needs an agent program that speaks the JSON lines of `claude -p` (`--agent PROGRAM`). With none (`--agent -`), the editors and the game still work, and Bit says that it cannot think. The MCP tools work with each agent program that speaks MCP.
 
-## Is the terminal pane a sandbox?
+## Is the agent a sandbox?
 
-No. The agent program runs as you, with your files and your network. gamekit gives it no more and no less. Read its permission prompts before you approve a command.
+No. The agent program runs as you. gamekit lets it read and edit files and use the MCP tools of gamekit, with no shell command, and it starts in the project folder; that is a limit of Claude Code, not a sandbox.
+
+## Does my voice leave the computer?
+
+Not by default. The speech model of ztcl runs on the computer, and the voice of Bit is the voice of the system. Only the words of the request go to the agent. The voice services of the internet are off until a grown-up turns them on ([voice.md](voice.md)).
 
 ## What does gamekit send over the network?
 

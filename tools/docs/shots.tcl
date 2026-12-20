@@ -2,8 +2,8 @@
 # a run of `gamekit --headless` on a demo project in a new temp folder,
 # with a click of the editor made by a script, and a snapshot of the
 # window by `ztk::snapshot`. No window shows on the screen. The demo
-# projects have made-up names, and the terminal pane shows a short
-# made-up exchange, so a picture has no real name, user name, or path.
+# projects have made-up names, and the bubble of Bit shows a short
+# made-up answer, so a picture has no real name, user name, or path.
 #
 # Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: GPL-3.0-or-later
@@ -14,28 +14,17 @@ namespace eval docs {
         sprites c64 {
             gk::app::openFile sprites/moth.sprite
             gk::sprited::selectRect 0 6 5 10
-            docs::say "> the left wing in this box needs one more row" \
-                "The selection: sprites/moth.sprite, frame 0," \
-                "pixels (0,6) to (5,10)." \
-                "Added a row of mc1 pixels under the wing," \
-                "in both frames. The check finds no problems."
+            docs::say "I made the left wing one row bigger, in both pictures of the moth."
         }
         levels c64 {
             gk::app::openFile levels/garden-1.level
             gk::leveled::selectCell 19 8
-            docs::say "> make this platform two tiles longer" \
-                "The selection: platform #3 at (18,8), 3x1," \
-                "moves up-down." \
-                "Changed w 3 to w 5 in levels/garden-1.level." \
-                "The screenshot shows it over the gap."
+            docs::say "OK, making it longer! Now the platform goes over the gap."
         }
         sound c64 {
             gk::app::openFile sounds/zap.sound
             gk::sounded::selectParam cutoff
-            docs::say "> a laser zap that falls fast" \
-                "Wrote sounds/zap.sound: a saw wave from" \
-                "2200 Hz to 120 Hz in 180 ms, through a low" \
-                "pass filter at 1400 with resonance 9."
+            docs::say "Here is a laser zap that falls fast. Press Play to hear it!"
         }
         rooms nes {
             gk::app::openFile levels/keep.level
@@ -43,10 +32,7 @@ namespace eval docs {
             foreach o [dict get $lv objects] {
                 if {[dict get $o kind] eq "item"} {gk::leveled::selectCell [dict get $o x] [dict get $o y]; break}
             }
-            docs::say "> move this key to the room below" \
-                "The selection: item #3, the key at (20,3)," \
-                "in room 1,0." \
-                "Moved it to (20,15) in room 1,1."
+            docs::say "I moved the key to the room below."
         }
         game nes {
             gk::app::show game
@@ -56,24 +42,23 @@ namespace eval docs {
             gk::play::key Right 1
             gk::play::key Down 1
             gk::play::step 24
-            docs::say "> let me walk around the keep" \
-                "Press Play in the Game tab: the NES machine" \
-                "runs the preview of build/lantern-keep.nes."
+            docs::say "Your game is on! Use the arrow keys to walk."
         }
         tiles nes {
             gk::app::openFile sprites/knight.sprite
             gk::sprited::selectRect 4 0 11 4
-            docs::say "> the helmet should shine" \
-                "The selection: sprites/knight.sprite, frame 0," \
-                "pixels (4,0) to (11,4)."
+            docs::say "I'm listening..." heard
         }
     }
 }
 
-proc docs::say {args} {
-    if {![winfo exists .pw.left.term]} return
-    foreach line $args {.pw.left.term write "$line\r\n"}
-    .pw.left.term write "\r\n"
+# Bit says TEXT (kind say), or hears it (kind heard).
+proc docs::say {text {kind say}} {
+    if {![winfo exists .bar.bubble]} return
+    after cancel $::gk::bit::fade
+    gk::bit::say $text $kind
+    after cancel $::gk::bit::fade
+    gk::bit::mood [expr {$kind eq "heard" ? "listening" : "speaking"}]
 }
 
 proc docs::shots {{out docs/images}} {
@@ -87,7 +72,7 @@ proc docs::shots {{out docs/images}} {
             file delete -force $dir
             file mkdir $dir
             set png [file join $out $name-$scheme.png]
-            set eval "namespace eval docs {}\n[list proc docs::say args [info body ::docs::say]]\n$script\nafter 300\nupdate\ngk::app::shot . [list $png]\nexit 0"
+            set eval "namespace eval docs {}\n[list proc docs::say {text {kind say}} [info body ::docs::say]]\n$script\nafter 300\nupdate\ngk::app::shot . [list $png]\nexit 0"
             set cmd [list $::gk::exe --headless --demo $demo]
             if {$scheme eq "dark"} {lappend cmd --dark}
             lappend cmd --agent - --eval $eval $dir

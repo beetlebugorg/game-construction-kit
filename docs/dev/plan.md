@@ -1,6 +1,6 @@
 # Plan
 
-The goal: a desktop app for making Commodore 64 and NES games with an agent program. The person chats in a terminal pane, and the editors show the assets of the game: sprites, tiles, levels, sounds, and the game itself. A click on a part of an asset tells the agent exactly which part the person means.
+The goal: a desktop app for making Commodore 64 and NES games by voice, easy enough for a young child. The whole window is the game: the editors of the sprites, tiles, levels, and sounds, and the game itself. The child clicks a thing and talks to Bit, a small pixel robot; the agent behind Bit changes the game and Bit says what it did ([voice.md](../voice.md)). There is no terminal.
 
 ## Decisions
 
@@ -9,6 +9,9 @@ The goal: a desktop app for making Commodore 64 and NES games with an agent prog
 | The toolkit | ztk, pinned in `build.zig.zon`, with the ztcl of its import table | The terminal pane, the canvases, `ztk::snapshot` for screenshots, and a headless backend for the tests. One ztcl copy avoids two modules of one file. |
 | The asset files | Tcl dicts in text, one row of pixels or tiles on a line | The agent and the person edit them with any editor, and a diff shows the change. |
 | The models | Zig for bytes and samples, Tcl for the dicts and the queries | One code path for the plots, Play, the export, and the tests (architecture.md). |
+| The way to talk | Voice only, through Bit, with a typed line for a computer with no microphone | The owner's decision: a young child talks, and does not type. |
+| The agent | `claude -p` with JSON lines, one long session for each project, in the background | No terminal, and the window never waits. |
+| The voice backends | Local first: ztcl::speech, then the recognizer of the system, then the cloud only when a grown-up turns it on. For the voice: a local model of ztcl (none yet), the voices of the system, then the cloud. | Works offline after the first download, with our own code first. |
 | The link to the agent | MCP over stdio, a server process that calls the window over a loopback socket with a token | The model of dockyard. The agent program starts the server from `.mcp.json`. |
 | The selection | A dict from the model of the asset, and its text | The person does not need the name of a part. |
 | The license | GPL-3.0-or-later | The owner's decision, so that the Game tab can embed VICE and Nestopia UE. |
@@ -18,7 +21,7 @@ The goal: a desktop app for making Commodore 64 and NES games with an agent prog
 
 | Part | State |
 |---|---|
-| The window | A terminal pane with the agent program, the tabs, and the status bar of the selection. `--headless`, `--dark`, `--agent`, `--demo`. |
+| The window | The tabs and the status bar of the selection (the terminal pane of milestone 1 gave its place to Bit). `--headless`, `--dark`, `--agent`, `--demo`. |
 | The files | `project.gk` and the asset folders. The watcher reloads a file that changes on the disk. A new folder gets a demo project, `CLAUDE.md`, and `.mcp.json`. |
 | Sprites | C64 multicolor and hires, NES tiles of 8 x 8 and metasprites of N x M tiles, tile sets. Paint, pick, select a rectangle, frames, the palette of each target, the problems of a file. |
 | Levels | Side scrollers with layers and objects, top-down grids of rooms with exits. The sprites of the objects. Select a tile or an object, paint tiles. |
@@ -26,6 +29,35 @@ The goal: a desktop app for making Commodore 64 and NES games with an agent prog
 | Game | The C64 build and a run in the 6502 simulator, through `ztcl c64`. The export of C64 sprites to `ztcl::board::data`. The NES export: an NROM file with the CHR of the tiles and sprites. |
 | MCP | `selection`, `project`, `check`, `screenshot`, `open`, `select`, `play`, `build`, `log`, `eval`. |
 | Process | Docs, `./dev` with the checks and the land, the release command, the screenshots, the tests. |
+
+## The bar: fluid, fast, and easy for a young child
+
+Each line is a target that a test measures (`src/voice/voice.test.tcl`).
+
+| Target | The test | State |
+|---|---|---|
+| Bit shows that it hears under 100 ms after the space bar or a click. | `latency-listen` | Passes. |
+| The text is back under 1 s after the child stops: the STT streams while the child talks, and ends on a silence (no stop button). | `latency-text`: the words of `say` at the speed of the audio into the stream of ztcl::speech | Needs the model in the cache and a release build: a Debug build of the kernels is too slow. |
+| The first spoken word under 2 s: Bit says a short "OK, making it longer!" from the request at once, then the answer. | `latency-first-word` | Passes with `say` on macOS. |
+| The window never waits: each turn of the agent runs in the background, and the game keeps running. | `agent-turn-fake`: no gap of the event loop over 100 ms during a turn of 1.5 s of a fake agent | See the test. |
+| One way to talk: a big Bit (hold or tap) and the space bar. No settings to start. | `latency-listen` and the start of the window | Done. |
+| The model downloads in the background at the first launch, not at the first word. | `gk::app::start` | Done. |
+| Short, plain, friendly words; no error codes or jargon on the screen or in speech. | `agent-error-plain-words`, `ack-phrases` | Done. The system prompt of the agent asks for it. |
+| Big targets; a click selects the thing. Undo is one big button ("Oops!") and the word "undo". | `undo-oops`, `talk-words` | Done. |
+| The settings (the backends, the cloud) are behind the grown-ups' menu. | | Done. |
+
+## Voice and Bit (milestone 1b)
+
+| Part | State |
+|---|---|
+| Bit: the pixel robot, its states, the bubble that fades, the download bar | Done (`src/ui/bit.tcl`). Its picture goes to the owner before the README. |
+| Push to talk, the endpoint on silence, the typed line, the words undo and stop | Done (`src/voice/talk.tcl`). |
+| The backends of STT and TTS, their order and settings | Done for ztcl::speech and the voices of the system; the other slots wait (`docs/voice.md`). |
+| The agent in the background, one session for each project | Done (`src/agent/agent.tcl`). |
+| The drawer of the log, the grown-ups' menu | Done. |
+| The recognizer of the system (macOS Speech on the device, Windows) | Needs a binding in ztk or ztcl. |
+| A local voice model | A ztcl item is proposed. |
+| The voice on Linux | `espeak-ng` as a program when it is installed; a local model of ztcl later. |
 
 ## Milestone 2: the game in the window
 

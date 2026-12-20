@@ -1,0 +1,2 @@
+- **Talk to Bit**: the window has no terminal now. Bit, a small pixel robot, listens when you hold the space bar or Bit, and talks back. The agent works in the background with one session for each project, and Bit says "OK, making it longer!" at once. Oops! and the word "undo" put back the last change.
+- **Voice backends**: the speech models of ztcl on the computer (the model downloads at the first launch), and the voices of the system. The internet services are off until a grown-up turns them on in the Grown-ups menu.

@@ -9,7 +9,7 @@
 namespace eval gk::template {
     variable claude_md {# This project
 
-This folder is a game for the TARGET, made with gamekit (Game Construction Kit). The person sees each asset in an editor of the gamekit window, next to this terminal. The editors reload a file after each change, so edit the files and the person sees the result.
+This folder is a game for the TARGET, made with gamekit (Game Construction Kit). The person sees each asset in an editor of the gamekit window and talks to you by voice, through Bit, a small helper in the window; the person may be a young child. Each request starts with what the person clicked last, in brackets. The editors reload a file after each change, so edit the files and the person sees the result. Answer in one or two short sentences of plain words: Bit says them aloud.
 
 ## Files
 
@@ -27,7 +27,7 @@ In a C64 multicolor sprite the index is the bit pair: 1 is mc1 ($D025), 2 the sp
 
 ## The person points at things
 
-The person clicks a tile, an object, a pixel region, or a point of a sound plot, then types a short request such as "make this longer". "This", "that", "here", and "it" mean the selection. Call the `selection` tool first. It gives a line of text and a dict: the file, the layer, the tile key and name, the cell, the run of the same tile on the row, the object with its id and props, or the frame and the pixel rectangle. The file `.gamekit/selection.txt` has the same text.
+The person clicks a tile, an object, a pixel region, or a point of a sound plot, then says a short request such as "make this longer". "This", "that", "here", and "it" mean the selection. Call the `selection` tool first. It gives a line of text and a dict: the file, the layer, the tile key and name, the cell, the run of the same tile on the row, the object with its id and props, or the frame and the pixel rectangle. The file `.gamekit/selection.txt` has the same text.
 
 ## The tools of the gamekit MCP server
 

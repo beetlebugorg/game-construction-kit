@@ -15,7 +15,17 @@ pub const models =
     @embedFile("target/c64/build.tcl") ++
     @embedFile("target/nes/export.tcl") ++
     @embedFile("project/sample.tcl") ++
-    @embedFile("project/template.tcl");
+    @embedFile("project/undo.tcl") ++
+    @embedFile("project/template.tcl") ++
+    @embedFile("agent/ack.tcl") ++
+    @embedFile("agent/agent.tcl") ++
+    @embedFile("voice/voice.tcl") ++
+    @embedFile("voice/stt_speech.tcl") ++
+    @embedFile("voice/stt_system.tcl") ++
+    @embedFile("voice/stt_cloud.tcl") ++
+    @embedFile("voice/tts_ours.tcl") ++
+    @embedFile("voice/tts_system.tcl") ++
+    @embedFile("voice/tts_cloud.tcl");
 
 pub const editors =
     @embedFile("ui/theme.tcl") ++
@@ -25,8 +35,14 @@ pub const editors =
     @embedFile("game/play.tcl") ++
     @embedFile("game/tab.tcl") ++
     @embedFile("mcp/bridge.tcl") ++
+    @embedFile("ui/bit.tcl") ++
+    @embedFile("ui/drawer.tcl") ++
+    @embedFile("ui/grownups.tcl") ++
+    @embedFile("voice/talk.tcl") ++
     @embedFile("ui/app.tcl");
 
 pub const all = models ++ editors;
+
+pub const fetch_speech = @embedFile("voice/fetch.tcl");
 
 pub const mcp_server = @embedFile("mcp/server.tcl") ++ @embedFile("mcp/tools.tcl") ++ "\ngk::mcp::serve\n";

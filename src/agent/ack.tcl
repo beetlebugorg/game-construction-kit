@@ -1,0 +1,53 @@
+# The first words of Bit after a request, said at once while the agent
+# works: "make this longer" gives "OK, making it longer!". The rules: drop
+# "please" and "can you"; a verb of a known list goes to its -ing form;
+# this and that go to "it", me and my to "you" and "your". A question
+# gives "Let me look!", a long request "OK, on it!", and the rest "OK,
+# let me try!".
+#
+# Copyright (c) 2026 Jeremy Collins
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+namespace eval gk::ack {
+    variable verbs {
+        make making change changing add adding put putting give giving
+        move moving paint painting draw drawing turn turning remove removing
+        delete deleting take taking set setting fix fixing play playing
+        build building color coloring colour colouring swap swapping
+        flip flipping slow slowing speed speeding open opening show showing
+        try trying use using let letting copy copying erase erasing
+        mirror mirroring shrink shrinking grow growing stretch stretching
+    }
+    variable swaps {this it that it me you my your i you mine yours}
+    variable questions {what why how where who which when is are does do can could will}
+}
+
+proc gk::ack::phrase {text} {
+    variable verbs
+    variable swaps
+    variable questions
+    set t [string tolower [string trim $text]]
+    set q [expr {[string index $t end] eq "?"}]
+    regsub -all {[^a-z0-9' ]} $t " " t
+    set words [regexp -all -inline {\S+} $t]
+    foreach lead {{please} {can you} {could you} {will you} {would you} {hey bit} {bit}} {
+        set n [llength $lead]
+        if {[lrange $words 0 [expr {$n - 1}]] eq $lead} {
+            set words [lrange $words $n end]
+            set q 0
+        }
+    }
+    if {[lindex $words end] eq "please"} {set words [lrange $words 0 end-1]}
+    if {![llength $words]} {return "OK!"}
+    set first [lindex $words 0]
+    if {[dict exists $verbs $first]} {
+        set rest {}
+        foreach w [lrange $words 1 end] {
+            lappend rest [expr {[dict exists $swaps $w] ? [dict get $swaps $w] : $w}]
+        }
+        if {[llength $rest] > 5} {return "OK, on it!"}
+        return [string trim "OK, [dict get $verbs $first] [join $rest " "]"]!
+    }
+    if {$q || $first in $questions} {return "Let me look!"}
+    return "OK, let me try!"
+}

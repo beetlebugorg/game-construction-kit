@@ -85,7 +85,7 @@ test leveled-click {
     set c $::gk::leveled::w.main.view.c
     gk::leveled::press [expr {19 * $s + 2 - [$c canvasx 0]}] [expr {8 * $s + 2 - [$c canvasy 0]}]
     set sel [gk::sel::get]
-    list [dict get $sel file] [dict get $sel what] [dict get $sel object id] [string match "Selected levels/garden-1.level: platform #3*" [.status.sel cget -text]]
+    list [dict get $sel file] [dict get $sel what] [dict get $sel object id] [string match "You picked platform #3*" [.status.sel cget -text]]
 } {levels/garden-1.level object 3 1}
 
 test leveled-selection-file {

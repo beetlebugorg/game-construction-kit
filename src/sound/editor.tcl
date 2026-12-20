@@ -45,7 +45,7 @@ proc gk::sounded::build {w} {
     ttk::frame $w.main.ask
     ttk::label $w.main.ask.l -text "Describe the sound:"
     ttk::entry $w.main.ask.e -textvariable gk::sounded::ask
-    ttk::button $w.main.ask.b -text "Ask the agent" -command gk::sounded::askAgent
+    ttk::button $w.main.ask.b -text "Ask Bit" -command gk::sounded::askAgent
     ttk::button $w.main.ask.play -text "Play" -command gk::sounded::play
     bind $w.main.ask.e <Return> gk::sounded::askAgent
     pack $w.main.ask.l -side left
@@ -467,7 +467,7 @@ proc gk::sounded::play {} {
     showInfo
 }
 
-# Types the request into the terminal pane, with the file to change.
+# Sends the request to Bit, with the file to change.
 proc gk::sounded::askAgent {} {
     variable ask
     variable path

@@ -32,11 +32,12 @@ const usage =
     \\usage: gamekit [flags] [project folder]
     \\       gamekit --mcp [project folder]
     \\       gamekit --script FILE [args]
-    \\  --agent PROGRAM       run PROGRAM in the terminal pane (default: claude from the PATH, else the shell)
+    \\  --agent PROGRAM       the agent program behind Bit (default: claude from the PATH; - for none)
     \\  --headless            use the headless backend
     \\  --dark                the dark color scheme
     \\  --demo c64|nes|none   the demo project of an empty folder (default: c64)
     \\  --eval SCRIPT         run SCRIPT after the window is built
+    \\  --fetch-speech MODEL  download a speech model of ztcl::speech, with progress lines (the window runs it)
     \\  --mcp                 serve the MCP tools of the project on stdin and stdout
     \\  --script FILE         run FILE headless with the commands of gamekit, then exit
     \\  --version             print the version
@@ -86,6 +87,7 @@ pub fn main(init: std.process.Init) !void {
     var headless = false;
     var dark = false;
     var mcp = false;
+    var fetch_model: ?[]const u8 = null;
     var agent: ?[]const u8 = null;
     var eval_text: []const u8 = "";
     var demo: []const u8 = "c64";
@@ -102,6 +104,9 @@ pub fn main(init: std.process.Init) !void {
             dark = true;
         } else if (std.mem.eql(u8, a, "--mcp")) {
             mcp = true;
+        } else if (std.mem.eql(u8, a, "--fetch-speech") and has_value) {
+            i += 1;
+            fetch_model = args[i];
         } else if (std.mem.eql(u8, a, "--agent") and has_value) {
             i += 1;
             agent = args[i];
@@ -148,7 +153,25 @@ pub fn main(init: std.process.Init) !void {
     _ = try it.eval("namespace eval ::gk {}");
     try it.setVar("::gk::project", .{ .str = folder });
     try it.setVar("::gk::version", .{ .str = version });
+    // The system, which tcl_platform of ztcl does not give.
+    try it.setVar("::gk::os", .{ .str = @tagName(@import("builtin").os.tag) });
+    try it.setVar("::gk::optimize", .{ .str = @tagName(@import("builtin").mode) });
     try it.setVar("::gk::exe", .{ .str = std.process.executablePathAlloc(io, arena) catch "" });
+
+    if (fetch_model) |m| {
+        // The only network of gamekit: the files of a speech model, from
+        // Hugging Face, in a process of its own.
+        if (comptime @hasField(ztcl.Interp, "hosts")) {
+            it.hosts.net = (try ztcl.sock.parsePolicy(arena, "allow=huggingface.co:443,*.hf.co:443")).?;
+        }
+        try ztcl.chan.useStdio(&it);
+        try it.setVar("::gk::model", .{ .str = m });
+        _ = it.eval(scripts.fetch_speech) catch {
+            const info = it.str(it.getVarPlain("::errorInfo") catch it.result) catch "error";
+            fail(err, "gamekit --fetch-speech: {s}\n", .{info});
+        };
+        return;
+    }
 
     if (mcp) {
         // The MCP server has no window: stdin, stdout, and a socket.
@@ -161,9 +184,11 @@ pub fn main(init: std.process.Init) !void {
     }
 
     const path_env = init.environ_map.get("PATH") orelse "/usr/bin:/bin";
-    const agent_prog = agent orelse (host.findProgram(arena, io, path_env, "claude") catch null) orelse "";
+    // A script (the tests) talks to no agent unless --agent names one.
+    const found = if (script_file != null) null else host.findProgram(arena, io, path_env, "claude") catch null;
+    var agent_prog = agent orelse found orelse "";
+    if (std.mem.eql(u8, agent_prog, "-")) agent_prog = "";
     try it.setVar("::gk::agent", .{ .str = agent_prog });
-    try it.setVar("::gk::shell", .{ .str = init.environ_map.get("SHELL") orelse "/bin/sh" });
     try it.setVar("::gk::dark", .{ .str = if (dark) "1" else "0" });
     try it.setVar("::gk::headless", .{ .str = if (headless or script_file != null) "1" else "0" });
 
@@ -190,6 +215,9 @@ pub fn main(init: std.process.Init) !void {
 
     var main_script: []const u8 = undefined;
     if (script_file) |f| {
+        // A script has stdin and stdout, as in tclsh (the fake agent of
+        // the tests reads its requests on stdin).
+        try ztcl.chan.useStdio(&it);
         const file = try std.fs.path.resolve(arena, &.{ cwd, f });
         var argv: std.ArrayList(u8) = .empty;
         for (script_args) |sa| {

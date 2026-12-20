@@ -1,6 +1,6 @@
 # Sound
 
-The Sound tab is driven by words. Type what you want in "Describe the sound", such as "a coin pickup, bright, with a short ring", and click "Ask the agent". gamekit types the request into the terminal pane with the name of the file. The agent writes the parameters of the chip, and keeps your words in `description`.
+The Sound tab is driven by words. Type what you want in "Describe the sound", such as "a coin pickup, bright, with a short ring", and click "Ask Bit". gamekit sends the request to the agent with the name of the file. The agent writes the parameters of the chip, and keeps your words in `description`.
 
 ![The Sound tab with a SID laser zap and its plots](images/sound-light.png)
 

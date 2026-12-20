@@ -48,7 +48,7 @@ var coreaudio_out: ztcl.coreaudio.HostOutput = undefined;
 var alsa_out: if (@hasDecl(ztcl, "alsa")) ztcl.alsa.HostOutput else void = undefined;
 
 /// The capabilities of the window and of the MCP server.
-pub const caps = [_][]const u8{ "file", "channels", "exec", "socket", "event", "clock", "env", "package", "audio" };
+pub const caps = [_][]const u8{ "file", "channels", "exec", "socket", "event", "clock", "env", "package", "audio", "mic" };
 
 pub fn setup(it: *ztcl.Interp, arena: std.mem.Allocator, io: Io, environ: *const std.process.Environ.Map, gpa: std.mem.Allocator) !void {
     host_io = io;
