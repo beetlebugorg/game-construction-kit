@@ -144,7 +144,7 @@ Until then, the NES export of gamekit writes the CHR, and the game code comes fr
 
 | Item | Notes |
 |---|---|
-| Animation preview | Play the frames of a sprite at its `fps`. |
+| Animation preview | Done: the Play button of the Sprites tab plays the frames at the speed of the Speed box (`fps`). |
 | Undo | One step for each paint or drag, in each editor. |
 | C64 character tiles | Tile sets of 4 x 8 multicolor characters, with the color RAM, for C64 levels. |
 | NES attribute tables | The palette of each 16 x 16 area of a level, and its limit. |

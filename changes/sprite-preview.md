@@ -1,0 +1,1 @@
+- **Animation preview**: the Sprites tab plays the frames of a sprite with a big Play button, at the speed of the Speed box.

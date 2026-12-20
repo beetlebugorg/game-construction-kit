@@ -12,6 +12,11 @@
 # rectangle, and the selection gets the frame, the rectangle, and its
 # pixels. The editor writes the file at the end of each stroke.
 #
+# The preview at the right plays the frames at the speed of the sprite
+# (`fps`, frames a second): the big Play button starts and stops it, and
+# the Speed box sets the speed, which goes in the file. A tile set has no
+# animation and no preview.
+#
 # Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: GPL-3.0-or-later
 
@@ -28,6 +33,11 @@ namespace eval gk::sprited {
     variable problems ""
     variable files {}
     variable images {}
+    # The preview: the frame that it shows, its timer, and its scale.
+    variable anim 0
+    variable timer ""
+    variable playing 0
+    variable fps 8
 }
 
 proc gk::sprited::build {w} {
@@ -75,6 +85,16 @@ proc gk::sprited::build {w} {
     ttk::label $w.main.body.tools.problems -text "" -wraplength 200 -justify left -font [gk::theme::font small]
     pack $w.main.body.tools.mode $w.main.body.tools.sw $w.main.body.tools.help $w.main.body.tools.pal -side top -anchor w -pady 2
     pack $w.main.body.tools.problems -side top -anchor w -pady 8 -fill x
+    ttk::frame $w.main.body.tools.anim
+    image create photo gk_sprite_preview -width 96 -height 96
+    ttk::label $w.main.body.tools.anim.img -image gk_sprite_preview
+    ttk::button $w.main.body.tools.anim.play -text "Play" -style Big.TButton -command gk::sprited::togglePlay
+    ttk::label $w.main.body.tools.anim.sl -text "Speed"
+    ttk::spinbox $w.main.body.tools.anim.fps -from 1 -to 30 -width 4 -textvariable gk::sprited::fps -command gk::sprited::setFps
+    bind $w.main.body.tools.anim.fps <Return> gk::sprited::setFps
+    grid $w.main.body.tools.anim.img - - -sticky w
+    grid $w.main.body.tools.anim.play $w.main.body.tools.anim.sl $w.main.body.tools.anim.fps -sticky w -padx 2 -pady 4
+    pack $w.main.body.tools.anim -side top -anchor w -pady 8
     pack $w.main.body.tools -side right -fill y -padx 8
     pack $w.main.body.c -side left -fill both -expand 1
 
@@ -128,6 +148,8 @@ proc gk::sprited::open {rel {frame 0}} {
     set n [llength [gk::sprite::frames $d]]
     if {$frame >= $n} {set ::gk::sprited::frame [expr {max(0, $n - 1)}]}
     set problems [gk::sprite::check $d]
+    set ::gk::sprited::fps [expr {[dict exists $d fps] ? [dict get $d fps] : 8}]
+    set ::gk::sprited::anim 0
     refreshList
     variable fit 1
     fitZoom
@@ -214,6 +236,10 @@ proc gk::sprited::draw {} {
     variable path
     variable problems
     if {$w eq "" || ![dict size $d]} return
+    if {!$::gk::sprited::playing} {
+        set ::gk::sprited::anim $frame
+        showPreview
+    }
     set c $w.main.body.c
     $c delete all
     lassign [cell] cw ch
@@ -538,4 +564,58 @@ proc gk::sprited::stripClick {x y} {
             return
         }
     }
+}
+
+# Starts or stops the preview.
+proc gk::sprited::togglePlay {} {
+    variable playing
+    variable w
+    variable timer
+    set playing [expr {!$playing}]
+    after cancel $timer
+    $w.main.body.tools.anim.play configure -text [expr {$playing ? "Stop" : "Play"}]
+    if {$playing} tick
+}
+
+# Shows the next frame in the preview, and comes back after 1/fps s
+# while the preview plays.
+proc gk::sprited::tick {} {
+    variable d
+    variable anim
+    variable playing
+    variable timer
+    variable fps
+    if {![dict size $d] || ![dict exists $d frames]} return
+    set frames [gk::sprite::frames $d]
+    set anim [expr {($anim + 1) % max(1, [llength $frames])}]
+    showPreview
+    if {$playing} {set timer [after [expr {int(1000 / max(1, $fps))}] gk::sprited::tick]}
+}
+
+# Puts frame `anim` in the photo of the preview, as big as fits 96 pixels.
+proc gk::sprited::showPreview {} {
+    variable d
+    variable anim
+    if {![dict exists $d frames]} {gk_sprite_preview blank; return}
+    set frames [gk::sprite::frames $d]
+    set f [lindex $frames [expr {$anim % max(1, [llength $frames])}]]
+    set wide [expr {[dict get $d format] eq "c64multi" ? 2 : 1}]
+    set fw [expr {[string length [lindex $f 0]] * $wide}]
+    set s [expr {max(1, 96 / max([llength $f], $fw, 1))}]
+    gk_sprite_preview blank
+    gk_sprite_preview configure -width [expr {$fw * $s}] -height [expr {[llength $f] * $s}]
+    gk_sprite_preview put [scaled $f [gk::sprite::colors $d] $s $wide]
+}
+
+# The speed of the Speed box goes in the file.
+proc gk::sprited::setFps {} {
+    variable d
+    variable fps
+    if {![string is integer -strict $fps] || $fps < 1 || $fps > 30} {
+        set fps [expr {[dict exists $d fps] ? [dict get $d fps] : 8}]
+        return
+    }
+    if {![dict exists $d frames]} return
+    dict set d fps $fps
+    save
 }

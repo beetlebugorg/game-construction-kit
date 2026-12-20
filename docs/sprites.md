@@ -4,7 +4,7 @@ The Sprites tab edits the sprites (`sprites/*.sprite`) and the tile sets (`tiles
 
 ![The Sprites tab with a C64 multicolor moth and a selected rectangle](images/sprites-light.png)
 
-The list at the left has each file. The canvas shows one frame, zoomed. The bar above it moves between the frames, and adds, copies, or deletes a frame. The strip at the bottom shows each frame at a small size; click one to edit it.
+The list at the left has each file. The canvas shows one frame, zoomed. The bar above it moves between the frames, and adds, copies, or deletes a frame. The strip at the bottom shows each frame at a small size; click one to edit it. The preview at the right plays the frames: press Play, and set the speed in frames a second in the Speed box.
 
 ## The formats of each target
 

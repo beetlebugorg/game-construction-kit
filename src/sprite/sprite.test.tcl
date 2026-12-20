@@ -133,3 +133,21 @@ test sprited-reload {
     gk::sprited::reload sprites/beetle.sprite
     lindex [gk::sprite::colors $::gk::sprited::d] 2
 } #ffffff
+
+# The preview plays the frames of the moth at its speed: a tick shows the
+# next frame, and the Speed box writes the fps in the file.
+test sprite-preview {
+    gk::sprited::open sprites/moth.sprite
+    set a0 $gk::sprited::anim
+    gk::sprited::tick
+    set a1 $gk::sprited::anim
+    gk::sprited::togglePlay
+    set p $gk::sprited::playing
+    gk::sprited::togglePlay
+    set gk::sprited::fps 12
+    gk::sprited::setFps
+    set fps [dict get [gk::sprite::load sprites/moth.sprite] fps]
+    set gk::sprited::fps 99
+    gk::sprited::setFps
+    list $a0 $a1 $p $fps $gk::sprited::fps [image width gk_sprite_preview]
+} {0 1 1 12 12 96}
