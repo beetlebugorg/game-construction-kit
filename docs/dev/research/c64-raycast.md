@@ -9,6 +9,7 @@ The question: which way of drawing a first person view runs on the 6502 of the C
 - A script runs N frames. The cost of a frame is (cycles of N frames - cycles of 0 frames) / N, so the start and the tables do not count.
 - The frames a second are 985,248 / cycles, the clock of a PAL C64. The simulator does not count the cycles that the VIC-II takes on a bad line (40 cycles every 8 lines in character mode): a real C64 has about 4% fewer cycles for the program.
 - The tables of each way are made on the host and put in memory with `ztcl::board::data`: no cycles at the start.
+- `GAMEKIT_ZTCL=PATH ./dev raycast ?way1 way2 way3?` runs the scripts of `tools/research/` (`raycast.tcl` and one file for each way) and prints the cycles of a frame of each. It needs a `ztcl` program with `ztcl::board::data` in `GAMEKIT_ZTCL`. The player starts in the middle of cell 2, 2, looking east, and N is 8 (1 for way 3). The numbers with "`./dev raycast`" below came from a debug build of ztcl 1.0.0-beta.25 on 2026-12-20. The other numbers came from the first scripts, which the repository does not have.
 
 ## The 3 ways
 
@@ -18,7 +19,9 @@ The view is a set of blocks of characters, as the dungeon games of the C64 drew 
 
 | Frame | Cycles | Frames a second |
 |---|---|---|
-| A step or a turn (the whole screen) | 46,526 | 21.2 |
+| A step or a turn (the whole screen), the first script | 46,526 | 21.2 |
+| A turn (`./dev raycast way1`) | 41,648 | 23.7 |
+| A step, or a turn at a wall (`./dev raycast way1`) | 30,820 | 32.0 |
 
 ### Way 2: a raycaster in character mode
 
@@ -31,6 +34,9 @@ The first script computed each value with the code of the subset: 3 multiplies o
 | 40 columns, each value computed, 25 writes a column | 376,522 | | 2.6 |
 | 40 columns, tables, only the rows that changed | 160,566 | 113,060 | 6.1 / 8.7 |
 | 20 columns of 2 characters, tables, only the rows that changed | 89,186 | 58,568 | 11.0 / 16.8 |
+| The export of a first person level (`src/target/c64/maze.tcl`, `./dev raycast way2`) | 108,546 | 77,067 | 9.1 / 12.8 |
+
+The last row is the export that a game uses, on the map of this page: it also changes the color RAM of a column when its wall changes, reads a delta of 2 bytes for each ray, and places the sprites of the objects (none on this map). On this map a turn is under 10 frames a second; on the Star Maze demo it is 10.3 (the test `fp-c64-export`).
 
 The faster versions use tables for each multiply:
 
@@ -46,7 +52,8 @@ The same rays for 80 columns, and each column drawn as 2 multicolor pixels in a 
 
 | Frame | Cycles | Frames a second |
 |---|---|---|
-| 80 columns, 200 lines each | 5,467,610 | 0.18 |
+| 80 columns, 200 lines each, the first script | 5,467,610 | 0.18 |
+| 80 columns, 200 lines each (`./dev raycast way3`) | 4,510,658 | 0.22 |
 
 The draw costs 25 times more than in character mode: a bitmap column has 200 bytes to change, a character column 25. Even a draw of only the changed lines stays far under 10 frames a second in this subset.
 

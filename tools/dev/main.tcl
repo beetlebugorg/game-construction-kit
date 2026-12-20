@@ -11,6 +11,7 @@ namespace eval dev {
         check   "check list | check run ?-changed REF? ?NAME ...?: the checks of tools/dev/check.tcl"
         eval    "eval prompts ?-real? ?-agent CMD? ?-j N? ?-keep? ?NAME ...?: the eval set of the prompt of Bit's agent"
         land    "land ?-dry? BRANCH | land -watch: rebase on origin/main, run the checks, push to main"
+        raycast "raycast ?way1 way2 way3?: the cycles of a frame of the 3 ways of docs/dev/research/c64-raycast.md (GAMEKIT_ZTCL)"
         release "release VERSION ?-build TARGETS?: the changelog, the version, the tag, and the programs"
         shots   "shots ?FOLDER?: the screenshots of the docs, light and dark, in docs/images/"
         help    "help: this list"
@@ -33,6 +34,11 @@ proc dev::say {text} {
 proc dev::cmd::help {args} {
     foreach {name text} $::dev::help {dev::say [format "  %-8s %s" $name $text]}
     return 0
+}
+
+proc dev::cmd::raycast {args} {
+    uplevel #0 [list source [file join $::dev::root tools/research/raycast.tcl]]
+    return [::research::run {*}$args]
 }
 
 proc dev::cmd::shots {args} {

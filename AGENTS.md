@@ -27,6 +27,7 @@ Use Zig 0.17.0. On Linux, run each build and test under a memory cap: `systemd-r
 | `./dev check run` | Runs each check: the gate before a land. `-changed origin/main` runs the checks of the areas that a branch changes. |
 | `./dev land -dry` | The checks of the lander on the current branch, with no push. |
 | `./dev land BRANCH` | The only way to main: rebase, checks, fast-forward push. |
+| `GAMEKIT_ZTCL=PATH ./dev raycast ?way1 way2 way3?` | Measures the cycles of a frame of the 3 ways of [c64-raycast.md](docs/dev/research/c64-raycast.md) in the 6502 simulator (`tools/research/`). |
 | `./dev shots` | Makes the screenshots of the docs in the theme `pixel`, light and dark. |
 | `./dev release VERSION [-build TARGETS]` | The changelog, the version, a local tag, and the programs ([docs/dev/release.md](docs/dev/release.md)). |
 

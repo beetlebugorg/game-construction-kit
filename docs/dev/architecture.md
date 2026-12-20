@@ -38,6 +38,7 @@ The rule "Zig first" puts each computation of bytes or of samples in layer 1, so
 | `tools/dev/` | `./dev` | `main.tcl`, `check.tcl`, `land.tcl`, `release.tcl`. |
 | `tools/release/` | Release programs | `build.tcl`. |
 | `tools/docs/` | Screenshots | `shots.tcl`. |
+| `tools/research/` | Research measures | `raycast.tcl` and `raycast-way1.tcl` to `raycast-way3.tcl`: the cycles of the ways of a first person view on the C64 (`./dev raycast`). |
 
 Each source file stays under 2,000 lines (the check `size`). A file that grows splits by concern, such as `editor.tcl` into `canvas.tcl` and `panel.tcl`.
 
