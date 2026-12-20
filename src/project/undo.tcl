@@ -8,6 +8,10 @@
 # from the files now (and removes the files that it did not have), then
 # drops it. The editors reload from the watch of the files.
 #
+# Parts that are not text files of the project (Bit's look and voice)
+# join with `register NAME GET SET`: the state keeps the result of GET as
+# the key @NAME, and `oops` calls SET with it.
+#
 # Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: GPL-3.0-or-later
 
@@ -16,12 +20,22 @@ namespace eval gk::undo {
     variable last 0
     variable restoring 0
     variable max 50
+    variable extras {}
+}
+
+proc gk::undo::register {name get set} {
+    variable extras
+    dict set extras $name [list $get $set]
 }
 
 proc gk::undo::state {} {
     set d {}
     foreach rel [gk::files::all] {
         catch {dict set d $rel [gk::files::read $rel]}
+    }
+    variable extras
+    dict for {name gs} $extras {
+        catch {dict set d @$name [uplevel #0 [lindex $gs 0]]}
     }
     return $d
 }
@@ -61,12 +75,18 @@ proc gk::undo::oops {} {
         try {
             dict for {rel text} $s {
                 if {![dict exists $now $rel] || [dict get $now $rel] ne $text} {
+                    if {[string index $rel 0] eq "@"} {
+                        variable extras
+                        uplevel #0 [list {*}[lindex [dict get $extras [string range $rel 1 end]] 1] $text]
+                        incr n
+                        continue
+                    }
                     gk::files::write $rel $text
                     incr n
                 }
             }
             foreach rel [dict keys $now] {
-                if {![dict exists $s $rel]} {
+                if {![dict exists $s $rel] && [string index $rel 0] ne "@"} {
                     file delete [gk::files::abs $rel]
                     incr n
                 }

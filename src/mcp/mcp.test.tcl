@@ -63,7 +63,7 @@ test mcp-initialize {
 test mcp-tools-list {
     set a [gk::test::mcp::call 2 tools/list]
     lmap t [dict get $a result tools] {dict get $t name}
-} {selection project check screenshot open select play build game log eval}
+} {selection project check screenshot open select play build game avatar voice preview log eval}
 
 test mcp-select-then-selection {
     gk::test::mcp::tool 3 select {{"path":"levels/garden-1.level","x":5,"y":11}}

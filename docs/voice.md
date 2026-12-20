@@ -53,6 +53,10 @@ The microphone is the input of `ztcl::audio listen` (CoreAudio on macOS, ALSA on
 | 2 | The voices of the system: `say` on macOS, PowerShell with System.Speech (SAPI) on Windows, `espeak-ng` on Linux when it is installed | `tts_system.tcl` | Works on macOS. gamekit runs the program of the system; it links no library. |
 | 3 | A service on the internet | `tts_cloud.tcl` | Not yet. Off by default. |
 
+### Bit's own voice
+
+The voice of Bit is a base voice of a backend above, with its pitch, speed, and character. The child changes it by talking to Bit ("Bit, talk like a robot"), and a grown-up can fine-tune it in the voice editor. The mouth of Bit moves with each voice. [docs/avatars.md](avatars.md) has the format, the lip sync, and the tools.
+
 ### The interface of a backend
 
 ```tcl

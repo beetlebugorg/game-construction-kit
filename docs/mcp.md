@@ -13,6 +13,9 @@
 | `play` | `path` | Plays a sound file. |
 | `build` | | Builds the game: for the C64 the .prg file and a run in the simulator, for the NES the export. |
 | `game` | `action`: `play`, `pause`, `reset`, `stop`, `press`, or `peek`; `buttons` and `frames` for `press`; `address` for `peek` | Drives the game in the Game tab. `press` holds the buttons for the frames, with the game one frame at a time, and gives a PNG of the screen of the machine. `peek` gives a byte of the work RAM. |
+| `avatar` | `action`: `get`, `set`, or `reset`; `fields` for `set` | Bit's own look, when the child asks Bit to change itself ([avatars.md](avatars.md)). |
+| `voice` | `action`: `get`, `set`, or `reset`; `fields` for `set` | Bit's own voice: the base voice, pitch, speed, and character. |
+| `preview` | `text` | Bit says the text in its look and voice now, and gives a PNG of Bit. |
 | `log` | | The messages of the window since the last call. |
 | `eval` | `script` | Runs Tcl in the window. |
 

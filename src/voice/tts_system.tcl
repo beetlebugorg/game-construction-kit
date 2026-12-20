@@ -6,7 +6,10 @@
 #
 # Each `say` starts the program at once with the text as one argument
 # (no shell) and waits for its end on the event loop, so the window does
-# not wait. A text that comes while one speaks waits in a queue.
+# not wait. A text that comes while one speaks waits in a queue. With
+# ztcl::audio, the program writes a WAV file (`argvFile`) and gamekit
+# plays it, with the mouth of Bit on the levels of the sound (lip sync,
+# src/avatar/lipsync.tcl); else the program speaks itself.
 #
 # Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: GPL-3.0-or-later
@@ -19,6 +22,10 @@ namespace eval gk::voice::tts::system {
     variable prog ""
     # The time of the start of the last program, for the tests.
     variable started 0
+    # The WAV file of the text that is spoken, and the lip sync.
+    variable file ""
+    variable lip {}
+    variable liptimer ""
 }
 
 proc gk::voice::tts::system::program {} {
@@ -44,16 +51,67 @@ proc gk::voice::tts::system::available {} {
     return ""
 }
 
+# The options of the program for the voice of Bit (gk::voice::bit): the
+# voice, the rate, and the pitch. Windows: the voice and the rate only.
+proc gk::voice::tts::system::options {kind} {
+    set v [gk::voice::bit::get]
+    lassign [gk::voice::bit::shaped $v] pitch speed
+    set base [dict get $v base]
+    set out {}
+    switch $kind {
+        say {
+            if {$base ne ""} {lappend out -v $base}
+            lappend out -r [expr {int(190 * $speed)}]
+        }
+        espeak {
+            if {$base ne ""} {lappend out -v $base}
+            lappend out -s [expr {int(165 * $speed)}] -p [expr {max(0, min(99, int(50 + 4 * $pitch)))}]
+        }
+        sapi {
+            set q [string map {' ''} $base]
+            if {$base ne ""} {append out "\$s.SelectVoice('$q'); "}
+            append out "\$s.Rate = [expr {max(-10, min(10, int(round(($speed - 1) * 10))))}]; "
+        }
+    }
+    return $out
+}
+
+# The text for `say` with the pitch of the voice of Bit: the embedded
+# command [[pbas +N]] of the speech synthesizer of macOS.
+proc gk::voice::tts::system::pitched {text} {
+    lassign [gk::voice::bit::shaped [gk::voice::bit::get]] pitch
+    if {$pitch == 0} {return $text}
+    return "\[\[pbas [format %+.0f $pitch]\]\] $text"
+}
+
 proc gk::voice::tts::system::argv {text} {
     set p [program]
     switch -glob -- [file tail $p] {
-        say {return [::list $p -r 190 -- $text]}
+        say {return [::list $p {*}[options say] -- [pitched $text]]}
         powershell* {
             set q [string map {' ''} $text]
-            return [::list $p -NoProfile -Command "Add-Type -AssemblyName System.Speech; (New-Object System.Speech.Synthesis.SpeechSynthesizer).Speak('$q')"]
+            return [::list $p -NoProfile -Command "Add-Type -AssemblyName System.Speech; \$s = New-Object System.Speech.Synthesis.SpeechSynthesizer; [options sapi]\$s.Speak('$q')"]
         }
-        default {return [::list $p -s 165 -- $text]}
+        default {return [::list $p {*}[options espeak] -- $text]}
     }
+}
+
+# The command that writes TEXT as a WAV file of 16-bit PCM at PATH, or
+# "" when the program cannot. With it, gamekit plays the file itself
+# (ztcl::audio), so the mouth of Bit follows the loudness (lip sync) and
+# the character of the voice changes the samples.
+proc gk::voice::tts::system::argvFile {text path} {
+    set p [program]
+    switch -glob -- [file tail $p] {
+        say {return [::list $p {*}[options say] -o $path --file-format=WAVE --data-format=LEI16@22050 -- [pitched $text]]}
+        powershell* {
+            set q [string map {' ''} $text]
+            set f [string map {' ''} [file nativename $path]]
+            return [::list $p -NoProfile -Command "Add-Type -AssemblyName System.Speech; \$s = New-Object System.Speech.Synthesis.SpeechSynthesizer; [options sapi]\$s.SetOutputToWaveFile('$f'); \$s.Speak('$q'); \$s.Dispose()"]
+        }
+        espeak* {return [::list $p {*}[options espeak] -w $path -- $text]}
+    }
+    return ""
 }
 
 proc gk::voice::tts::system::say {text command} {
@@ -77,7 +135,15 @@ proc gk::voice::tts::system::next {} {
     lassign $queue text done
     set queue [lrange $queue 2 end]
     set started [clock milliseconds]
-    if {[catch {open |[concat [argv $text] [::list 2>@1]] r} chan]} {
+    variable file ""
+    set cmd [argv $text]
+    if {[llength [info commands ::ztcl::audio]]} {
+        set file [file join [file dirname [gk::files::abs .gamekit/x]] say.wav]
+        file mkdir [file dirname $file]
+        set fcmd [argvFile $text $file]
+        if {[llength $fcmd]} {set cmd $fcmd} else {set file ""}
+    }
+    if {[catch {open |[concat $cmd [::list 2>@1]] r} chan]} {
         gk::log "voice: $chan"
         set chan ""
         finish
@@ -89,9 +155,49 @@ proc gk::voice::tts::system::next {} {
 
 proc gk::voice::tts::system::readable {} {
     variable chan
+    variable file
     ::read $chan
     if {![eof $chan]} return
     catch {::close $chan}
+    if {$file ne "" && ![catch {play $file}]} return
+    set chan ""
+    finish
+}
+
+# Plays the WAV FILE with ztcl::audio, with the mouth of Bit on the
+# levels of the sound (gk::lipsync), and finishes at its end.
+proc gk::voice::tts::system::play {file} {
+    variable chan
+    variable lip
+    set f [open $file rb]
+    set bytes [::read $f]
+    ::close $f
+    catch {set bytes [gk::voice::bit::effect $bytes [gk::voice::bit::get]]}
+    set levels [gk::lipsync::envelope $bytes 20]
+    set chan playing
+    ztcl::audio play -data $bytes -command gk::voice::tts::system::played
+    set lip [list [clock milliseconds] $levels]
+    lipStep
+}
+
+proc gk::voice::tts::system::lipStep {} {
+    variable lip
+    variable liptimer
+    lassign $lip t0 levels
+    set i [expr {([clock milliseconds] - $t0) / 50}]
+    if {$i >= [llength $levels]} {
+        gk::bit::mouth rest
+        return
+    }
+    gk::bit::mouth [gk::lipsync::shape [lindex $levels $i]]
+    set liptimer [after 50 gk::voice::tts::system::lipStep]
+}
+
+proc gk::voice::tts::system::played {args} {
+    variable chan
+    variable liptimer
+    after cancel $liptimer
+    catch {gk::bit::mouth rest}
     set chan ""
     finish
 }
@@ -108,7 +214,15 @@ proc gk::voice::tts::system::stop {} {
     variable chan
     variable queue {}
     variable done ""
+    variable liptimer
     if {$chan eq ""} return
+    if {$chan eq "playing"} {
+        catch {ztcl::audio stop}
+        after cancel $liptimer
+        catch {gk::bit::mouth rest}
+        set chan ""
+        return
+    }
     set pids [pid $chan]
     foreach p $pids {
         if {$::gk::os eq "windows"} {

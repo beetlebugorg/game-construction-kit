@@ -1,0 +1,134 @@
+# Tests of Bit's look: the pack that ships with gamekit, a bad pack, a
+# round trip of save and load, and the lip sync by the level of a sound.
+#
+# Copyright (c) 2026 Jeremy Collins
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+# A WAV file of 16-bit PCM at 1000 Hz: one value for each step of 50
+# samples (1/20 s).
+proc gk::test::wav {steps} {
+    set data ""
+    foreach v $steps {
+        for {set i 0} {$i < 50} {incr i} {append data [binary format s [expr {$i % 2 ? $v : -$v}]]}
+    }
+    set fmt [binary format ssiiss 1 1 1000 2000 2 16]
+    return RIFF[binary format i [expr {4 + 8 + 16 + 8 + [string length $data]}]]WAVEfmt\x20[binary format i 16]$fmt[string cat data [binary format i [string length $data]]]$data
+}
+
+test lipsync-levels {
+    set levels [gk::lipsync::envelope [gk::test::wav {0 1000 4000 9000 20000}] 20]
+    lmap v $levels {gk::lipsync::shape $v}
+} {rest rest E A open}
+
+test lipsync-not-wav {
+    catch {gk::lipsync::envelope "hello"} m
+    set m
+} {not a WAV file}
+
+test avatar-builtin {
+    set p [gk::avatar::load [gk::files::asset bit]]
+    list [dict get $p name] [gk::avatar::check $p] [lsort [dict keys [dict get $p states]]] [expr {[gk::avatar::mouth $p U] eq [dict get $p mouth shapes open]}]
+} {Bit {} {download idle listening sorry speaking thinking} 1}
+
+test avatar-bad {
+    set p [gk::avatar::load [gk::files::asset bit]]
+    dict unset p mouth shapes open
+    dict set p states sorry frames {}
+    gk::avatar::check $p
+} {{I need a picture for sorry} {I need my mouth to talk: the shape open is missing}}
+
+test avatar-bad-folder {
+    set dir [file join [gk::test::tempdir] badpack]
+    file mkdir $dir
+    set f [open [file join $dir avatar.json] w]
+    puts $f {{"name":"x","size":[16,16],"states":{"idle":{"fps":1,"frames":["../secret.png"]}},"mouth":{"anchor":[0,0],"shapes":{}}}}
+    close $f
+    catch {gk::avatar::load $dir} m
+    set m
+} {the file name "../secret.png" is not a plain PNG name}
+
+test avatar-round-trip {
+    set p [gk::avatar::load [gk::files::asset bit]]
+    set dir [file join [gk::test::tempdir] trip]
+    gk::avatar::save $p $dir
+    set q [gk::avatar::load $dir]
+    set same 1
+    foreach s {idle thinking sorry} {
+        foreach a [dict get $p states $s frames] b [dict get $q states $s frames] {
+            set ca [lmap row $a {string map [dict get $p colors] [join [split $row ""] " "]}]
+            set cb [lmap row $b {string map [dict get $q colors] [join [split $row ""] " "]}]
+            if {$ca ne $cb} {set same 0}
+        }
+    }
+    list $same [dict get $q mouth anchor] [llength [dict get $q states thinking frames]]
+} {1 {6 10} 8}
+
+# Bit changes itself through the MCP tools: a hat on each frame, a new
+# color, a refused change, the undo of a change, and the reset.
+test avatar-tool-hat {
+    gk::tools::avatar {action set fields {colors {z #c83a3a} paint {5 0 {zzzzzz}} name {Bit with a hat}}}
+    set p [gk::bit::pack]
+    set hat [string index [lindex [dict get $p states thinking frames] 3 0] 5]
+    set r [list [dict get $p name] [dict get $p colors $hat] [file exists [gk::files::abs .gamekit/avatar/avatar.json]]]
+    gk::undo::oops
+    lappend r [dict get [gk::bit::pack] name]
+    gk::tools::avatar {action reset}
+    set r
+} {{Bit with a hat} #c83a3a 1 Bit}
+
+test avatar-tool-refused {
+    catch {gk::tools::avatar {action set fields {shape open rows {}}}} m
+    list $m [dict get [gk::bit::pack] name]
+} {{I can't do that: I need my mouth to talk: the shape open is empty. I kept my look.} Bit}
+
+test voice-tool {
+    gk::tools::voice {action set fields {character robot strength 0.8 pitch -3}}
+    set v [gk::voice::bit::get]
+    set r [list [dict get $v character] [dict get $v pitch]]
+    catch {gk::tools::voice {action set fields {speed 9}}} m
+    lappend r $m
+    gk::undo::oops
+    lappend r [dict get [gk::voice::bit::get] character]
+    gk::tools::voice {action reset}
+    set r
+} {robot -3 {the speed goes from 0.5 to 2} none}
+
+test voice-robot-effect {
+    set w [gk::test::wav {10000 10000}]
+    set out [gk::voice::bit::effect $w {character robot strength 1.0}]
+    list [string length $out] [string length $w] [expr {$out ne $w}]
+} [list [string length [gk::test::wav {10000 10000}]] [string length [gk::test::wav {10000 10000}]] 1]
+
+# The views of a grown-up: a stroke in the look, a refused change (an
+# empty mouth shape), and a slider of the voice.
+test looked-stroke {
+    gk::looked::show
+    set all [gk::looked::parts]
+    $gk::looked::w.left.parts selection clear 0 end
+    $gk::looked::w.left.parts selection set [lsearch -exact -index 0 $all "idle 0"]
+    gk::looked::pick
+    set gk::looked::color [lindex [dict keys [dict get [gk::bit::pack] colors]] 0]
+    gk::looked::paint 10 10
+    set ok [gk::looked::commit]
+    set changed [file exists [gk::files::abs .gamekit/avatar/avatar.json]]
+    $gk::looked::w.left.parts selection clear 0 end
+    $gk::looked::w.left.parts selection set [lsearch -exact -index 0 [gk::looked::parts] "mouth rest"]
+    gk::looked::pick
+    set gk::looked::grid {}
+    gk::looked::commit
+    set note $gk::looked::note
+    gk::avatar::edit::reset
+    destroy $gk::looked::w
+    list $ok $changed [string match "I can't do that: *" $note]
+} {1 1 1}
+
+test voiced-slider {
+    gk::voiced::show
+    set gk::voiced::v(pitch) 5.04
+    gk::voiced::apply pitch
+    set r [dict get [gk::voice::bit::get] pitch]
+    gk::voiced::reset
+    lappend r [dict get [gk::voice::bit::get] pitch]
+    destroy $gk::voiced::w
+    set r
+} {5.0 0}

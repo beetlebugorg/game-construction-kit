@@ -25,6 +25,8 @@ proc gk::grownups::build {corner} {
     .grownups add command -label "Type instead of talking" -accelerator Return -command gk::talk::type
     .grownups add command -label "Download the speech model" -command gk::grownups::fetch
     .grownups add separator
+    .grownups add command -label "Bit's look..." -command gk::looked::show
+    .grownups add command -label "Bit's voice..." -command gk::voiced::show
     .grownups add command -label "C64 ROMs folder..." -command gk::grownups::roms
     .grownups add command -label "Restart the helper" -command gk::agent::stop
     ttk::label $corner -text "Grown-ups" -foreground [gk::theme::color dim] -cursor hand2

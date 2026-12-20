@@ -61,6 +61,21 @@ Each line is a target that a test measures (`src/voice/voice.test.tcl`).
 | A local voice model | A ztcl item is proposed. |
 | The voice on Linux | `espeak-ng` as a program when it is installed; a local model of ztcl later. |
 
+## Bit changes itself (milestone 1c)
+
+The child changes Bit's look and voice by talking to Bit, and Bit makes the change through its agent and MCP tools ([docs/avatars.md](../avatars.md)). The editors only show the change, and let a grown-up fine-tune it.
+
+| Step | What | Test |
+|---|---|---|
+| State | Done. The look has its own window (grown-ups menu, "Bit's look..."), with the paint of the sprite editor, not a tab of the sprite editor: a look has free colors and the mouth layer, which the C64 and NES formats of the sprite editor do not have. | |
+| 1. The avatar pack | `avatar.json` + PNGs. Bit's art in `assets/bit/` becomes the built-in pack (CC BY-NC 4.0). `bit.tcl` draws any pack. The check on save: PNG and JSON only, size and color limits, the six states, the mouth layer. | A sample pack loads; a bad pack is refused with its reason; a round trip of save and load gives the same pack. |
+| 2. Lip sync | The mouth shape from the phoneme timing of the backend, else from the loudness of the sound that plays (rest, E, A, open by level). | The shape for each level of a test signal. |
+| 3. The voice | `voice.json`: the base voice, pitch, speed, and character. The system backends map pitch and speed to their options (`say -r` and `[[pbas]]`, SAPI rate and pitch, `espeak-ng -s -p`); the character effects run on the samples of the engines that give samples. | The options of each backend for a voice. |
+| 4. The MCP tools | `avatar get/set/reset`, `voice get/set`, `bit preview`. A change that breaks the rules is refused in plain words. Each change is one undo step. "Go back to normal" resets. | A tool round trip; a refused change; undo of a change. |
+| 5. The views | The avatar in the sprite editor (frames, mouth shapes, blink, the anchor) with a live talking preview; the voice editor with sliders and a test line. | The screenshots. |
+
+Decisions: no voice made from a recording of a person (the owner can change this). A changed Bit is saved in the project (`.gamekit/avatar/`, `.gamekit/voice.json`), with an option in the grown-ups' menu to keep it as the default.
+
 ## Milestone 2: the game in the window
 
 The Game tab plays the game: the picture of the machine in the tab, the keys and the joystick of the person, and the sound of the machine. Each emulator comes in as a pinned upstream release, built from source by `build.zig`, and stays outside `src/`. A small Zig API in `src/target/c64/` and `src/target/nes/` wraps each one, so the rest of gamekit never sees their code.

@@ -139,9 +139,10 @@ test latency-first-word {
     if {[gk::voice::pick tts] ne "system" || [file tail [gk::voice::tts::system::program]] ne "say"} {
         set r skipped
     } else {
-        set out [file join [gk::test::tempdir] ack.aiff]
+        set out [file join [gk::test::tempdir] ack.wav]
         set t0 [clock milliseconds]
-        exec [gk::voice::tts::system::program] -r 190 -o $out -- [gk::ack::phrase "make this longer"]
+        exec {*}[gk::voice::tts::system::argvFile [gk::ack::phrase "make this longer"] $out]
+        gk::lipsync::envelope [gk::files::readBytes $out] 20
         set ms [expr {[clock milliseconds] - $t0}]
         set r [expr {$ms < 2000 ? "ok" : "slow: $ms ms"}]
     }

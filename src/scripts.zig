@@ -25,7 +25,9 @@ pub const models =
     @embedFile("voice/stt_cloud.tcl") ++
     @embedFile("voice/tts_ours.tcl") ++
     @embedFile("voice/tts_system.tcl") ++
-    @embedFile("voice/tts_cloud.tcl");
+    @embedFile("voice/tts_cloud.tcl") ++
+    @embedFile("avatar/lipsync.tcl") ++
+    @embedFile("voice/bitvoice.tcl");
 
 pub const editors =
     @embedFile("ui/theme.tcl") ++
@@ -35,8 +37,11 @@ pub const editors =
     @embedFile("game/play.tcl") ++
     @embedFile("game/tab.tcl") ++
     @embedFile("mcp/bridge.tcl") ++
+    @embedFile("avatar/pack.tcl") ++
     @embedFile("ui/bit.tcl") ++
+    @embedFile("avatar/edit.tcl") ++
     @embedFile("ui/drawer.tcl") ++
+    @embedFile("ui/looked.tcl") ++
     @embedFile("ui/grownups.tcl") ++
     @embedFile("voice/talk.tcl") ++
     @embedFile("ui/app.tcl");

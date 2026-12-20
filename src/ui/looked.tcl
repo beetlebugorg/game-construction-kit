@@ -1,0 +1,276 @@
+# The views of Bit's look and voice for a grown-up (docs/avatars.md), in
+# the grown-ups' menu. A child changes Bit by talking to Bit; these
+# windows show the same look and voice, and let a grown-up fine-tune
+# them. Each change goes through gk::avatar::edit::change or
+# gk::voice::bit::change, with the same rules and one undo step, and the
+# Bit of the bar shows it at once: Bit is the live preview, and "Say a
+# test line" makes it talk.
+#
+# The look: a list of the parts (each frame of each state, each mouth
+# shape), the cells of the part at up to 40 pixels, and the colors
+# of the look. A click or a drag paints a cell with the color; the right
+# button clears it. The change goes in at the release of the button. On
+# a frame, a black and white box marks the place of the mouth.
+#
+# The voice: the base voice, the pitch, the speed, the character and its
+# strength, as sliders and buttons, and a test line.
+#
+# Copyright (c) 2026 Jeremy Collins
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+namespace eval gk::looked {
+    variable w .look
+    variable part {}
+    variable grid {}
+    variable color b
+    variable cell 20
+    variable note ""
+}
+
+# The parts of the look: {label kind key index}.
+proc gk::looked::parts {} {
+    set p [gk::bit::pack]
+    set out {}
+    dict for {s v} [dict get $p states] {
+        set i 0
+        foreach g [dict get $v frames] {
+            lappend out [list "$s $i" state $s $i]
+            incr i
+        }
+    }
+    foreach k [dict keys [dict get $p mouth shapes]] {lappend out [list "mouth $k" shape $k 0]}
+    return $out
+}
+
+proc gk::looked::show {} {
+    variable w
+    if {[winfo exists $w]} {
+        raise $w
+        return $w
+    }
+    toplevel $w
+    wm title $w "Bit's look"
+    ttk::frame $w.left
+    listbox $w.left.parts -height 20 -width 16 -exportselection 0
+    bind $w.left.parts <<ListboxSelect>> gk::looked::pick
+    pack $w.left.parts -fill y -expand 1
+    pack $w.left -side left -fill y -padx 8 -pady 8
+    ttk::frame $w.main
+    canvas $w.main.c -width 660 -height 660 -highlightthickness 0 -background [gk::theme::color canvas]
+    bind $w.main.c <ButtonPress-1> {gk::looked::paint %x %y}
+    bind $w.main.c <B1-Motion> {gk::looked::paint %x %y}
+    bind $w.main.c <ButtonRelease-1> gk::looked::commit
+    bind $w.main.c <ButtonPress-3> {gk::looked::paint %x %y .}
+    bind $w.main.c <B3-Motion> {gk::looked::paint %x %y .}
+    bind $w.main.c <ButtonRelease-3> gk::looked::commit
+    ttk::frame $w.main.colors
+    ttk::label $w.main.note -textvariable gk::looked::note -wraplength 640
+    ttk::frame $w.main.bar
+    ttk::button $w.main.bar.say -text "Say a test line" -command {gk::talk::speak "Hi! This is how I look now."}
+    ttk::button $w.main.bar.color -text "New color..." -command gk::looked::newColor
+    ttk::button $w.main.bar.reset -text "Back to normal" -command {gk::avatar::edit::reset; gk::looked::fill}
+    pack $w.main.bar.say $w.main.bar.color $w.main.bar.reset -side left -padx 4
+    pack $w.main.c $w.main.colors $w.main.note $w.main.bar -side top -anchor w -pady 4
+    pack $w.main -side left -fill both -expand 1 -padx 8 -pady 8
+    fill
+    return $w
+}
+
+# The list of the parts and the colors, after a change of the pack.
+proc gk::looked::fill {} {
+    variable w
+    variable part
+    if {![winfo exists $w]} return
+    $w.left.parts delete 0 end
+    set all [parts]
+    foreach x $all {$w.left.parts insert end [lindex $x 0]}
+    set i [lsearch -exact -index 0 $all [lindex $part 0]]
+    if {$i < 0} {set i 0}
+    $w.left.parts selection clear 0 end
+    $w.left.parts selection set $i
+    colors
+    pick
+}
+
+proc gk::looked::colors {} {
+    variable w
+    variable color
+    foreach c [winfo children $w.main.colors] {destroy $c}
+    set p [gk::bit::pack]
+    radiobutton $w.main.colors.none -text none -variable gk::looked::color -value . -indicatoron 0 -width 6
+    pack $w.main.colors.none -side left -padx 2
+    dict for {k v} [dict get $p colors] {
+        radiobutton $w.main.colors.c$k -text "" -variable gk::looked::color -value $k -indicatoron 0 \
+            -width 3 -background $v -selectcolor $v -activebackground $v
+        pack $w.main.colors.c$k -side left -padx 2
+    }
+    if {![dict exists $p colors $color]} {set color [lindex [dict keys [dict get $p colors]] 0]}
+}
+
+# Shows the part that the list selects.
+proc gk::looked::pick {} {
+    variable w
+    variable part
+    variable grid
+    set i [$w.left.parts curselection]
+    if {$i eq ""} return
+    set part [lindex [parts] $i]
+    set p [gk::bit::pack]
+    lassign $part - kind key index
+    if {$kind eq "state"} {
+        set grid [lindex [dict get $p states $key frames] $index]
+    } else {
+        set grid [dict get $p mouth shapes $key]
+    }
+    draw
+}
+
+proc gk::looked::draw {} {
+    variable w
+    variable grid
+    variable cell
+    variable part
+    set c $w.main.c
+    $c delete all
+    set p [gk::bit::pack]
+    set cell [expr {640 / max([llength $grid], [string length [lindex $grid 0]], 16)}]
+    set colors [dict get $p colors]
+    set r 0
+    foreach row $grid {
+        set x 0
+        foreach ch [split $row ""] {
+            set fill [expr {$ch eq "." ? [gk::theme::color canvas] : [dict get $colors $ch]}]
+            $c create rectangle [expr {$x * $cell}] [expr {$r * $cell}] [expr {($x + 1) * $cell}] [expr {($r + 1) * $cell}] \
+                -fill $fill -outline [gk::theme::color grid]
+            incr x
+        }
+        incr r
+    }
+    if {[lindex $part 1] eq "state" && [lindex $part 2] in [dict get $p mouth on]} {
+        lassign [dict get $p mouth anchor] ax ay
+        set m [dict get $p mouth shapes rest]
+        gk::theme::mark $c [expr {$ax * $cell}] [expr {$ay * $cell}] [expr {($ax + [string length [lindex $m 0]]) * $cell}] [expr {($ay + [llength $m]) * $cell}] anchor {4 4}
+    }
+}
+
+# Paints the cell at X Y (canvas pixels) with the color, or with WITH.
+proc gk::looked::paint {x y {with ""}} {
+    variable grid
+    variable cell
+    variable color
+    if {$with eq ""} {set with $color}
+    set cx [expr {int($x / $cell)}]
+    set cy [expr {int($y / $cell)}]
+    if {$cy < 0 || $cy >= [llength $grid] || $cx < 0 || $cx >= [string length [lindex $grid 0]]} return
+    lset grid $cy [string replace [lindex $grid $cy] $cx $cx $with]
+    draw
+}
+
+# Puts the painted part in the look (one undo step), or tells why not.
+proc gk::looked::commit {} {
+    variable part
+    variable grid
+    variable note
+    lassign $part - kind key index
+    set a [expr {$kind eq "state" ? [list state $key frame $index rows $grid] : [list shape $key rows $grid]}]
+    if {[catch {gk::avatar::edit::change $a} m]} {
+        set note $m
+        pick
+        return 0
+    }
+    set note ""
+    return 1
+}
+
+# Adds a color to the look, from the color dialog.
+proc gk::looked::newColor {} {
+    variable color
+    set v [tk_chooseColor -title "A new color for Bit"]
+    if {$v eq ""} return
+    set p [gk::bit::pack]
+    foreach k [split abcdefghijklmnopqrstuvwxyz ""] {
+        if {![dict exists $p colors $k]} break
+    }
+    if {[catch {gk::avatar::edit::change [list colors [list $k $v]]} m]} {
+        set ::gk::looked::note $m
+        return
+    }
+    set color $k
+    fill
+}
+
+namespace eval gk::voiced {
+    variable w .voiceed
+    # The settings in the sliders: an array of the fields of the voice.
+    variable v
+    variable line "Hi! I'm Bit. Let's make a game."
+    variable note ""
+}
+
+proc gk::voiced::show {} {
+    variable w
+    if {[winfo exists $w]} {
+        raise $w
+        return $w
+    }
+    set cur [gk::voice::bit::get]
+    array set ::gk::voiced::v $cur
+    toplevel $w
+    wm title $w "Bit's voice"
+    ttk::frame $w.f -padding 12
+    pack $w.f -fill both -expand 1
+    set f $w.f
+    ttk::label $f.lbase -text "Voice"
+    ttk::combobox $f.base -values [linsert [gk::voice::bit::voices] 0 "the default voice"] -textvariable gk::voiced::v(base) -state readonly
+    if {$::gk::voiced::v(base) eq ""} {set ::gk::voiced::v(base) "the default voice"}
+    bind $f.base <<ComboboxSelected>> {gk::voiced::apply base [expr {$gk::voiced::v(base) eq "the default voice" ? "" : $gk::voiced::v(base)}]}
+    grid $f.lbase $f.base -sticky w -pady 6
+    foreach {key label from to} {pitch Pitch -12 12 speed Speed 0.5 2 strength Strength 0 1} {
+        ttk::label $f.l$key -text $label
+        ttk::scale $f.$key -from $from -to $to -length 320 -variable gk::voiced::v($key)
+        ttk::label $f.v$key -textvariable gk::voiced::v($key) -width 6
+        bind $f.$key <ButtonRelease-1> [list gk::voiced::apply $key]
+        grid $f.l$key $f.$key $f.v$key -sticky w -pady 6
+    }
+    ttk::label $f.lchar -text "Character"
+    ttk::frame $f.chars
+    foreach c $::gk::voice::bit::characters {
+        ttk::radiobutton $f.chars.$c -text $c -value $c -variable gk::voiced::v(character) \
+            -command [list gk::voiced::apply character $c]
+        pack $f.chars.$c -side left -padx 4
+    }
+    grid $f.lchar $f.chars -sticky w -pady 6
+    ttk::entry $f.line -textvariable gk::voiced::line -width 40
+    ttk::button $f.say -text "Say it" -command {gk::talk::speak $gk::voiced::line}
+    grid $f.line $f.say -sticky w -pady 6
+    ttk::label $f.note -textvariable gk::voiced::note -wraplength 420
+    ttk::button $f.reset -text "Back to normal" -command gk::voiced::reset
+    grid $f.note - -sticky w
+    grid $f.reset -sticky w -pady 6
+    return $w
+}
+
+# Puts one setting in the voice (one undo step), or tells why not.
+proc gk::voiced::apply {key {value ""}} {
+    variable note
+    if {$value eq "" && $key ne "base"} {set value $::gk::voiced::v($key)}
+    if {$key in {pitch strength}} {set value [format %.1f $value]}
+    if {$key eq "speed"} {set value [format %.2f $value]}
+    if {$key ne "base"} {set ::gk::voiced::v($key) $value}
+    gk::undo::checkpoint
+    if {[catch {gk::voice::bit::change [list $key $value]} m]} {
+        set note $m
+        return 0
+    }
+    gk::undo::checkpoint
+    set note ""
+    return 1
+}
+
+proc gk::voiced::reset {} {
+    gk::undo::checkpoint
+    set v [gk::voice::bit::change {}]
+    gk::undo::checkpoint
+    foreach k {pitch speed strength character} {set ::gk::voiced::v($k) [dict get $v $k]}
+    set ::gk::voiced::v(base) "the default voice"
+}

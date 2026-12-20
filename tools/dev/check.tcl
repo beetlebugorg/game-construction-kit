@@ -108,18 +108,20 @@ proc dev::pixelVars {} {
 }
 
 proc dev::check::contrast {} {
+    package require ztcl::json
     set out {}
     uplevel #0 {source src/ui/theme.tcl}
-    set bit [dev::readFile assets/bit/bit.txt]
-    regsub -all -line {^#.*$} $bit {} bit
+    set bit [ztcl::json parse [dev::readFile assets/bit/avatar.json]]
     set pixel [dev::pixelVars]
     foreach scheme {light dark} {
         set ::gk::dark [expr {$scheme eq "dark"}]
         ::gk::theme::init $::gk::dark
         set colors [dict merge [dict get $pixel $scheme] [dict get $::gk::theme::fixes $scheme] $::gk::theme::c]
-        set lights [dict get $bit lights]
-        if {$scheme eq "light" && [dict exists $bit lightsLight]} {set lights [dict get $bit lightsLight]}
-        dict for {k v} $lights {dict set colors bit:$k $v}
+        set remap [dict get $bit schemes $scheme]
+        dict for {k v} [dict get $bit lights] {
+            if {[dict exists $remap $v]} {set v [dict get $remap $v]}
+            dict set colors bit:$k $v
+        }
         foreach {fg bg min} $::gk::theme::pairs {
             foreach n [list $fg $bg] {
                 if {![dict exists $colors $n]} {lappend out "$scheme: no color $n"}

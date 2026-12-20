@@ -1,0 +1,103 @@
+{
+  "name": "Bit",
+  "size": [
+    16,
+    16
+  ],
+  "states": {
+    "idle": {
+      "fps": 1,
+      "frames": [
+        "idle-0.png"
+      ]
+    },
+    "listening": {
+      "fps": 1,
+      "frames": [
+        "listening-0.png"
+      ]
+    },
+    "thinking": {
+      "fps": 3,
+      "frames": [
+        "thinking-0.png",
+        "thinking-1.png",
+        "thinking-2.png",
+        "thinking-3.png",
+        "thinking-4.png",
+        "thinking-5.png",
+        "thinking-6.png",
+        "thinking-7.png"
+      ]
+    },
+    "speaking": {
+      "fps": 1,
+      "frames": [
+        "speaking-0.png"
+      ]
+    },
+    "sorry": {
+      "fps": 1,
+      "frames": [
+        "sorry-0.png"
+      ]
+    },
+    "download": {
+      "fps": 1,
+      "frames": [
+        "download-0.png"
+      ]
+    }
+  },
+  "mouth": {
+    "anchor": [
+      6,
+      10
+    ],
+    "on": [
+      "idle",
+      "listening",
+      "thinking",
+      "speaking",
+      "download"
+    ],
+    "shapes": {
+      "rest": "mouth-rest.png",
+      "E": "mouth-E.png",
+      "A": "mouth-A.png",
+      "open": "mouth-open.png",
+      "O": "mouth-O.png"
+    }
+  },
+  "blink": {
+    "anchor": [
+      5,
+      7
+    ],
+    "frames": [
+      "blink-0.png"
+    ]
+  },
+  "schemes": {
+    "light": {
+      "#b9a66a": "#7a6a33",
+      "#4cd964": "#1f7a35",
+      "#f3bd2c": "#8a6200",
+      "#8a6d1a": "#5c4800",
+      "#ff6b9d": "#b8285c",
+      "#8a8fa3": "#5d6178"
+    },
+    "dark": {
+      "#1d2238": "#e8eefc",
+      "#8f866f": "#54648f"
+    }
+  },
+  "lights": {
+    "idle": "#b9a66a",
+    "listening": "#4cd964",
+    "thinking": "#f3bd2c",
+    "speaking": "#ff6b9d",
+    "sorry": "#8a8fa3",
+    "download": "#b9a66a"
+  }
+}

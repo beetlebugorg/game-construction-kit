@@ -1,0 +1,2 @@
+- **Bit changes itself**: ask "Bit, give yourself a hat" or "Bit, talk like a robot", and Bit changes its own look and voice, then shows and says the result. Its mouth moves with its voice. "Go back to normal" and "undo" work too. Bit's look is now an avatar pack (`avatar.json` and PNGs).
+- **Bit's look and voice for grown-ups**: the grown-ups' menu has "Bit's look..." (paint each frame and mouth shape) and "Bit's voice..." (sliders for the pitch, the speed, and the character, with a test line).

@@ -223,6 +223,34 @@ proc gk::tools::game {a} {
     error "bad action \"$action\": must be play, pause, reset, stop, press, or peek"
 }
 
+proc gk::tools::avatar {a} {
+    switch [arg $a action] {
+        get {return [list [list text [gk::avatar::edit::describe]]]}
+        set {return [list [list text [gk::avatar::edit::change [arg $a fields]]]]}
+        reset {return [list [list text [gk::avatar::edit::reset]]]}
+    }
+    error "bad action \"[arg $a action]\": must be get, set, or reset"
+}
+
+proc gk::tools::voice {a} {
+    switch [arg $a action] {
+        get {return [list [list text "voice: [gk::voice::bit::get]\nvoices of this computer: [gk::voice::bit::voices]"]]}
+        set - reset {
+            gk::undo::checkpoint
+            set v [gk::voice::bit::change [expr {[arg $a action] eq "reset" ? {} : [arg $a fields]}]]
+            gk::undo::checkpoint
+            return [list [list text "voice: $v"]]
+        }
+    }
+    error "bad action \"[arg $a action]\": must be get, set, or reset"
+}
+
+proc gk::tools::preview {a} {
+    gk::talk::speak [arg $a text]
+    update
+    return [list [list text "Bit says: [arg $a text]"] [list image [ztk::snapshot .bar.bit]]]
+}
+
 proc gk::tools::log {a} {
     set text $::gk::logtext
     set ::gk::logtext ""
