@@ -52,9 +52,9 @@ The Tcl command `gamekit::machine` wraps it. The Game tab shows the picture in a
 
 ### NES: Nestopia UE
 
-- The source: the release 2.0.0 of https://github.com/0ldsk00l/nestopia (GPL-2.0-or-later), as a `.tar.gz` with its hash in `build.zig.zon`. A newer release replaces it in its own commit.
-- Why it: its core (`source/core`) is a C++ library with no UI, and a public API (`Nes::Api::Emulator`, `Video`, `Sound`, `Input`, `Machine`, `Cartridge`) made for embedding. It is accurate on the mappers that a new game uses (NROM, UxROM, MMC1, MMC3).
-- The build: `build.zig` compiles the files of `source/core` with the C++ compiler of Zig, with no autotools step. `src/target/nes/nestopia.cpp` is the C shim of the API above, and `machine.zig` is the Zig side.
+- The source: the release 2.0.0 of https://gitlab.com/jgemu/nestopia (GPL-2.0-or-later), as a `.tar.gz` with its hash in `build.zig.zon`. A newer release replaces it in its own commit.
+- Why it: its core (`src/`) is a C++ library with no UI, and a public API (`Nes::Api::Emulator`, `Video`, `Sound`, `Input`, `Machine`, `Cartridge`) made for embedding. It is accurate on the mappers that a new game uses (NROM, UxROM, MMC1, MMC3).
+- The build: `build.zig` compiles each `.cpp` of `src/` with the C++ compiler of Zig, in ReleaseFast and with no zlib, as its Makefile does. `-Dnestopia=false` leaves it out. `src/target/nes/nestopia.cpp` is the C API, and `machine.zig` is the Zig side.
 - The license: `licenses/nestopia-GPL-2.0.txt`, and a line in `docs/references/README.md`.
 
 ### C64: VICE x64sc
@@ -68,12 +68,15 @@ The Tcl command `gamekit::machine` wraps it. The Game tab shows the picture in a
 - Risk: VICE keeps state in globals, so the program can run one C64 at a time. The tab runs one game at a time, so this is fine.
 - The license: `licenses/vice-GPL-2.0.txt`, and a line in `docs/references/README.md`.
 
-### Order
+### Order and state
 
-1. The `Machine` API and a fake machine in Zig (a test pattern and a tone), with the Game tab, its picture, input, and sound, and the tests on the headless backend.
-2. Nestopia UE: the smaller build, with a public API.
-3. VICE: the research page, then the build.
-4. MCP: `peek`, `press`, and the screenshot of the game.
+| Step | State |
+|---|---|
+| 1. The `Machine` API (`src/game/machine.zig`) and the fake machine, with the Game tab, its picture, keys, and sound, and the tests on the headless backend | Done. |
+| 2. Nestopia UE | Done: the core of the release 2.0.0 of jgemu/nestopia (the maintained core; the GitHub repository of Nestopia UE keeps only the old win32 program), built from source. The NES export writes a preview program, so Play shows the first screen of the level and moves the first sprite. |
+| 3. VICE | The research page `docs/dev/research/vice-embed.md` comes first. |
+| 4. MCP | Done: the tool `game` (`play`, `pause`, `reset`, `stop`, `press` with a PNG of the screen, `peek`). |
+| Sound on Linux and Windows | The output of `src/game/audio.zig` has a device on macOS only (AudioToolbox). ALSA through `dlopen`, and WASAPI, are next. |
 
 ## What a ztcl NES board needs
 
@@ -92,7 +95,6 @@ Until then, the NES export of gamekit writes the CHR, and the game code comes fr
 
 | Item | Notes |
 |---|---|
-| A newer ztk | The pin is at 1.0.0-beta.13. ztk after commit 785f096d cannot be a package: `build.zig` embeds `packaging/libztk/include/tk.h`, which `.paths` leaves out. With a fix, a newer pin brings `ztcl::c64` into the program, and the `GAMEKIT_ZTCL` fallback can go. |
 | Animation preview | Play the frames of a sprite at its `fps`. |
 | Undo | One step for each paint or drag, in each editor. |
 | C64 character tiles | Tile sets of 4 x 8 multicolor characters, with the color RAM, for C64 levels. |

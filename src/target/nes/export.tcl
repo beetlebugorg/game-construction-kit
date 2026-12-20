@@ -1,9 +1,13 @@
 # The NES target. ztcl has no NES board yet (docs/dev/plan.md), so the
-# game does not build or run. The export writes `build/NAME.nes`: an
+# game script does not build. The export writes `build/NAME.nes`: an
 # NROM file whose CHR ROM has the tiles of each NES tile set, then the
 # frames of each NES sprite, 16 bytes for each 8 x 8 tile, and whose
-# PRG ROM only stops the CPU (`gamekit::nes stubrom`). It also writes
-# `build/chr-map.txt`, the tile number of each tile and frame.
+# program is the preview of `gamekit::nes preview`: the first screen
+# (32 x 30 cells) of the first NES level, and the first frame of the
+# first NES sprite as a metasprite of 2 x 2 tiles at the spawn object,
+# which the pad moves. The Game tab plays the file in the NES machine.
+# The export also writes `build/chr-map.txt`, the tile number of each
+# tile and frame.
 #
 # Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: GPL-3.0-or-later
@@ -11,6 +15,8 @@
 namespace eval gk::nes {}
 
 proc gk::nes::chr {} {
+    variable base
+    set base {}
     set chr {}
     set map {}
     foreach kind {tiles sprite} {
@@ -18,6 +24,7 @@ proc gk::nes::chr {} {
             set d [gk::sprite::load $rel]
             if {[gk::sprite::target $d] ne "nes"} continue
             set i 0
+            dict set base $rel [expr {[string length $chr] / 16}]
             foreach f [gk::sprite::frames $d] {
                 set bytes [gamekit::sprite encode nes $f]
                 lappend map "[format %3d [expr {[string length $chr] / 16}]] $rel frame $i ([expr {[string length $bytes] / 16}] tiles)"
@@ -34,9 +41,66 @@ proc gk::nes::export {} {
     set name [string tolower [dict get [gk::files::project] name]]
     regsub -all {[^a-z0-9]+} $name - name
     set rel build/[string trim $name -].nes
-    gk::files::writeBytes $rel [gamekit::nes stubrom $chr]
+    gk::files::writeBytes $rel [gamekit::nes preview $chr {*}[screen]]
     gk::files::write build/chr-map.txt "[join $map \n]\n"
     set note ""
     if {[string length $chr] > 8192} {set note " The CHR data has [string length $chr] bytes; the file keeps the first 8192."}
-    return "$rel: [expr {[string length $chr] / 16}] tiles in the CHR ROM. The PRG ROM is a stub: no NES game backend yet.$note"
+    return "$rel: [expr {[string length $chr] / 16}] tiles in the CHR ROM, and the preview program: the first screen of the first level, and the first sprite on the pad.$note"
+}
+
+# The arguments of `gamekit::nes preview` after CHR: the names, the
+# palette, the 4 tiles of the sprite, and its x and y. Call after chr.
+proc gk::nes::screen {} {
+    variable base
+    set names [lrepeat 960 0]
+    set palette [lrepeat 32 15]
+    set sprite {0 0 0 0}
+    set x 120
+    set y 112
+    set level {}
+    foreach rel [gk::files::assets level] {
+        set d [gk::level::load $rel]
+        set ts [gk::level::tileset $d]
+        if {[gk::sprite::target $ts] eq "nes"} {set level $d; break}
+    }
+    if {[dict size $level]} {
+        set ts [gk::level::tileset $level]
+        set first [expr {[dict exists $base tilesets/[dict get $level tileset].tiles] ? [dict get $base tilesets/[dict get $level tileset].tiles] : 0}]
+        set index {}
+        set i 0
+        foreach t [dict get $ts tiles] {dict set index [dict get $t key] [expr {$first + $i}]; incr i}
+        set layers [gk::level::layerNames $level]
+        for {set cy 0} {$cy < min(30, [dict get $level height])} {incr cy} {
+            for {set cx 0} {$cx < min(32, [dict get $level width])} {incr cx} {
+                foreach layer $layers {
+                    set k [gk::level::tileAt $level $layer $cx $cy]
+                    if {$k ne "." && [dict exists $index $k]} {lset names [expr {$cy * 32 + $cx}] [expr {[dict get $index $k] & 255}]}
+                }
+            }
+        }
+        set pal [lmap n [lrange [dict get $ts palette] 0 3] {expr {[gk::sprite::num $n] & 63}}]
+        for {set p 0} {$p < 4} {incr p} {
+            foreach n $pal j {0 1 2 3} {lset palette [expr {$p * 4 + $j}] $n}
+        }
+        foreach o [dict get $level objects] {
+            if {[dict get $o kind] eq "spawn"} {
+                set x [expr {min(240, [dict get $o x] * 8)}]
+                set y [expr {min(216, [dict get $o y] * 8)}]
+                break
+            }
+        }
+    }
+    foreach rel [gk::files::assets sprite] {
+        set d [gk::sprite::load $rel]
+        if {[gk::sprite::target $d] ne "nes"} continue
+        set t [dict get $base $rel]
+        set f [lindex [gk::sprite::frames $d] 0]
+        set cols [expr {[string length [lindex $f 0]] / 8}]
+        set sprite [list $t [expr {$cols > 1 ? $t + 1 : $t}] [expr {$t + $cols}] [expr {$cols > 1 ? $t + $cols + 1 : $t + $cols}]]
+        set sprite [lmap n $sprite {expr {$n & 255}}]
+        set pal [lmap n [lrange [dict get $d palette] 0 3] {expr {[gk::sprite::num $n] & 63}}]
+        foreach n $pal j {16 17 18 19} {lset palette $j $n}
+        break
+    }
+    return [list $names $palette $sprite $x $y]
 }

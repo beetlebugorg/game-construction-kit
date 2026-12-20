@@ -12,6 +12,7 @@
 //! | `gamekit::sound plot DICT KIND N` | N numbers: `cycle`, `envelope`, `pitch`, `filter`, or `output` (the peak of each of N slices). |
 //! | `gamekit::sound duration DICT` | The length in milliseconds. |
 //! | `gamekit::nes stubrom CHR` | The bytes of a .nes file with CHR as its CHR ROM (`target/nes/ines.zig`). |
+//! | `gamekit::nes preview CHR NAMES PALETTE SPRITE X Y` | The bytes of the preview ROM (`target/nes/preview.zig`): NAMES is 960 tile numbers, PALETTE 32 colors, SPRITE 4 tile numbers. |
 //!
 //! ROWS is a Tcl list of row strings. A BYTES argument is a byte array,
 //! or a string with one character from U+0000 to U+00FF for each byte.
@@ -25,6 +26,7 @@ const codec = @import("sprite/codec.zig");
 const palette = @import("sprite/palette.zig");
 const sound = @import("sound/sound.zig");
 const ines = @import("target/nes/ines.zig");
+const preview = @import("target/nes/preview.zig");
 
 const Interp = ztcl.Interp;
 const Value = ztcl.Value;
@@ -195,10 +197,36 @@ fn cmdSound(it: *Interp, args: []const Value, _: ?*Cmd) Error!Value {
 }
 
 fn cmdNes(it: *Interp, args: []const Value, _: ?*Cmd) Error!Value {
-    if (args.len != 3 or !eq(try it.str(args[1]), "stubrom")) return it.fail("wrong # args: should be \"gamekit::nes stubrom chr\"", .{});
-    const chr = try bytesOf(it, args[2]);
-    const rom = ines.stubRom(it.alloc(), chr) catch return error.OutOfMemory;
-    return ztcl.value.newBytes(it.alloc(), rom);
+    if (args.len == 3 and eq(try it.str(args[1]), "stubrom")) {
+        const chr = try bytesOf(it, args[2]);
+        const rom = ines.stubRom(it.alloc(), chr) catch return error.OutOfMemory;
+        return ztcl.value.newBytes(it.alloc(), rom);
+    }
+    if (args.len == 8 and eq(try it.str(args[1]), "preview")) {
+        const chr = try bytesOf(it, args[2]);
+        var screen: preview.Screen = .{};
+        try bytesInto(it, args[3], &screen.names, "NAMES");
+        try bytesInto(it, args[4], &screen.palette, "PALETTE");
+        try bytesInto(it, args[5], &screen.sprite, "SPRITE");
+        screen.x = try byteOf(it, args[6]);
+        screen.y = try byteOf(it, args[7]);
+        const rom = preview.rom(it.alloc(), chr, screen) catch return error.OutOfMemory;
+        return ztcl.value.newBytes(it.alloc(), rom);
+    }
+    return it.fail("wrong # args: should be \"gamekit::nes stubrom CHR\" or \"gamekit::nes preview CHR NAMES PALETTE SPRITE X Y\"", .{});
+}
+
+fn byteOf(it: *Interp, v: Value) Error!u8 {
+    const n = try it.int(v);
+    if (n < 0 or n > 255) return it.fail("bad byte {d}: must be 0 to 255", .{n});
+    return @intCast(n);
+}
+
+/// A Tcl list of ints into `out`; the list may be shorter, not longer.
+fn bytesInto(it: *Interp, v: Value, out: []u8, what: []const u8) Error!void {
+    const items = try it.list(v);
+    if (items.len > out.len) return it.fail("{s} has {d} items: at most {d}", .{ what, items.len, out.len });
+    for (items, 0..) |item, i| out[i] = try byteOf(it, item);
 }
 
 test {
@@ -206,4 +234,5 @@ test {
     _ = palette;
     _ = sound;
     _ = ines;
+    _ = preview;
 }

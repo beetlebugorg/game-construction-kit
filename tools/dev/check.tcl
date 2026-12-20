@@ -33,7 +33,7 @@ proc dev::sources {} {
     set out {}
     foreach f [files] {
         if {[string match licenses/* $f]} continue
-        if {[file extension $f] in {.zig .tcl} || $f eq "dev"} {lappend out $f}
+        if {[file extension $f] in {.zig .tcl .cpp} || $f eq "dev"} {lappend out $f}
     }
     return $out
 }
@@ -79,6 +79,9 @@ proc dev::check::layers {} {
         }
     }
     foreach f [glob -nocomplain src/*/*.zig src/*/*/*.zig] {
+        # An api.zig is the Tcl side of a model (layer 2), and may put a
+        # picture in a photo of ztk.
+        if {[file tail $f] eq "api.zig"} continue
         if {[string match "*@import(\"ztk\")*" [dev::readFile $f]]} {lappend out "$f: a model imports ztk"}
     }
     return $out

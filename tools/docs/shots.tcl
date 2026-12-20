@@ -48,6 +48,18 @@ namespace eval docs {
                 "in room 1,0." \
                 "Moved it to (20,15) in room 1,1."
         }
+        game nes {
+            gk::app::show game
+            gk::game::action play
+            gk::play::pause
+            gk::play::step 30
+            gk::play::key Right 1
+            gk::play::key Down 1
+            gk::play::step 24
+            docs::say "> let me walk around the keep" \
+                "Press Play in the Game tab: the NES machine" \
+                "runs the preview of build/lantern-keep.nes."
+        }
         tiles nes {
             gk::app::openFile sprites/knight.sprite
             gk::sprited::selectRect 4 0 11 4

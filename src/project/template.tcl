@@ -41,6 +41,7 @@ The person clicks a tile, an object, a pixel region, or a point of a sound plot,
 | `select` | Point at a part for the person: a level cell, a sprite rectangle. |
 | `play` | Play a sound file. |
 | `build` | Build the game of the target, and run it in the simulator when the target has one. |
+| `game` | Play the game in the Game tab (NES now), hold buttons for some frames and get a PNG of its screen, or read a byte of its RAM. |
 | `log` | The messages of the app since the last call. |
 | `eval` | Run Tcl in the app. |
 

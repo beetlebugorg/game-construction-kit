@@ -25,9 +25,9 @@ The rule "Zig first" puts each computation of bytes or of samples in layer 1, so
 | `src/sprite/` | Sprites and tile sets | `codec.zig`, `palette.zig`, `model.tcl`, `editor.tcl`. |
 | `src/level/` | Levels | `model.tcl` (layers, rooms, objects, hit tests), `editor.tcl`. |
 | `src/sound/` | Sounds | `sid.zig`, `apu.zig`, `wav.zig`, `sound.zig` (parse and dispatch), `model.tcl` (parameter tables, play), `editor.tcl`. |
-| `src/game/` | The Game tab | `tab.tcl`. |
+| `src/game/` | The Game tab | `machine.zig` (the API of a machine), `fake.zig` (a machine with no emulator, for the tests), `audio.zig` (the ring and the sound output), `api.zig` (the command `gamekit::machine`), `play.tcl` (the loop, the keys, the sound), `tab.tcl`. |
 | `src/target/c64/` | The C64 | `build.tcl`: the build and the run through `ztcl c64`, and the export of sprites. Milestone 2 adds the VICE wrapper here. |
-| `src/target/nes/` | The NES | `ines.zig`, `export.tcl`. Milestone 2 adds the Nestopia wrapper here. |
+| `src/target/nes/` | The NES | `ines.zig`, `preview.zig` (the preview program), `export.tcl`, `machine.zig` and `nestopia.cpp` (Nestopia UE behind the API of a machine). |
 | `src/mcp/` | MCP | `bridge.tcl`, `server.tcl`, `tools.tcl`. |
 | `src/ui/` | The window | `app.tcl` (the panes, the tabs, the status bar, the agent program), `theme.tcl`. |
 | `tests/` | The test harness | `run.tcl`. The tests of each area are next to its code: `src/AREA/AREA.test.tcl`. The unit tests of Zig are in each `.zig` file. |

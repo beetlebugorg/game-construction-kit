@@ -144,6 +144,7 @@ pub fn main(init: std.process.Init) !void {
     it.output = .{ .ctx = if (mcp) err else out, .write = write, .err = write, .err_ctx = err };
     try host.setup(&it, arena, io, init.environ_map, gpa);
     try api.register(&it);
+    try @import("game/api.zig").register(&it, gpa);
     _ = try it.eval("namespace eval ::gk {}");
     try it.setVar("::gk::project", .{ .str = folder });
     try it.setVar("::gk::version", .{ .str = version });
@@ -219,4 +220,7 @@ pub fn main(init: std.process.Init) !void {
 
 test {
     _ = @import("api.zig");
+    _ = @import("game/machine.zig");
+    _ = @import("game/fake.zig");
+    _ = @import("game/audio.zig");
 }

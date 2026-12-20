@@ -12,6 +12,7 @@
 | `select` | `path`, `x`, `y`, and `x1` `y1` `frame` for a sprite, or `param` for a sound | Points at a part for the person, as a click does. |
 | `play` | `path` | Plays a sound file. |
 | `build` | | Builds the game: for the C64 the .prg file and a run in the simulator, for the NES the export. |
+| `game` | `action`: `play`, `pause`, `reset`, `stop`, `press`, or `peek`; `buttons` and `frames` for `press`; `address` for `peek` | Drives the game in the Game tab. `press` holds the buttons for the frames, with the game one frame at a time, and gives a PNG of the screen of the machine. `peek` gives a byte of the work RAM. |
 | `log` | | The messages of the window since the last call. |
 | `eval` | `script` | Runs Tcl in the window. |
 

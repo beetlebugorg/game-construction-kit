@@ -50,6 +50,11 @@ proc gk::files::write {rel text} {
     dict set stamps $rel [stamp $rel]
 }
 
+proc gk::files::readBytes {rel} {
+    set f [open [abs $rel] rb]
+    try {return [::read $f]} finally {close $f}
+}
+
 proc gk::files::writeBytes {rel bytes} {
     set path [abs $rel]
     file mkdir [file dirname $path]

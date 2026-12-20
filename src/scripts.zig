@@ -22,6 +22,7 @@ pub const editors =
     @embedFile("sprite/editor.tcl") ++
     @embedFile("level/editor.tcl") ++
     @embedFile("sound/editor.tcl") ++
+    @embedFile("game/play.tcl") ++
     @embedFile("game/tab.tcl") ++
     @embedFile("mcp/bridge.tcl") ++
     @embedFile("ui/app.tcl");

@@ -1,0 +1,2 @@
+- **Play the NES game in the window**: the Game tab plays the NES export in Nestopia UE, with the picture, the sound (macOS), and the keys of the pad. The export has a preview program: the first screen of the level and the first sprite on the pad.
+- **MCP tool `game`**: the agent plays too: it holds buttons for some frames and gets a PNG of the screen, or reads a byte of the RAM.

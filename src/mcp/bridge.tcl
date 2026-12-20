@@ -187,6 +187,42 @@ proc gk::tools::build {a} {
     return [list [list text $out]]
 }
 
+proc gk::tools::game {a} {
+    set action [arg $a action]
+    switch $action {
+        play {
+            gk::app::show game
+            return [list [list text [gk::game::action play]]]
+        }
+        pause - reset - stop {
+            gk::play::$action
+            return [list [list text "the game: $action"]]
+        }
+        press {
+            if {$::gk::play::kind eq ""} {error "no game runs: use action play first"}
+            set frames [arg $a frames 30]
+            if {![string is integer -strict $frames] || $frames < 1 || $frames > 600} {error "frames must be 1 to 600"}
+            set was $::gk::play::running
+            gk::play::pause
+            gamekit::machine pad 1 [arg $a buttons ""]
+            gk::play::step $frames
+            gamekit::machine pad 1 0
+            set ::gk::play::bits 0
+            if {$was} {gk::play::resume}
+            gk::app::show game
+            update
+            set png [ztk::snapshot $::gk::game::w.body.screen]
+            return [list [list text "held {[arg $a buttons ""]} for $frames frames"] [list image $png]]
+        }
+        peek {
+            if {$::gk::play::kind eq ""} {error "no game runs: use action play first"}
+            set addr [arg $a address]
+            return [list [list text "\$[format %04X $addr] = [gamekit::machine peek $addr]"]]
+        }
+    }
+    error "bad action \"$action\": must be play, pause, reset, stop, press, or peek"
+}
+
 proc gk::tools::log {a} {
     set text $::gk::logtext
     set ::gk::logtext ""

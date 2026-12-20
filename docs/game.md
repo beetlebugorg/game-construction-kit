@@ -12,6 +12,13 @@ The build and the run use the module `ztcl::c64` of the ztcl in gamekit. `ztcl::
 
 ## NES
 
-The NES has no game backend yet. **Export assets** writes `build/NAME.nes`, an NROM file with the tiles of each NES tile set and the frames of each NES sprite in its CHR ROM, and `build/chr-map.txt` with the tile number of each frame. Its program only stops the CPU, so an emulator shows the tiles in its viewer of the pattern tables.
+- **Export** writes `build/NAME.nes`: an NROM file with the tiles of each NES tile set and the frames of each NES sprite in its CHR ROM, and `build/chr-map.txt` with the tile number of each frame. Its program is a preview: the first screen of the first NES level, and the first NES sprite as a metasprite of 2 x 2 tiles at the spawn object.
+- **Play** exports and plays the file in the NES machine, Nestopia UE, in the tab: the picture at twice its size, the sound, and the pad on the keys. Click the picture first. The keys are the arrows, X for A, Z for B, Return for Start, and Tab for Select. **Pause** stops the clock of the machine, and **Reset** presses its reset button.
 
-The plan of the NES backend and of the emulators in this tab is in [docs/dev/plan.md](dev/plan.md).
+The game script of the NES does not build yet: ztcl has no NES board. [docs/dev/plan.md](dev/plan.md) has what it needs.
+
+![The Game tab playing the NES demo, with the knight in the keep](images/game-light.png)
+
+## The machines
+
+The machine runs one frame when the clock says one is due, at 60.1 frames a second for the NES. The sound goes to the default output of the system on macOS; other systems play the picture with no sound for now. The MCP tool `game` lets the agent play too: it holds buttons for some frames and looks at the screen, or reads a byte of the RAM.
