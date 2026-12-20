@@ -1,0 +1,1 @@
+- **A C64 maze with no objects**: the export of a first person level with only a start builds again.

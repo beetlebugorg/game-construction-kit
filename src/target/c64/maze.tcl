@@ -195,7 +195,7 @@ set l_ID_wallcolors {WALLCOLORS 0 0}
 ztcl::board::array l_ID_oldt 20
 ztcl::board::array l_ID_oldw 20
 set l_ID_n COUNT
-set l_ID_objs {OBJS 0}
+set l_ID_objs {OBJS}
 set l_ID_key 0
 set l_ID_score 0
 set l_ID_tick 0
@@ -415,6 +415,6 @@ proc level_ID_play {} {
     append out [string map [list ID $id PX [expr {$sx * 16 + 8}] PY [expr {$sy * 16 + 8}] \
         SX [expr {$sx * 16 + 8}] SY [expr {$sy * 16 + 8}] PA $pa \
         BG $bg MC1 $mc1 MC2 $mc2 WALLCOLORS $wallColors COUNT $n SIZE [expr {max(1, $n)}] \
-        OBJS [dict get $things list] SETUP [dict get $things setup]] $body]
+        OBJS [expr {$n ? [dict get $things list] : {0 0 0 0 0 0 0}}] SETUP [dict get $things setup]] $body]
     return $out
 }

@@ -277,3 +277,20 @@ test c64-vice-maze-things {
     }
     set r
 } [expr {$::gk::test::vice ? {1 7 0} : "skipped"}]
+
+# A first person level with no object but the start builds and shows.
+test c64-maze-no-things {
+    if {[catch {gk::c64::run 100000 "ztcl::board::data 0xC000 {1 2 3 4}\nputs ok"}]} {
+        set r skipped
+    } else {
+        set dir [gk::test::project maze]
+        gk::test::in $dir {
+            set d [gk::test::room]
+            dict set d objects {{id 1 kind spawn x 1 y 2 props {dir east}}}
+            gk::level::save levels/room.level $d
+            set text "[gk::c64::exportMaze levels/room.level]\nlevel_room_show\nputs \"\$l_room_n \[ztcl::board::peek 0xD015\]\"\n"
+            set r [string trim [dict get [gk::c64::run 20000000 $text] out]]
+        }
+    }
+    set r
+} [expr {[catch {gk::c64::run 100000 "ztcl::board::data 0xC000 {1 2 3 4}\nputs ok"}] ? "skipped" : "0 0"}]
