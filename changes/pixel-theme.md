@@ -1,0 +1,2 @@
+- **Look**: the window uses the theme `pixel` of ztk, light and dark, with a monospace terminal pane.
+- **C64**: the build and the run use the module `ztcl::c64` in gamekit, so the `GAMEKIT_ZTCL` variable is gone.

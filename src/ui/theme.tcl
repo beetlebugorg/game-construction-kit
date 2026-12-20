@@ -1,5 +1,9 @@
-# The colors and the fonts of the editors that the theme of ztk does not
-# give: the canvases, the grids, and the marks of the selection.
+# The colors and the fonts that the editors draw on their canvases: the
+# grids, the plots, the marks of the selection, and the labels. The
+# window itself uses the theme `pixel` of ztk as it is (gk::app::start);
+# these colors are the colors of src/themes/pixel.css of ztk, light and
+# dark, and the labels use its font, Press Start 2P. The terminal pane
+# and the values of the parameters keep a monospace font.
 #
 # Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: GPL-3.0-or-later
@@ -11,13 +15,13 @@ namespace eval gk::theme {
 proc gk::theme::init {dark} {
     variable c
     if {$dark} {
-        set c {canvas #1c1d22 grid #34363d text #d7d9de dim #8a8f99 select #ffcf3a hover #66b3ff
-            plot #66d19e plot2 #ffb454 plot3 #b48cff axis #4a4d55 panel #24262c spawn #3ddc84 enemy #ff5d5d
-            item #ffd23f platform #4fc3f7 door #c792ea trigger #ff9e64 other #d7d9de}
+        set c {canvas #0a0f1d grid #33467a text #f4f1e6 dim #a9b3cf select #f3bd2c hover #6fa8ff
+            plot #5cc86e plot2 #f3bd2c plot3 #b48cff axis #33467a panel #1a2950 spawn #5cc86e enemy #ef5a4f
+            item #f3bd2c platform #6fa8ff door #d08cf0 trigger #ff9e64 other #f4f1e6}
     } else {
-        set c {canvas #f4f4f6 grid #d0d2d8 text #23252b dim #6b707a select #e0a100 hover #2f7de1
-            plot #1f9d63 plot2 #d9770b plot3 #7a4fd6 axis #b9bcc4 panel #ffffff spawn #12a150 enemy #d93636
-            item #c99a00 platform #1688c9 door #8e44ad trigger #d35400 other #23252b}
+        set c {canvas #f7f1de grid #c9bd9c text #1d2238 dim #5d5a6e select #e0702c hover #2f5fb8
+            plot #2f8a46 plot2 #e0702c plot3 #6a45c4 axis #c9bd9c panel #ffffff spawn #2f8a46 enemy #c83a3a
+            item #b58a00 platform #2f5fb8 door #8e44ad trigger #d35400 other #1d2238}
     }
 }
 
@@ -29,10 +33,10 @@ proc gk::theme::color {name} {
 
 proc gk::theme::font {kind} {
     switch $kind {
-        small {return {Helvetica 10}}
-        bold {return {Helvetica 11 bold}}
-        mono {return TkFixedFont}
-        title {return {Helvetica 13 bold}}
+        mono {return {{JetBrains Mono} 11}}
+        term {return {{JetBrains Mono} 13}}
+        small {return {{Press Start 2P} 7}}
+        title {return {{Press Start 2P} 10}}
     }
-    return {Helvetica 11}
+    return {{Press Start 2P} 8}
 }

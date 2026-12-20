@@ -82,7 +82,8 @@ test sounded-set-param-bad {
 test sounded-ask {
     set ::gk::sounded::ask "a softer jump"
     gk::sounded::askAgent
-    string match "*Sound editor, sounds/jump.sound: a softer jump*" [.pw.left.term get 0 5]
+    # The pane wraps a long line: join the rows.
+    string match "*Sound editor, sounds/jump.sound: a softer jump*" [string map {\n ""} [.pw.left.term get 0 5]]
 } 1
 
 # The pulse width shows only with the pulse wave.

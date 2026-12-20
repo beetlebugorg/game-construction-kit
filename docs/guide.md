@@ -24,6 +24,8 @@ In an empty folder, gamekit makes a demo project: "Comet Garden" for the C64 (`-
 | `--mcp [folder]` | The MCP server, for the agent program. |
 | `--script FILE` | Runs a Tcl file in a headless app, for the tests and `./dev`. |
 
+gamekit uses the theme `pixel` of ztk: the pixel font Press Start 2P, lines of 2 pixels, and stepped corners. The terminal pane keeps a monospace font.
+
 ## Work with the agent
 
 1. Ask for an asset in the terminal: "Make a 16x16 NES knight with two walking frames."

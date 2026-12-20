@@ -52,8 +52,15 @@ pub const caps = [_][]const u8{ "file", "channels", "exec", "socket", "event", "
 
 pub fn setup(it: *ztcl.Interp, arena: std.mem.Allocator, io: Io, environ: *const std.process.Environ.Map, gpa: std.mem.Allocator) !void {
     host_io = io;
-    it.clock_host = .{ .now = hostNow, .zone = hostZone, .local = hostLocal };
-    it.event_host = .{ .now = hostTicks, .sleep = hostSleep };
+    // ztcl 1.0.0-beta.25 keeps the hosts in `it.hosts`; beta.13 kept
+    // them in fields of their own.
+    if (comptime @hasField(ztcl.Interp, "hosts")) {
+        it.hosts.clock = .{ .now = hostNow, .zone = hostZone, .local = hostLocal };
+        it.hosts.event = .{ .now = hostTicks, .sleep = hostSleep };
+    } else {
+        it.clock_host = .{ .now = hostNow, .zone = hostZone, .local = hostLocal };
+        it.event_host = .{ .now = hostTicks, .sleep = hostSleep };
+    }
     var table: ztcl.device.Host = .{};
     var sound = false;
     if (comptime ztcl.coreaudio.supported) {
@@ -65,8 +72,10 @@ pub fn setup(it: *ztcl.Interp, arena: std.mem.Allocator, io: Io, environ: *const
         alsa_out.fill(&table);
         sound = true;
     }
-    if (sound) it.device_host = table;
-    var bits: u32 = 0;
+    if (sound) {
+        if (comptime @hasField(ztcl.Interp, "hosts")) it.hosts.device = table else it.device_host = table;
+    }
+    var bits: @typeInfo(@TypeOf(ztcl.Interp.allow)).@"fn".param_types[1].? = 0;
     for (caps) |c| bits |= @backingInt(std.meta.stringToEnum(ztcl.interp.Capability, c).?);
     try it.allow(bits);
     // The environment of each program of `exec` and of the terminal pane.
@@ -77,7 +86,7 @@ pub fn setup(it: *ztcl.Interp, arena: std.mem.Allocator, io: Io, environ: *const
         const name = try std.fmt.allocPrint(arena, "env({s})", .{e.key_ptr.*});
         it.setVar(name, .{ .str = e.value_ptr.* }) catch {};
     }
-    it.exec_host.env = list.items;
+    if (comptime @hasField(ztcl.Interp, "hosts")) it.hosts.exec.env = list.items else it.exec_host.env = list.items;
     try ztcl.fsroot.setHost(it);
 }
 

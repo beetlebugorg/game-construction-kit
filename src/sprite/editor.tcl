@@ -34,7 +34,7 @@ proc gk::sprited::build {w} {
     set ::gk::sprited::w $w
     ttk::frame $w
     ttk::frame $w.side
-    listbox $w.side.list -width 22 -exportselection 0 -activestyle none
+    listbox $w.side.list -width 18 -exportselection 0 -activestyle none
     bind $w.side.list <<ListboxSelect>> gk::sprited::pick
     ttk::menubutton $w.side.new -text "New" -menu $w.side.new.m
     menu $w.side.new.m -tearoff 0
@@ -47,14 +47,15 @@ proc gk::sprited::build {w} {
     ttk::frame $w.main
     ttk::frame $w.main.bar
     ttk::label $w.main.bar.name -text "" -font [gk::theme::font bold]
-    ttk::button $w.main.bar.prev -text "<" -width 2 -command {gk::sprited::step -1}
-    ttk::label $w.main.bar.frame -text "" -width 10 -anchor center
-    ttk::button $w.main.bar.next -text ">" -width 2 -command {gk::sprited::step 1}
-    ttk::button $w.main.bar.add -text "Add" -command gk::sprited::addFrame
-    ttk::button $w.main.bar.dup -text "Copy" -command {gk::sprited::addFrame 1}
-    ttk::button $w.main.bar.del -text "Delete" -command gk::sprited::deleteFrame
+    ttk::frame $w.main.bar2
+    ttk::button $w.main.bar2.prev -text "<" -width 2 -command {gk::sprited::step -1}
+    ttk::label $w.main.bar2.frame -text "" -anchor center
+    ttk::button $w.main.bar2.next -text ">" -width 2 -command {gk::sprited::step 1}
+    ttk::button $w.main.bar2.add -text "Add" -command gk::sprited::addFrame
+    ttk::button $w.main.bar2.dup -text "Copy" -command {gk::sprited::addFrame 1}
+    ttk::button $w.main.bar2.del -text "Delete" -command gk::sprited::deleteFrame
     pack $w.main.bar.name -side left -padx {0 12}
-    foreach b {prev frame next add dup del} {pack $w.main.bar.$b -side left -padx 1}
+    foreach b {prev frame next add dup del} {pack $w.main.bar2.$b -side left -padx 1}
 
     ttk::frame $w.main.body
     canvas $w.main.body.c -background [gk::theme::color canvas] -highlightthickness 0
@@ -78,7 +79,8 @@ proc gk::sprited::build {w} {
     pack $w.main.body.c -side left -fill both -expand 1
 
     canvas $w.main.strip -height 90 -highlightthickness 0 -background [gk::theme::color panel]
-    pack $w.main.bar -side top -fill x -padx 6 -pady 6
+    pack $w.main.bar -side top -fill x -padx 6 -pady {6 2}
+    pack $w.main.bar2 -side top -fill x -padx 6 -pady {0 6}
     pack $w.main.strip -side bottom -fill x -padx 6 -pady 6
     pack $w.main.body -side top -fill both -expand 1 -padx 6
 
@@ -104,7 +106,7 @@ proc gk::sprited::refreshList {} {
     variable path
     set files [concat [gk::files::assets sprite] [gk::files::assets tiles]]
     $w.side.list delete 0 end
-    foreach f $files {$w.side.list insert end $f}
+    foreach f $files {$w.side.list insert end [file tail $f]}
     set i [lsearch -exact $files $path]
     if {$i >= 0} {$w.side.list selection set $i}
 }
@@ -240,7 +242,7 @@ proc gk::sprited::draw {} {
     markSelection
     set n [llength [gk::sprite::frames $d]]
     set kind [expr {[dict exists $d tiles] ? "tile" : "frame"}]
-    $w.main.bar.frame configure -text "$kind $frame of $n"
+    $w.main.bar2.frame configure -text "$kind $frame of $n"
     set label "$path  [expr {[dict exists $d tiles] ? "tiles [dict get $d target]" : [dict get $d format]}]"
     if {[dict exists $d tiles]} {
         set t [lindex [dict get $d tiles] $frame]
@@ -277,7 +279,7 @@ proc gk::sprited::drawSwatches {} {
     for {set i 0} {$i < [llength $names]} {incr i} {
         set x [expr {4 + $i * 48}]
         $c create rectangle $x 4 [expr {$x + 40}] 40 -fill [lindex $colors $i] -outline [expr {$i == $index ? [gk::theme::color select] : [gk::theme::color grid]}] -width [expr {$i == $index ? 3 : 1}]
-        $c create text [expr {$x + 20}] 52 -text [expr {[lindex [lindex $names $i] 0] eq $i ? $i : "$i [lindex [lindex $names $i] 0]"}] -fill [gk::theme::color text] -font [gk::theme::font small]
+        $c create text [expr {$x + 20}] 52 -text [lindex [lindex $names $i] 0] -fill [gk::theme::color text] -font [gk::theme::font small]
     }
 }
 

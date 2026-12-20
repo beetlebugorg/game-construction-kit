@@ -32,7 +32,7 @@ proc gk::sounded::build {w} {
     set ::gk::sounded::w $w
     ttk::frame $w
     ttk::frame $w.side
-    listbox $w.side.list -width 22 -exportselection 0 -activestyle none
+    listbox $w.side.list -width 18 -exportselection 0 -activestyle none
     bind $w.side.list <<ListboxSelect>> gk::sounded::pick
     ttk::menubutton $w.side.new -text "New" -menu $w.side.new.m
     menu $w.side.new.m -tearoff 0

@@ -36,7 +36,7 @@ proc gk::leveled::build {w} {
     set ::gk::leveled::w $w
     ttk::frame $w
     ttk::frame $w.side
-    listbox $w.side.list -width 22 -exportselection 0 -activestyle none
+    listbox $w.side.list -width 18 -exportselection 0 -activestyle none
     bind $w.side.list <<ListboxSelect>> gk::leveled::pick
     ttk::menubutton $w.side.new -text "New" -menu $w.side.new.m
     menu $w.side.new.m -tearoff 0
@@ -50,14 +50,14 @@ proc gk::leveled::build {w} {
     ttk::label $w.main.bar.name -text "" -font [gk::theme::font bold]
     ttk::frame $w.main.bar2
     ttk::frame $w.main.bar2.layers
-    ttk::checkbutton $w.main.bar.objs -text "Objects" -variable gk::leveled::objects
-    ttk::radiobutton $w.main.bar.select -text Select -value select -variable gk::leveled::tool
-    ttk::radiobutton $w.main.bar.paint -text Paint -value paint -variable gk::leveled::tool
-    ttk::button $w.main.bar.zin -text "+" -width 2 -command {gk::leveled::zoomBy 1}
-    ttk::button $w.main.bar.zout -text "-" -width 2 -command {gk::leveled::zoomBy -1}
+    ttk::checkbutton $w.main.bar2.objs -text "Objects" -variable gk::leveled::objects
+    ttk::radiobutton $w.main.bar2.select -text Select -value select -variable gk::leveled::tool
+    ttk::radiobutton $w.main.bar2.paint -text Paint -value paint -variable gk::leveled::tool
+    ttk::button $w.main.bar2.zin -text "+" -width 2 -command {gk::leveled::zoomBy 1}
+    ttk::button $w.main.bar2.zout -text "-" -width 2 -command {gk::leveled::zoomBy -1}
     pack $w.main.bar.name -side left -padx {0 12}
-    pack $w.main.bar.zin $w.main.bar.zout -side right -padx 1
-    pack $w.main.bar.paint $w.main.bar.select $w.main.bar.objs -side right -padx 4
+    pack $w.main.bar2.zin $w.main.bar2.zout -side right -padx 1
+    pack $w.main.bar2.paint $w.main.bar2.select $w.main.bar2.objs -side right -padx 4
     pack $w.main.bar2.layers -side left
 
     ttk::frame $w.main.view
@@ -98,7 +98,7 @@ proc gk::leveled::refreshList {} {
     variable path
     set files [gk::files::assets level]
     $w.side.list delete 0 end
-    foreach f $files {$w.side.list insert end $f}
+    foreach f $files {$w.side.list insert end [file tail $f]}
     set i [lsearch -exact $files $path]
     if {$i >= 0} {$w.side.list selection set $i}
 }

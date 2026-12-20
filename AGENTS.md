@@ -27,10 +27,8 @@ Use Zig 0.17.0. On Linux, run each build and test under a memory cap: `systemd-r
 | `./dev check run` | Runs each check: the gate before a land. `-changed origin/main` runs the checks of the areas that a branch changes. |
 | `./dev land -dry` | The checks of the lander on the current branch, with no push. |
 | `./dev land BRANCH` | The only way to main: rebase, checks, fast-forward push. |
-| `./dev shots` | Makes the screenshots of the docs, light and dark. |
+| `./dev shots` | Makes the screenshots of the docs in the theme `pixel`, light and dark. |
 | `./dev release VERSION [-build TARGETS]` | The changelog, the version, a local tag, and the programs ([docs/dev/release.md](docs/dev/release.md)). |
-
-Set `GAMEKIT_ZTCL` to a `ztcl` program with `ztcl c64` for the C64 build in the tests and the Game tab, when the `ztcl` on the PATH has none.
 
 ## Rules
 

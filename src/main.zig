@@ -168,8 +168,10 @@ pub fn main(init: std.process.Init) !void {
 
     var env: ztk.backend.Env = .fromMap(init.environ_map);
     if (headless or script_file != null) env.headless = true;
-    // A test script runs on the virtual clock: `after` is due at once.
-    const be = ztk.backend.open(gpa, env, script_file == null) catch |e|
+    // The real clock in each mode: a test waits on the sockets of the
+    // bridge with a timeout of `after`, which the virtual clock fires at
+    // once.
+    const be = ztk.backend.open(gpa, env, true) catch |e|
         fail(err, "gamekit: no window backend ({s}). Use --headless.\n", .{@errorName(e)});
     defer be.deinit();
 

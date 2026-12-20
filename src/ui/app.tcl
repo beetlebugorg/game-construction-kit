@@ -21,6 +21,7 @@ namespace eval gk::app {
 }
 
 proc gk::app::start {{demo c64}} {
+    ztk::style theme pixel
     gk::theme::init $::gk::dark
     gk::template::setup $demo
     set p [gk::files::project]
@@ -29,10 +30,10 @@ proc gk::app::start {{demo c64}} {
     ttk::panedwindow .pw -orient horizontal
     ttk::frame .pw.left
     if {$::gk::headless || $::gk::agent eq "-"} {
-        ztk::terminal .pw.left.term -width 60 -height 30 -inputcommand gk::app::termInput
+        ztk::terminal .pw.left.term -width 48 -height 30 -font [gk::theme::font term] -inputcommand gk::app::termInput
     } else {
         set prog [expr {$::gk::agent ne "" ? $::gk::agent : $::gk::shell}]
-        ztk::terminal .pw.left.term -width 60 -height 30 -command [list $prog] -cwd $::gk::project \
+        ztk::terminal .pw.left.term -width 48 -height 30 -font [gk::theme::font term] -command [list $prog] -cwd $::gk::project \
             -exitcommand gk::app::agentExit
     }
     pack .pw.left.term -fill both -expand 1

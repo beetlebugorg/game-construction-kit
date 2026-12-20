@@ -7,10 +7,6 @@
 # writes to the SID, and the cycles of the simulator; it has no picture
 # of the screen.
 #
-# The ztcl of this build of gamekit may have no `ztcl::c64` module.
-# Then the target runs a `ztcl` program that has `ztcl c64`: the program
-# of the environment variable GAMEKIT_ZTCL, else `ztcl` on the PATH.
-#
 # The export writes `build/sprites-c64.tcl`: one `ztcl::board::data`
 # command for each frame of each C64 sprite, 64 bytes apart from $C000,
 # with a comment that names the sprite and the frame. A game script
@@ -22,22 +18,9 @@
 
 namespace eval gk::c64 {}
 
-# How the target builds: {module} with ztcl::c64 in this program,
-# {exec PROGRAM} with a ztcl program, or {} with none.
+# The ztcl of gamekit has the module `ztcl::c64`.
 proc gk::c64::backend {} {
-    variable backend
-    if {[info exists backend]} {return $backend}
-    if {![catch {package require ztcl::c64}]} {return [set backend module]}
-    set progs {}
-    if {[info exists ::env(GAMEKIT_ZTCL)]} {lappend progs $::env(GAMEKIT_ZTCL)}
-    set found [auto_execok ztcl]
-    if {$found ne ""} {lappend progs [lindex $found 0]}
-    foreach p $progs {
-        if {![catch {exec $p c64 boards} out] && [string match *c64* $out]} {
-            return [set backend [list exec $p]]
-        }
-    }
-    return [set backend {}]
+    expr {[catch {package require ztcl::c64}] ? "" : "module"}
 }
 
 proc gk::c64::available {} {
@@ -45,7 +28,7 @@ proc gk::c64::available {} {
 }
 
 proc gk::c64::noBackend {} {
-    error "no ztcl with ztcl::c64: set GAMEKIT_ZTCL to a ztcl program that has \"ztcl c64\""
+    error "this build of gamekit has no ztcl::c64"
 }
 
 proc gk::c64::script {} {
@@ -68,10 +51,6 @@ proc gk::c64::build {} {
             set bytes [ztcl::c64::build [script] -board c64]
             gk::files::writeBytes $rel $bytes
         }
-        exec {
-            file mkdir [gk::files::abs build]
-            exec [lindex $b 1] c64 build [gk::files::abs [dict get [gk::files::project] main]] -o [gk::files::abs $rel]
-        }
         default noBackend
     }
     return [list $rel [file size [gk::files::abs $rel]]]
@@ -85,25 +64,6 @@ proc gk::c64::run {{max_cycles 2000000}} {
     switch [lindex $b 0] {
         module {
             return [ztcl::c64::run [script] -board c64 -max-cycles $max_cycles]
-        }
-        exec {
-            set file [gk::files::abs [dict get [gk::files::project] main]]
-            set status ok
-            if {[catch {exec [lindex $b 1] c64 run $file -sid -max-cycles $max_cycles} text opts]} {
-                set code [lindex [dict get $opts -errorcode] end]
-                set status [expr {$code == 3 ? "cycle limit" : "error"}]
-            }
-            set out {}
-            set sid {}
-            foreach line [split $text \n] {
-                if {[regexp {^sid (\d+) \$([0-9a-f]+) \$([0-9a-f]+)$} $line -> cyc reg val]} {
-                    lappend sid [list $cyc 0x$reg 0x$val]
-                } else {
-                    lappend out $line
-                }
-            }
-            set cycles [expr {[llength $sid] ? [lindex $sid end 0] : "-"}]
-            return [dict create out [join $out \n] sid $sid status $status cycles $cycles]
         }
     }
     noBackend
