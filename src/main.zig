@@ -136,10 +136,11 @@ pub fn main(init: std.process.Init) !void {
         } else project = a;
     }
 
-    const cwd = if (comptime @import("builtin").os.tag == .windows)
-        try std.process.currentPathAlloc(io, arena)
-    else
-        init.environ_map.get("PWD") orelse "/";
+    // The folder of the process, not $PWD: a parent that changes the
+    // folder of a child (the run step of zig build, `exec` after `cd`
+    // in ztcl) keeps its own PWD, and a script path or a project folder
+    // then resolved in the folder of the parent.
+    const cwd = try std.process.currentPathAlloc(io, arena);
     const folder = if (project) |p| try std.fs.path.resolve(arena, &.{ cwd, p }) else cwd;
 
     var it: ztcl.Interp = undefined;

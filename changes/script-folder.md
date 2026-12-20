@@ -1,0 +1,1 @@
+- **Fix**: gamekit finds a script and a project folder in its own working folder, also when a parent program left another folder in PWD. The lander ran the tests of the person's tree in place of the tests of the branch.

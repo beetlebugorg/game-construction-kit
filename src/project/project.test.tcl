@@ -76,3 +76,25 @@ test c64-run {
         set r [list [string match "comet garden*press fire*" [string trim [dict get $out out]]] [expr {[llength [dict get $out sid]] > 4}]]
     }
 } [expr {[gk::c64::available] ? {1 1} : "skipped"}]
+
+# A relative script path is in the folder of the process, also when $PWD
+# names another folder: the run step of zig build and the lander start
+# the program in a worktree with the PWD of the person's tree, and the
+# tests then came from the wrong tree.
+test script-path-real-folder {
+    set here [gk::test::tempdir]
+    set there [gk::test::tempdir]
+    foreach {dir word} [list $here here $there there] {
+        set ch [open [file join $dir probe.tcl] w]
+        puts $ch "puts $word; exit 0"
+        close $ch
+    }
+    set old [pwd]
+    cd $here
+    try {
+        set out [exec env PWD=$there $::gk::exe --script probe.tcl 2>@1]
+    } finally {
+        cd $old
+    }
+    string trim $out
+} here
