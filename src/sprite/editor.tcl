@@ -264,8 +264,7 @@ proc gk::sprited::markSelection {} {
     if {![dict size $s] || [dict get $s editor] ne "sprite" || [dict get $s file] ne $path || [dict get $s frame] != $::gk::sprited::frame} return
     lassign [dict get $s rect] x0 y0 x1 y1
     lassign [cell] cw ch
-    $c create rectangle [expr {8 + $x0 * $cw}] [expr {8 + $y0 * $ch}] [expr {8 + ($x1 + 1) * $cw}] [expr {8 + ($y1 + 1) * $ch}] \
-        -outline [gk::theme::color select] -width 3 -tags sel
+    gk::theme::mark $c [expr {8 + $x0 * $cw}] [expr {8 + $y0 * $ch}] [expr {8 + ($x1 + 1) * $cw}] [expr {8 + ($y1 + 1) * $ch}] sel
 }
 
 proc gk::sprited::drawSwatches {} {
@@ -384,8 +383,7 @@ proc gk::sprited::motion {x y} {
         lassign [cell] cw ch
         set c $w.main.body.c
         $c delete sel
-        $c create rectangle [expr {8 + min($x0, $x1) * $cw}] [expr {8 + min($y0, $y1) * $ch}] [expr {8 + (max($x0, $x1) + 1) * $cw}] [expr {8 + (max($y0, $y1) + 1) * $ch}] \
-            -outline [gk::theme::color hover] -width 2 -dash {4 2} -tags sel
+        gk::theme::mark $c [expr {8 + min($x0, $x1) * $cw}] [expr {8 + min($y0, $y1) * $ch}] [expr {8 + (max($x0, $x1) + 1) * $cw}] [expr {8 + (max($y0, $y1) + 1) * $ch}] sel {4 4}
     }
 }
 

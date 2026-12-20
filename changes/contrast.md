@@ -1,0 +1,1 @@
+- **Colors you can read**: each color pair of the window and the editors meets WCAG 2.2 AA in light and dark (`./dev check contrast`). The plots of the sound editor have their own dash, and the selection and the hover box are black and white, so they show on each color of a game.

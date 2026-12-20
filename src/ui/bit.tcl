@@ -54,6 +54,7 @@ proc gk::bit::loadArt {} {
     set art [dict get $d art]
     set colors [dict get $d colors]
     set lights [dict get $d lights]
+    if {!$::gk::dark && [dict exists $d lightsLight]} {set lights [dict get $d lightsLight]}
 }
 
 proc gk::bit::build {w bubble} {

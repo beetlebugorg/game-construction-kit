@@ -22,6 +22,7 @@ namespace eval gk::app {
 
 proc gk::app::start {{demo c64}} {
     ztk::style theme pixel
+    ztk::style add [gk::theme::css]
     gk::theme::init $::gk::dark
     gk::template::setup $demo
     gk::voice::load

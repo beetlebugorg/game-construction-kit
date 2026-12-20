@@ -45,6 +45,8 @@ Each line is a target that a test measures (`src/voice/voice.test.tcl`).
 | Short, plain, friendly words; no error codes or jargon on the screen or in speech. | `agent-error-plain-words`, `ack-phrases` | Done. The system prompt of the agent asks for it. |
 | Big targets; a click selects the thing. Undo is one big button ("Oops!") and the word "undo". | `undo-oops`, `talk-words` | Done. |
 | The settings (the backends, the cloud) are behind the grown-ups' menu. | | Done. |
+| The colors meet WCAG 2.2 AA in light and dark: text 4.5:1 (body text 7:1), lines, rings, marks, plot lines, and the lights of Bit 3:1. The palette of the C64 and the NES is hardware and is not in the bar. | `./dev check contrast` (the pairs of `gk::theme::pairs`) | Passes, with local overrides of pixel.css of ztk (`gk::theme::fixes`) until ztk changes them. |
+| Never color alone: each plot has its dash and its title, the objects of a level have their names, and a problem has the word "problem" or "Oops". The selection and the hover box are black and white, so they show on each color of a game. | The color-blind views (protan, deutan, tritan) of the screenshots | Checked by hand. |
 
 ## Voice and Bit (milestone 1b)
 

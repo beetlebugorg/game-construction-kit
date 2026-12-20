@@ -261,10 +261,12 @@ proc gk::leveled::drawRooms {} {
     set rh [dict get $d room h]
     set col [gk::theme::color hover]
     for {set x 0} {$x <= [dict get $d width]} {incr x $rw} {
-        $c create line [expr {$x * $s}] 0 [expr {$x * $s}] [expr {[dict get $d height] * $s}] -fill $col -width 2 -dash {6 4} -tags room
+        $c create line [expr {$x * $s}] 0 [expr {$x * $s}] [expr {[dict get $d height] * $s}] -fill #000000 -width 4 -tags room
+        $c create line [expr {$x * $s}] 0 [expr {$x * $s}] [expr {[dict get $d height] * $s}] -fill #ffffff -width 2 -dash {6 4} -tags room
     }
     for {set y 0} {$y <= [dict get $d height]} {incr y $rh} {
-        $c create line 0 [expr {$y * $s}] [expr {[dict get $d width] * $s}] [expr {$y * $s}] -fill $col -width 2 -dash {6 4} -tags room
+        $c create line 0 [expr {$y * $s}] [expr {[dict get $d width] * $s}] [expr {$y * $s}] -fill #000000 -width 4 -tags room
+        $c create line 0 [expr {$y * $s}] [expr {[dict get $d width] * $s}] [expr {$y * $s}] -fill #ffffff -width 2 -dash {6 4} -tags room
     }
     for {set ry 0} {$ry * $rh < [dict get $d height]} {incr ry} {
         for {set rx 0} {$rx * $rw < [dict get $d width]} {incr rx} {
@@ -443,12 +445,12 @@ proc gk::leveled::markSelection {} {
             set o [dict get $sel object]
             set ow [expr {[dict exists $o w] ? [dict get $o w] : 1}]
             set oh [expr {[dict exists $o h] ? [dict get $o h] : 1}]
-            $c create rectangle [expr {[dict get $o x] * $s - 3}] [expr {[dict get $o y] * $s - 3}] [expr {([dict get $o x] + $ow) * $s + 3}] [expr {([dict get $o y] + $oh) * $s + 3}] -outline $col -width 3 -tags sel
+            gk::theme::mark $c [expr {[dict get $o x] * $s - 3}] [expr {[dict get $o y] * $s - 3}] [expr {([dict get $o x] + $ow) * $s + 3}] [expr {([dict get $o y] + $oh) * $s + 3}] sel
         }
         tile {
             lassign [dict get $sel run] a b
             set y [dict get $sel y]
-            $c create rectangle [expr {$a * $s}] [expr {$y * $s}] [expr {($b + 1) * $s}] [expr {($y + 1) * $s}] -outline $col -width 1 -dash {4 3} -tags sel
+            gk::theme::mark $c [expr {$a * $s}] [expr {$y * $s}] [expr {($b + 1) * $s}] [expr {($y + 1) * $s}] sel {4 4}
             set x [dict get $sel x]
             $c create rectangle [expr {$x * $s - 1}] [expr {$y * $s - 1}] [expr {($x + 1) * $s + 1}] [expr {($y + 1) * $s + 1}] -outline $col -width 3 -tags sel
         }

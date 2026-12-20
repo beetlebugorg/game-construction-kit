@@ -17,6 +17,7 @@ namespace eval dev {
         layers {src/*} "the models and the formats use no Tk command"
         private {*} "no local path, user name, or session link in a tracked file"
         writing {*.md docs/* changes/*} "the docs have no em dash"
+        contrast {src/ui/* assets/bit/* build.zig.zon} "each pair of colors of the window and the canvases meets the contrast bar (gk::theme::pairs)"
         changes {src/*} "a change of src/ has a file in changes/"
         test {*} "zig build test passes"
     }
@@ -65,6 +66,69 @@ proc dev::check::copyright {} {
         }
         if {$note eq "" || ![string match "*SPDX-License-Identifier: CC-BY-NC-4.0*" [dev::readFile $note]]} {
             lappend out "$d: no LICENSE.txt with the SPDX line of CC-BY-NC-4.0"
+        }
+    }
+    return $out
+}
+
+# The relative luminance of a color #rrggbb (WCAG 2.2).
+proc dev::luminance {hex} {
+    set sum 0.0
+    foreach i {1 3 5} w {0.2126 0.7152 0.0722} {
+        set c [expr {[scan [string range $hex $i [expr {$i + 1}]] %x] / 255.0}]
+        set c [expr {$c <= 0.04045 ? $c / 12.92 : pow(($c + 0.055) / 1.055, 2.4)}]
+        set sum [expr {$sum + $w * $c}]
+    }
+    return $sum
+}
+
+proc dev::contrast {a b} {
+    set la [dev::luminance $a]
+    set lb [dev::luminance $b]
+    return [expr {(max($la, $lb) + 0.05) / (min($la, $lb) + 0.05)}]
+}
+
+# The variables of pixel.css of the pinned ztk: a dict {light {VAR COLOR
+# ...} dark {...}}.
+proc dev::pixelVars {} {
+    set zon [dev::readFile build.zig.zon]
+    set at [string first ".ztk = ." $zon]
+    regexp -start $at {\.hash = "([^"]+)"} $zon -> hash
+    set css zig-pkg/$hash/src/themes/pixel.css
+    if {![file exists $css]} {error "no $css: run zig build first"}
+    set text [dev::readFile $css]
+    set at [string first "@media (prefers-color-scheme: dark)" $text]
+    set out {}
+    foreach scheme {light dark} part [list [string range $text 0 $at] [string range $text $at end]] {
+        set vars {}
+        foreach {- k v} [regexp -all -inline {(--[a-z0-9-]+):\s*(#[0-9a-fA-F]{6})\s*;} $part] {dict set vars $k [string tolower $v]}
+        dict set out $scheme $vars
+    }
+    return $out
+}
+
+proc dev::check::contrast {} {
+    set out {}
+    uplevel #0 {source src/ui/theme.tcl}
+    set bit [dev::readFile assets/bit/bit.txt]
+    regsub -all -line {^#.*$} $bit {} bit
+    set pixel [dev::pixelVars]
+    foreach scheme {light dark} {
+        set ::gk::dark [expr {$scheme eq "dark"}]
+        ::gk::theme::init $::gk::dark
+        set colors [dict merge [dict get $pixel $scheme] [dict get $::gk::theme::fixes $scheme] $::gk::theme::c]
+        set lights [dict get $bit lights]
+        if {$scheme eq "light" && [dict exists $bit lightsLight]} {set lights [dict get $bit lightsLight]}
+        dict for {k v} $lights {dict set colors bit:$k $v}
+        foreach {fg bg min} $::gk::theme::pairs {
+            foreach n [list $fg $bg] {
+                if {![dict exists $colors $n]} {lappend out "$scheme: no color $n"}
+            }
+            if {![dict exists $colors $fg] || ![dict exists $colors $bg]} continue
+            set r [dev::contrast [dict get $colors $fg] [dict get $colors $bg]]
+            if {$r < $min} {
+                lappend out [format "%s: %s %s on %s %s is %.2f:1, under %s:1" $scheme $fg [dict get $colors $fg] $bg [dict get $colors $bg] $r $min]
+            }
         }
     }
     return $out

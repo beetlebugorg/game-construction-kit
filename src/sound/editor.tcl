@@ -241,8 +241,9 @@ proc gk::sounded::frame {c x0 y0 x1 y1 title} {
     $c create text [expr {$x0 + 6}] [expr {$y0 + 4}] -text $title -anchor nw -fill [gk::theme::color dim] -font [gk::theme::font small]
 }
 
-# A line of `pts` in the box, from `lo` to `hi`.
-proc gk::sounded::line {c x0 y0 x1 y1 pts lo hi color {tag plot}} {
+# A line of `pts` in the box, from `lo` to `hi`. Each plot has its own
+# dash (DASH) and its title, so no plot differs by its color alone.
+proc gk::sounded::line {c x0 y0 x1 y1 pts lo hi color {tag plot} {dash {}}} {
     set n [llength $pts]
     if {$n < 2} return
     set coords {}
@@ -256,7 +257,7 @@ proc gk::sounded::line {c x0 y0 x1 y1 pts lo hi color {tag plot}} {
         lappend coords $x [expr {$bot - ($bot - $top) * $k}]
         incr i
     }
-    $c create line {*}$coords -fill $color -width 2 -tags $tag
+    $c create line {*}$coords -fill $color -width 2 -dash $dash -tags $tag
 }
 
 proc gk::sounded::drawPlots {} {
@@ -285,7 +286,7 @@ proc gk::sounded::drawPlots {} {
             }
             envelope {
                 frame $c $x0 $y0 $x1 $y1 "envelope over [format %.0f $dur] ms"
-                line $c $x0 $y0 $x1 $y1 [gamekit::sound plot $d envelope $n] 0 1.05 [gk::theme::color plot2]
+                line $c $x0 $y0 $x1 $y1 [gamekit::sound plot $d envelope $n] 0 1.05 [gk::theme::color plot2] plot {8 3}
                 if {$chip eq "sid"} {phaseMarks $c $x0 $y0 $x1 $y1 $dur}
             }
             pitch {
@@ -294,12 +295,12 @@ proc gk::sounded::drawPlots {} {
                 set hi [tcl::mathfunc::max {*}$pts]
                 if {$hi - $lo < 1} {set lo [expr {$lo * 0.5}]; set hi [expr {$hi * 1.5 + 1}]}
                 frame $c $x0 $y0 $x1 $y1 "pitch: [format %.0f [lindex $pts 0]] to [format %.0f [lindex $pts end]] Hz"
-                line $c $x0 $y0 $x1 $y1 $pts $lo $hi [gk::theme::color plot3]
+                line $c $x0 $y0 $x1 $y1 $pts $lo $hi [gk::theme::color plot3] plot {2 3}
             }
             filter {
                 set mode [gk::sound::value $d filter]
                 frame $c $x0 $y0 $x1 $y1 "filter: $mode [gk::sound::value $d cutoff], res [gk::sound::value $d resonance]"
-                line $c $x0 $y0 $x1 $y1 [gamekit::sound plot $d filter $n] -40 15 [gk::theme::color hover]
+                line $c $x0 $y0 $x1 $y1 [gamekit::sound plot $d filter $n] -40 15 [gk::theme::color hover] plot {8 3 2 3}
                 $c create text [expr {$x0 + 6}] [expr {$y1 - 4}] -text "20 Hz" -anchor sw -fill [gk::theme::color dim] -font [gk::theme::font small]
                 $c create text [expr {$x1 - 6}] [expr {$y1 - 4}] -text "20 kHz" -anchor se -fill [gk::theme::color dim] -font [gk::theme::font small]
             }
