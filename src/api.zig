@@ -16,6 +16,8 @@
 //! | `gamekit::nes stubrom CHR` | The bytes of a .nes file with CHR as its CHR ROM (`target/nes/ines.zig`). |
 //! | `gamekit::nes preview CHR NAMES PALETTE SPRITE X Y ?ATTRS?` | The bytes of the preview ROM (`target/nes/preview.zig`): NAMES is 960 tile numbers, PALETTE 32 colors, SPRITE 4 tile numbers, ATTRS the 64 bytes of the attribute table (all palette 0 when left out). |
 //!
+//! | `gamekit::gif DELAY PNGS` | The bytes of a looping GIF of the PNG images of the list PNGS, each shown DELAY hundredths of a second (`ui/gif.zig`). |
+//!
 //! ROWS is a Tcl list of row strings. A BYTES argument is a byte array,
 //! or a string with one character from U+0000 to U+00FF for each byte.
 //!
@@ -29,6 +31,8 @@ const palette = @import("sprite/palette.zig");
 const sound = @import("sound/sound.zig");
 const ines = @import("target/nes/ines.zig");
 const preview = @import("target/nes/preview.zig");
+const gif = @import("ui/gif.zig");
+const ztk = @import("ztk");
 
 const Interp = ztcl.Interp;
 const Value = ztcl.Value;
@@ -40,6 +44,25 @@ pub fn register(it: *Interp) !void {
     try it.register("gamekit::palette", cmdPalette);
     try it.register("gamekit::sound", cmdSound);
     try it.register("gamekit::nes", cmdNes);
+    try it.register("gamekit::gif", cmdGif);
+}
+
+fn cmdGif(it: *Interp, args: []const Value, _: ?*Cmd) Error!Value {
+    if (args.len != 3) return it.fail("wrong # args: should be \"gamekit::gif DELAY PNGS\"", .{});
+    const delay = try it.int(args[1]);
+    if (delay < 1 or delay > 6000) return it.fail("bad delay {d}: must be 1 to 6000", .{delay});
+    const items = try it.list(args[2]);
+    const frames = try it.alloc().alloc(gif.Frame, items.len);
+    for (items, 0..) |item, i| {
+        const img = ztk.png.decode(it.alloc(), try bytesOf(it, item)) catch return it.fail("frame {d} is no PNG image", .{i});
+        frames[i] = .{ .width = img.width, .height = img.height, .rgba = img.pixels };
+    }
+    const out = gif.encode(it.alloc(), frames, @intCast(delay)) catch |e| switch (e) {
+        error.NoFrames => return it.fail("no frames", .{}),
+        error.SizeDiffers => return it.fail("the frames differ in size", .{}),
+        else => return error.OutOfMemory,
+    };
+    return ztcl.value.newBytes(it.alloc(), out);
 }
 
 fn eq(a: []const u8, b: []const u8) bool {
@@ -280,4 +303,5 @@ test {
     _ = sound;
     _ = ines;
     _ = preview;
+    _ = gif;
 }

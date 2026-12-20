@@ -17,6 +17,7 @@ namespace eval dev {
         layers {src/*} "the models and the formats use no Tk command"
         private {*} "no local path, user name, or session link in a tracked file"
         writing {*.md docs/* changes/*} "the docs have no em dash"
+        links {*.md docs/* changes/*} "each link of a page goes to a file of the tree, and each #anchor to a heading of that page"
         contrast {src/ui/* assets/bit/* build.zig.zon} "each pair of colors of the window and the canvases meets the contrast bar (gk::theme::pairs)"
         changes {src/*} "a change of src/ has a file in changes/"
         test {*} "zig build test passes"
@@ -175,7 +176,7 @@ proc dev::check::private {} {
     set out {}
     set pats [list /Users/ /home/ claude.ai/code/session Co-Authored-By "Generated with"]
     foreach f [dev::files] {
-        if {[string match licenses/* $f] || [string match *.png $f] || [string match *.bin $f] || $f eq "LICENSE" || $f eq "tools/dev/check.tcl"} continue
+        if {[string match licenses/* $f] || [string match *.png $f] || [string match *.gif $f] || [string match *.bin $f] || $f eq "LICENSE" || $f eq "tools/dev/check.tcl"} continue
         set text [dev::readFile $f]
         foreach p $pats {
             if {[string first $p $text] >= 0} {lappend out "$f: has \"$p\""}
@@ -189,6 +190,60 @@ proc dev::check::writing {} {
     foreach f [dev::files] {
         if {[file extension $f] ne ".md" || [string match licenses/* $f]} continue
         if {[string first — [dev::readFile $f]] >= 0} {lappend out "$f: an em dash"}
+    }
+    return $out
+}
+
+# The anchor of a heading, as GitHub makes it: lower case, no
+# punctuation but - and _, and a - for each space.
+proc dev::slug {text} {
+    set s [string tolower [string trim $text]]
+    regsub -all {`} $s "" s
+    regsub -all {[^a-z0-9 _-]} $s "" s
+    string map {" " -} $s
+}
+
+proc dev::anchors {f} {
+    set out {}
+    set fence 0
+    foreach line [split [dev::readFile $f] \n] {
+        if {[string match "```*" $line]} {set fence [expr {!$fence}]; continue}
+        if {!$fence && [regexp {^#+ +(.*)$} $line -> h]} {dict set out [dev::slug $h] 1}
+    }
+    return $out
+}
+
+# The links of the pages: a relative link names a file of the tree, and
+# its #anchor a heading of that file. Web links are not fetched.
+proc dev::check::links {} {
+    set out {}
+    set files [dev::files]
+    foreach f $files {
+        if {[file extension $f] ne ".md" || [string match licenses/* $f]} continue
+        set fence 0
+        set n 0
+        foreach line [split [dev::readFile $f] \n] {
+            incr n
+            if {[string match "```*" [string trim $line]]} {set fence [expr {!$fence}]; continue}
+            if {$fence} continue
+            regsub -all {`[^`]*`} $line "" line
+            foreach {- target} [regexp -all -inline {\]\(([^)\s]+)\)} $line] {
+                if {[regexp {^[a-z]+:} $target]} continue
+                set anchor ""
+                regexp {^([^#]*)#(.*)$} $target -> target anchor
+                set root [file normalize [pwd]]
+                set abs [file normalize [file join $root [file dirname $f] $target]]
+                if {$target eq ""} {set abs [file join $root $f]}
+                set rel [string range $abs [string length $root/] end]
+                if {$target ne "" && ![file exists $abs]} {
+                    lappend out "$f:$n: no file $target"
+                    continue
+                }
+                if {$anchor ne "" && [file extension $rel] eq ".md" && ![dict exists [dev::anchors $rel] $anchor]} {
+                    lappend out "$f:$n: no heading #$anchor in $rel"
+                }
+            }
+        }
     }
     return $out
 }

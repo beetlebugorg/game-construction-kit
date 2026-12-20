@@ -1,0 +1,2 @@
+- **The README and the pictures of the docs**: the pictures are at 2x, at one window size, with a picture of the states of Bit, a short film of "make this longer" (a GIF that gamekit makes, `gamekit::gif`), and a social preview. `docs/README.md` lists each page, and a new check, `links`, finds a link to a missing file or heading.
+- **A fix of the voice**: a late event of the program of the voice no longer stops the next sentence with an error.

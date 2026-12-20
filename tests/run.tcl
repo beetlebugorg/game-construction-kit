@@ -65,7 +65,7 @@ proc test {name body expected} {
         incr gk::test::pass
     } else {
         incr gk::test::fail
-        puts "FAIL $name\n  expected: $expected\n  got:      $result"
+        puts stderr "FAIL $name\n  expected: $expected\n  got:      $result"
     }
 }
 
@@ -77,7 +77,7 @@ proc testMatch {name body pattern} {
         incr gk::test::pass
     } else {
         incr gk::test::fail
-        puts "FAIL $name\n  pattern: $pattern\n  got:     $result"
+        puts stderr "FAIL $name\n  pattern: $pattern\n  got:     $result"
     }
 }
 
@@ -92,7 +92,7 @@ foreach f [lsort [glob -directory [file dirname $gk::test::root] src/*/*.test.tc
     if {[llength $argv] && ![string match *[lindex $argv 0]* [file tail $f]]} continue
     if {[catch {source $f} err]} {
         incr gk::test::fail
-        puts "FAIL [file tail $f]: $err\n$::errorInfo"
+        puts stderr "FAIL [file tail $f]: $err\n$::errorInfo"
     }
 }
 

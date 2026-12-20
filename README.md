@@ -1,44 +1,85 @@
 # Game Construction Kit
 
-Make Commodore 64 and NES games by talking to an AI agent, and see every piece of the game while you do.
+Make Commodore 64 and NES games by talking to a little robot.
 
-gamekit is a desktop app that you talk to. The whole window is your game: editors for the parts of a retro game (sprites, tiles, levels, sounds) and the game itself, running. A small robot named Bit sits in the corner. Hold the space bar, tell Bit what you want, and the AI agent behind it (Claude Code) changes the game while Bit tells you what it did. It's made to be easy enough for a young child: no terminal, no settings to start, and a big Oops button.
+![The level editor of gamekit, with Bit at the bottom saying "OK, making it longer!"](docs/images/levels-light.png)
 
-The trick is pointing. You don't need to know that the thing you're looking at is "object 3 in the ground layer". Click it, say "make this longer", and the agent gets the file, the cell, the layer, the tile, or the object with its properties through MCP.
+gamekit is a desktop app for making retro games with your voice. The whole window is your game: the sprites, the levels, the sounds, the music, and the game itself, running. Bit, a small pixel robot, sits at the bottom. Click a thing, hold the space bar, and say what you want: "make this longer", "add three coins here", "make the enemy faster". An AI agent (Claude Code) works in the background and changes the game, and Bit tells you what it did. It's made for everyone from a five-year-old to a retro expert: no terminal, no settings to start, a big Oops button, and exact numbers when you ask for them.
 
-## What's in it
+## Three game types
 
-- **Sprites**: C64 multicolor and hires sprites, NES tiles and metasprites, with the real palette limits of each machine, animation frames, and the bytes the hardware wants.
-- **Levels** of 3 game types: side scrollers with layers and objects, top-down maps made of rooms with exits, and first person mazes that you walk in, in a 3D view beside the map. Your sprites show up as the objects, and enemies, coins, doors, and platforms have settings that Bit changes by voice.
-- **Sound**: describe a sound in words, and the agent fills in the chip parameters. The tab plots the waveform, the envelope, the pitch sweep, and the filter of the SID (or the duty and sweep of the NES APU), and plays it.
-- **Game**: builds the C64 game with `ztcl c64` and runs it in a 6502 simulator, and exports NES tiles to a `.nes` file.
-- **MCP tools** for the agent: the selection, screenshots of each editor, checks of each file, and more ([docs/mcp.md](docs/mcp.md)).
+| Side scroller | Rooms | First person |
+|---|---|---|
+| ![A side scroller with an enemy and its settings](docs/images/things-light.png) | ![A top-down game of four rooms with a key](docs/images/rooms-light.png) | ![A maze with its map and its 3D view](docs/images/maze-light.png) |
+| Run and jump. Layers from the back to the front, enemies, coins, doors, and moving platforms. | A grid of rooms seen from above, with exits between them. | A maze that you walk in, in 3D, with walls of your own tiles. |
 
-Every asset is a plain text file, so it diffs nicely in git and the agent can read and write it directly.
+Each type has a demo to start from: Comet Garden (C64), Lantern Keep (NES), and Star Maze (C64).
 
-## Try it
+## Bit
 
-You need Zig 0.17.0.
+![Bit waiting, listening, thinking, talking, and sorry](docs/images/bit-light.png)
+
+Bit shows what it's doing: it listens while you talk, thinks while the agent works, and talks back with a voice and a moving mouth. You can change Bit's look and voice by asking Bit ([docs/avatars.md](docs/avatars.md)).
+
+## Talk to Bit
+
+![Click the platform, say "make this longer", and the platform grows](docs/images/longer.gif)
+
+Point first, then talk. "This" is what you clicked, so you never need to know that it's "object 3 on the ground layer".
+
+- "Make this longer."
+- "Put three coins here."
+- "Make all the enemies faster."
+- "Make a maze."
+- "Make the walls red bricks."
+- "Draw a sad ghost."
+- "Make a spooky song."
+- "Oops!" puts the last change back.
+
+The agent gets the file, the cell, the layer, the tile, or the object with its settings through MCP ([docs/mcp.md](docs/mcp.md)).
+
+## The editors
+
+| | |
+|---|---|
+| ![The sprite editor with a moth](docs/images/sprites-light.png) | ![The sound editor with the plots of a zap](docs/images/sound-light.png) |
+| **Sprites**: C64 multicolor and hires sprites, NES tiles and metasprites, and character sets, with the real limits of each machine. | **Sound**: SID and NES APU sounds, with the waveform, the envelope, the pitch, and the filter plotted. |
+| ![The music editor with a happy song](docs/images/music-light.png) | ![The Game tab running the NES demo](docs/images/game-light.png) |
+| **Music**: tunes for 3 SID voices or 4 APU channels, and songs for a mood. | **Game**: the game runs in the window, with VICE for the C64 and Nestopia UE for the NES. |
+
+Every asset is a plain text file, so it diffs well in git and the agent reads and writes it directly ([docs/formats.md](docs/formats.md)).
+
+## Install and build
+
+You need [Zig](https://ziglang.org) 0.17.0. The build fetches the rest, and compiles VICE and Nestopia UE from their source releases.
 
 ```sh
 zig build -Doptimize=ReleaseFast
-zig-out/bin/gamekit ~/games/comet-garden
+zig-out/bin/gamekit ~/games/my-game
 ```
 
-An empty folder gets a small demo game: a C64 side scroller, or an NES dungeon with `--demo nes`. The app also writes a `CLAUDE.md` and a `.mcp.json` into the folder, so Claude Code knows the file formats and finds the tools.
+An empty folder gets a demo game (`--demo c64`, `nes`, or `maze`). gamekit writes a `CLAUDE.md` and a `.mcp.json` into the folder, so Claude Code knows the file formats and finds the tools. Bit needs [Claude Code](https://claude.com/claude-code) on the PATH to think; the editors and the game work without it.
 
-Start with the [guide](docs/guide.md). Then read about the [sprites](docs/sprites.md), [levels](docs/levels.md), [sound](docs/sound.md), [music](docs/music.md), and [game](docs/game.md) tabs, the [file formats](docs/formats.md), and the [FAQ](docs/faq.md).
+| Platform | State |
+|---|---|
+| macOS | Works: the window, the voice, the game, and its sound. gamekit is made and tested here. |
+| Linux | The release command has a Linux target, but nobody has tested the window there yet. The game has no sound there yet, and the voice of the system needs `espeak-ng`. |
+| Windows | The release command has a Windows target. Not tested yet, and the game has no sound there yet. |
 
-## Status
+The C64 ROMs are not in this repository. To play a C64 game in the window, set the folder of your KERNAL, BASIC, and character ROMs in the grown-ups' menu (hold its button for 3 seconds).
 
-This is early. Milestone 1 (the editors, the selection, and MCP) works. Next is the game running live in the window, with VICE for the C64 and Nestopia UE for the NES. The [plan](docs/dev/plan.md) has the details.
+This is early software. The [plan](docs/dev/plan.md) has what works and what comes next.
+
+## Docs
+
+Start with the [guide](docs/guide.md). The [docs index](docs/README.md) lists each page: the editors, the voice, the file formats, the MCP tools, and the FAQ.
 
 gamekit is built on [ztk](https://github.com/beetlebugorg/ztk) and [ztcl](https://github.com/beetlebugorg/ztcl).
 
 ## License
 
-GPL-3.0-or-later ([LICENSE](LICENSE)). The licenses of the code that the build includes are in [licenses/](licenses/).
+The code is GPL-3.0-or-later ([LICENSE](LICENSE)). The licenses of the code that the build includes are in [licenses/](licenses/).
 
-The assets in `assets/` (the demo games and the art of Bit) are a separate work under CC BY-NC 4.0, not the GPL ([licenses/game-assets.txt](licenses/game-assets.txt)). What you make with gamekit is yours ([docs/faq.md](docs/faq.md#who-owns-what-i-make)).
+The assets in `assets/`, the demo games and Bit, are a separate work under CC BY-NC 4.0, not the GPL ([licenses/game-assets.txt](licenses/game-assets.txt)). What you make with gamekit is yours ([docs/faq.md](docs/faq.md#who-owns-what-i-make)).
 
 To contribute, read [AGENTS.md](AGENTS.md) and [ISSUES.md](ISSUES.md).

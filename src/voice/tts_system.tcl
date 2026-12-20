@@ -150,12 +150,15 @@ proc gk::voice::tts::system::next {} {
         return
     }
     fconfigure $chan -blocking 0
-    fileevent $chan readable gk::voice::tts::system::readable
+    fileevent $chan readable [list gk::voice::tts::system::readable $chan]
 }
 
-proc gk::voice::tts::system::readable {} {
+# The output of the program of the voice on channel CH. A call for a
+# channel that closed (an event that was on its way) does nothing.
+proc gk::voice::tts::system::readable {ch} {
     variable chan
     variable file
+    if {$ch ne $chan} return
     ::read $chan
     if {![eof $chan]} return
     catch {::close $chan}
