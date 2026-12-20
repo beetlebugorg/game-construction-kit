@@ -1,0 +1,1 @@
+- **NES colors**: an NES level has 4 color sets, and each square of 2 x 2 tiles picks one with the Colors tool or by voice, as the NES hardware does. The preview game shows them.

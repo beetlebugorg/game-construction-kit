@@ -12,7 +12,7 @@ The build and the run use the module `ztcl::c64` of the ztcl in gamekit. `ztcl::
 
 ## NES
 
-- **Export** writes `build/NAME.nes`: an NROM file with the tiles of each NES tile set and the frames of each NES sprite in its CHR ROM, and `build/chr-map.txt` with the tile number of each frame. Its program is a preview: the first screen of the first NES level, and the first NES sprite as a metasprite of 2 x 2 tiles at the spawn object.
+- **Export** writes `build/NAME.nes`: an NROM file with the tiles of each NES tile set and the frames of each NES sprite in its CHR ROM, and `build/chr-map.txt` with the tile number of each frame. Its program is a preview: the first screen of the first NES level, with its 4 color sets and the attribute table of its squares, and the first NES sprite as a metasprite of 2 x 2 tiles at the spawn object.
 - **Play** exports and plays the file in the NES machine, Nestopia UE, in the tab: the picture at twice its size, the sound, and the pad on the keys. Click the picture first. The keys are the arrows, X for A, Z for B, Return for Start, and Tab for Select. **Pause** stops the clock of the machine, and **Reset** presses its reset button.
 
 The game script of the NES does not build yet: ztcl has no NES board. [docs/dev/plan.md](dev/plan.md) has what it needs.

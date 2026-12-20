@@ -31,6 +31,15 @@ namespace eval docs {
             gk::app::openFile music/happy.tune
             docs::say "Here is a happy song. Press Play to hear it!"
         }
+        colors nes {
+            gk::app::openFile levels/keep.level
+            set lv [gk::level::load levels/keep.level]
+            for {set x 0} {$x < 16} {incr x} {for {set y 0} {$y < 4} {incr y} {set lv [gk::level::setArea $lv $x $y 2]}}
+            gk::level::save levels/keep.level $lv
+            gk::leveled::open levels/keep.level
+            gk::leveled::setClick 178 30
+            docs::say "I made the top of the room green. Each square of 2 by 2 tiles has one color set."
+        }
         rooms nes {
             gk::app::openFile levels/keep.level
             set lv [gk::level::load levels/keep.level]

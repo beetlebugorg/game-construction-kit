@@ -147,7 +147,7 @@ Until then, the NES export of gamekit writes the CHR, and the game code comes fr
 | Animation preview | Done: the Play button of the Sprites tab plays the frames at the speed of the Speed box (`fps`). |
 | Undo | One step for each paint or drag, in each editor. |
 | C64 character tiles | Done: character sets (`mode chars`) in the Sprites tab, levels drawn from them, and `build/level-NAME-c64.tcl`. |
-| NES attribute tables | The palette of each 16 x 16 area of a level, and its limit. |
+| NES attribute tables | Done: the 4 color sets of an NES level, the set of each 16 x 16 area (the Colors tool, or by voice), and the preview ROM with them. |
 | Metasprite palettes | A palette for each tile of an NES metasprite. |
 | SID music | Done: the Music tab, with tunes of 3 SID voices or 4 APU channels, songs for a mood by voice, and the export of the player for game.tcl. The NES game cannot play a tune until ztcl has an NES board. |
 | Object types | A file of the kinds of objects of a game, with their props and their sprites. |

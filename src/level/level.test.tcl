@@ -217,3 +217,76 @@ test level-editor-grip {
     gk::undo::oops
     set r
 } {right 1 1}
+
+# The color sets of an NES level: the area of 2 x 2 tiles, the default
+# sets, the bytes of the attribute table, and the checks in plain words.
+test level-nes-areas {
+    gk::test::in $gk::test::nesdir {
+        set d [gk::level::load levels/keep.level]
+        set p [gk::level::palettes $d]
+        set d [gk::level::setArea $d 3 1 2]
+        set d [gk::level::setArea $d 31 21 3]
+        set a [list [gk::level::areaAt $d 2 0] [gk::level::areaAt $d 3 1] [gk::level::areaAt $d 4 1] [gk::level::areaSize $d]]
+        set bytes [gk::level::attrBytes $d]
+        set bad $d
+        dict set bad palettes [lreplace $p 1 1 {0x01 0x16 0x27 0x30}]
+        dict set bad attrs [lreplace [dict get $d attrs] 0 0 0123456789abcdef]
+        list $a [llength [lindex $p 0]] [expr {[lindex $p 1 0] eq [lindex $p 0 0]}] [lindex $bytes 0] [lindex $bytes 63] [lindex $bytes 47] \
+            [gk::level::check $d] [gk::level::check $bad]
+    }
+} {{2 2 0 {16 11}} 4 1 8 0 12 {} {{color set 2: color 0 must be the same in all 4 sets, because the NES has one background color} {attrs row 0: each area is 0 to 3}}}
+
+test level-nes-resize-areas {
+    gk::test::in $gk::test::nesdir {
+        set d [gk::level::setArea [gk::level::load levels/keep.level] 2 2 3]
+        lassign [gk::level::resize $d 32 11] e
+        list [llength [dict get $e attrs]] [gk::level::areaAt $e 2 2] [gk::level::check $e]
+    }
+} {6 3 {}}
+
+# By voice: "make this part blue" sets the color set of the areas, and
+# the export puts the sets in the palettes and the attribute table.
+test level-tool-colors {
+    gk::test::in $gk::test::nesdir {
+        set rel levels/keep.level
+        set before [gk::files::read $rel]
+        gk::tools::level [list path $rel action colors args {x 0 y 0 w 4 h 2 set 3}]
+        set d [gk::level::load $rel]
+        set r [list [gk::level::areaAt $d 0 0] [gk::level::areaAt $d 3 1] [gk::level::areaAt $d 4 0]]
+        gk::nes::export
+        set f [open [gk::files::abs build/lantern-keep.nes] rb]
+        set rom [read $f]
+        close $f
+        # The PRG starts after the header of 16 bytes; the attributes are
+        # at $D4C0 and the palettes at $D000 of the mirrored bank.
+        binary scan [string range $rom [expr {16 + 0x14c0}] [expr {16 + 0x14c0}]] cu attr0
+        binary scan [string range $rom [expr {16 + 0x1000 + 8}] [expr {16 + 0x1000 + 11}]] cu* set3
+        gk::files::write $rel $before
+        lappend r $attr0 [expr {$set3 eq [lmap n [lindex [gk::level::palettes $d] 2] {expr {[gk::sprite::num $n] & 63}}]}]
+    }
+    lappend r [catch {gk::tools::level {path levels/garden-1.level action colors args {x 0 y 0 set 2}}} m] $m
+} {2 2 0 10 1 1 {only NES levels have color sets}}
+
+# The Colors tool of the editor: a click on a set, then on the map.
+test level-editor-colors {
+    gk::test::in $gk::test::nesdir {
+        set rel levels/keep.level
+        set before [gk::files::read $rel]
+        gk::app::openFile $rel
+        set c $gk::leveled::w.main.view.c
+        $c xview moveto 0
+        $c yview moveto 0
+        gk::leveled::setClick [expr {8 + 150 + 20}] 30
+        set tool $gk::leveled::tool
+        set s [expr {8 * $gk::leveled::zoom}]
+        lassign [gk::leveled::cellAt [expr {2 * $s + 2}] [expr {2 * $s + 2}]] cx cy
+        gk::leveled::press [expr {2 * $s + 2}] [expr {2 * $s + 2}]
+        gk::leveled::release [expr {2 * $s + 2}] [expr {2 * $s + 2}]
+        set areas [llength [$c find withtag area]]
+        set set [gk::level::areaAt [gk::level::load $rel] $cx $cy]
+        set gk::leveled::tool select
+        gk::files::write $rel $before
+        gk::leveled::open $rel
+        list $tool $set [expr {$areas > 0}]
+    }
+} {colors 1 1}

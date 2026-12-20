@@ -266,7 +266,17 @@ proc gk::tools::level {a} {
         box {set d [gk::level::box $d $layer $x $y [apply $g x1 $x] [apply $g y1 $y] [apply $g key] [apply $g filled 0]]}
         paste {set d [gk::level::paste $d $layer $x $y [apply $g rows]]}
         place {set d [gk::level::place $d [apply $g kind item] [apply $g type] [apply $g n 1] $x $y [apply $g props]]}
-        default {error "bad action \"[arg $a action]\": must be fill, line, box, paste, or place"}
+        colors {
+            if {[gk::sprite::target [gk::level::tileset $d]] ne "nes"} {error "only NES levels have color sets"}
+            set set [apply $g set 1]
+            if {$set ni {1 2 3 4}} {error "the color set is 1 to 4"}
+            for {set ty $y} {$ty < $y + [apply $g h 1]} {incr ty} {
+                for {set tx $x} {$tx < $x + [apply $g w 1]} {incr tx} {
+                    set d [gk::level::setArea $d $tx $ty [expr {$set - 1}]]
+                }
+            }
+        }
+        default {error "bad action \"[arg $a action]\": must be fill, line, box, paste, place, colors, or resize"}
     }
     gk::undo::checkpoint
     gk::level::save $rel $d

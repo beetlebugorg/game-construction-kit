@@ -15,6 +15,8 @@
 #             props, a dict for the game
 #   links     topdown only: a list of {from {RX RY} side north|south|
 #             east|west to {RX RY}} for the exits of a room
+#   palettes  NES only: the 4 color sets of the background
+#   attrs     NES only: the color set of each area of 2 x 2 tiles
 #
 # `hit` is the "point at it" query of the editor: the object or the tile
 # under a cell, with its layer, its key, its tile, and its room. The
@@ -53,9 +55,14 @@ proc gk::level::text {d} {
                 }
                 append out "\}\n"
             }
-            objects - links {
+            objects - links - palettes {
                 append out "$k \{\n"
                 foreach o $v {append out "    [list $o]\n"}
+                append out "\}\n"
+            }
+            attrs {
+                append out "attrs \{\n"
+                foreach row $v {append out "        $row\n"}
                 append out "\}\n"
             }
             default {append out "[list $k] [list $v]\n"}
@@ -231,6 +238,7 @@ proc gk::level::check {d} {
             if {[dict get $l side] ni {north south east west}} {lappend out "a link has the side [dict get $l side]"}
         }
     }
+    lappend out {*}[checkColors $d]
     return $out
 }
 
@@ -438,6 +446,22 @@ proc gk::level::resize {d w h {left 0} {top 0}} {
         }
         dict set d links $links
     }
+    if {[dict exists $d attrs]} {
+        # Each new area takes the color set of the old area of its top
+        # left tile.
+        set old $d
+        set attrs {}
+        for {set ay 0} {$ay < ($h + 1) / 2} {incr ay} {
+            set row ""
+            for {set ax 0} {$ax < ($w + 1) / 2} {incr ax} {
+                set ox [expr {$ax * 2 - $left}]
+                set oy [expr {$ay * 2 - $top}]
+                append row [expr {$ox >= 0 && $oy >= 0 && $ox < $ow && $oy < $oh ? [areaAt $old $ox $oy] : 0}]
+            }
+            lappend attrs $row
+        }
+        dict set d attrs $attrs
+    }
     dict set d width $w
     dict set d height $h
     return [list $d $dropped]
@@ -453,4 +477,112 @@ proc gk::level::minSize {d} {
         set h [expr {max($h, [dict get $o y] + 1)}]
     }
     return [list $w $h]
+}
+
+# The color sets of an NES level. The NES gives the background 4
+# palettes of 4 colors, and each area of 2 x 2 tiles (16 x 16 pixels)
+# uses one of them: the attribute table. Color 0 is one color for all 4
+# palettes (the hardware reads $3F00 for it). A level keeps `palettes`
+# (4 lists of 4 colors) and `attrs` (a row of characters 0 to 3 for each
+# 2 rows of tiles, one for each 2 columns). With no `palettes`, set 1 is
+# the palette of the tile set, and sets 2 to 4 share its color 0.
+
+proc gk::level::palettes {d} {
+    if {[dict exists $d palettes] && [llength [dict get $d palettes]] == 4} {return [dict get $d palettes]}
+    set ts [tileset $d]
+    set p0 [lrange [dict get $ts palette] 0 3]
+    set bg [lindex $p0 0]
+    return [list $p0 [list $bg 0x16 0x27 0x30] [list $bg 0x1a 0x2a 0x3a] [list $bg 0x12 0x22 0x32]]
+}
+
+# The size of the attribute grid: {W H} in areas of 2 x 2 tiles.
+proc gk::level::areaSize {d} {
+    list [expr {([dict get $d width] + 1) / 2}] [expr {([dict get $d height] + 1) / 2}]
+}
+
+# The color set (0 to 3) of the area of the tile x y.
+proc gk::level::areaAt {d x y} {
+    if {![dict exists $d attrs]} {return 0}
+    set c [string index [lindex [dict get $d attrs] [expr {$y / 2}]] [expr {$x / 2}]]
+    return [expr {$c in {0 1 2 3} ? $c : 0}]
+}
+
+# Sets the color set of the area of the tile x y to P (0 to 3).
+proc gk::level::setArea {d x y p} {
+    if {$p ni {0 1 2 3}} {error "a color set is 1 to 4"}
+    lassign [areaSize $d] aw ah
+    set ax [expr {$x / 2}]
+    set ay [expr {$y / 2}]
+    if {$x < 0 || $y < 0 || $ax >= $aw || $ay >= $ah} {return $d}
+    set rows [expr {[dict exists $d attrs] ? [dict get $d attrs] : {}}]
+    while {[llength $rows] < $ah} {lappend rows ""}
+    set rows [lrange $rows 0 [expr {$ah - 1}]]
+    set out {}
+    foreach r $rows {
+        set r [string range $r 0 [expr {$aw - 1}]]
+        append r [string repeat 0 [expr {$aw - [string length $r]}]]
+        lappend out $r
+    }
+    lset out $ay [string replace [lindex $out $ay] $ax $ax $p]
+    dict set d attrs $out
+    if {![dict exists $d palettes]} {dict set d palettes [palettes $d]}
+    return $d
+}
+
+# The problems of the color sets of an NES level, in plain words.
+proc gk::level::checkColors {d} {
+    set out {}
+    if {[dict exists $d palettes]} {
+        set pals [dict get $d palettes]
+        if {[llength $pals] != 4} {
+            lappend out "an NES level has 4 color sets: palettes has [llength $pals]"
+        } else {
+            set bg ""
+            set k 1
+            foreach p $pals {
+                if {[llength $p] != 4} {lappend out "color set $k has [llength $p] colors: it must have 4"}
+                foreach n $p {
+                    if {[catch {gk::sprite::num $n} v] || $v < 0 || $v > 63} {lappend out "color set $k: $n is not \$00 to \$3F"}
+                }
+                set c0 [expr {[catch {gk::sprite::num [lindex $p 0]} v] ? "" : $v}]
+                if {$bg eq ""} {set bg $c0} elseif {$c0 ne $bg} {
+                    lappend out "color set $k: color 0 must be the same in all 4 sets, because the NES has one background color"
+                }
+                incr k
+            }
+        }
+    }
+    if {[dict exists $d attrs]} {
+        lassign [areaSize $d] aw ah
+        set rows [dict get $d attrs]
+        if {[llength $rows] != $ah} {lappend out "attrs has [llength $rows] rows: the level needs $ah (one for each 2 rows of tiles)"}
+        set y 0
+        foreach r $rows {
+            if {[string length $r] != $aw} {lappend out "attrs row $y has [string length $r] areas: the level needs $aw (one for each 2 columns)"}
+            if {![regexp {^[0-3]*$} $r]} {lappend out "attrs row $y: each area is 0 to 3"}
+            incr y
+        }
+    }
+    return $out
+}
+
+# The 64 bytes of the attribute table of the first screen (32 x 30
+# tiles): each byte has the sets of 4 areas, top left in bits 0 and 1,
+# top right 2 and 3, bottom left 4 and 5, bottom right 6 and 7.
+proc gk::level::attrBytes {d} {
+    set out {}
+    for {set by 0} {$by < 8} {incr by} {
+        for {set bx 0} {$bx < 8} {incr bx} {
+            set b 0
+            foreach {dx dy shift} {0 0 0 1 0 2 0 1 4 1 1 6} {
+                set x [expr {($bx * 2 + $dx) * 2}]
+                set y [expr {($by * 2 + $dy) * 2}]
+                if {$x < [dict get $d width] && $y < [dict get $d height]} {
+                    set b [expr {$b | ([areaAt $d $x $y] << $shift)}]
+                }
+            }
+            lappend out $b
+        }
+    }
+    return $out
 }

@@ -22,6 +22,12 @@
 # stops at the object, and the text under the canvas says why; a
 # topdown level changes by whole rooms.
 #
+# Colors (NES levels): the row of the 4 color sets is under the map.
+# Click a set, then click or drag on the map: the area of 2 x 2 tiles
+# under the pointer takes that set, as the attribute table of the NES
+# does. The map shows each tile in the colors of its area, and with
+# Colors on, the number of the set of each area.
+#
 # Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: GPL-3.0-or-later
 
@@ -44,6 +50,7 @@ namespace eval gk::leveled {
     variable clip {}
     variable resizing ""
     variable note ""
+    variable colorset 0
 }
 
 proc gk::leveled::build {w} {
@@ -67,14 +74,15 @@ proc gk::leveled::build {w} {
     ttk::checkbutton $w.main.bar2.objs -text "Objects" -variable gk::leveled::objects
     ttk::radiobutton $w.main.bar2.select -text Select -value select -variable gk::leveled::tool
     ttk::radiobutton $w.main.bar2.paint -text Paint -value paint -variable gk::leveled::tool
-    foreach {t label} {fill Fill line Line box Box copy Copy paste Paste} {
+    foreach {t label} {fill Fill line Line box Box copy Copy paste Paste colors Colors} {
         ttk::radiobutton $w.main.bar2.$t -text $label -value $t -variable gk::leveled::tool
     }
     ttk::button $w.main.bar2.zin -text "+" -width 2 -command {gk::leveled::zoomBy 1}
     ttk::button $w.main.bar2.zout -text "-" -width 2 -command {gk::leveled::zoomBy -1}
     pack $w.main.bar.name -side left -padx {0 12}
     pack $w.main.bar2.zin $w.main.bar2.zout -side right -padx 1
-    pack $w.main.bar2.paste $w.main.bar2.copy $w.main.bar2.box $w.main.bar2.line $w.main.bar2.fill $w.main.bar2.paint $w.main.bar2.select $w.main.bar2.objs -side right -padx 4
+    $w.main.bar2.colors configure -command gk::leveled::draw
+    pack $w.main.bar2.colors $w.main.bar2.paste $w.main.bar2.copy $w.main.bar2.box $w.main.bar2.line $w.main.bar2.fill $w.main.bar2.paint $w.main.bar2.select $w.main.bar2.objs -side right -padx 4
     pack $w.main.bar2.layers -side left
 
     ttk::frame $w.main.view
@@ -89,11 +97,14 @@ proc gk::leveled::build {w} {
     grid columnconfigure $w.main.view 0 -weight 1
 
     canvas $w.main.tiles -height 44 -highlightthickness 0 -background [gk::theme::color panel]
+    canvas $w.main.sets -height 64 -highlightthickness 0 -background [gk::theme::color panel]
+    bind $w.main.sets <ButtonPress-1> {gk::leveled::setClick %x %y}
     ttk::label $w.main.info -text "Click a tile or an object to select it." -anchor w -justify left -wraplength 900
     pack $w.main.bar -side top -fill x -padx 6 -pady {6 2}
     pack $w.main.bar2 -side top -fill x -padx 6 -pady {0 6}
     pack $w.main.info -side bottom -fill x -padx 8 -pady 6
     pack $w.main.tiles -side bottom -fill x -padx 6
+    pack $w.main.sets -side bottom -fill x -padx 6 -pady {4 0}
     pack $w.main.view -side top -fill both -expand 1 -padx 6
 
     pack $w.side -side left -fill y
@@ -182,7 +193,24 @@ proc gk::leveled::makeTiles {} {
     set tileimg {}
     set wide [gk::sprite::wide $ts]
     set i 0
+    variable d
+    set sets {}
+    if {[nes]} {
+        set pal [gamekit::palette nes]
+        foreach p [gk::level::palettes $d] {
+            lappend sets [lmap n $p {lindex $pal [expr {[gk::sprite::num $n] & 63}]}]
+        }
+    }
     foreach t [dict get $ts tiles] {
+        # An NES tile has a photo for each color set: KEY,SET.
+        set k 1
+        foreach colors $sets {
+            set img [image create photo -width [expr {8 * $zoom}] -height [expr {8 * $zoom}]]
+            $img put [gk::sprited::scaled [dict get $t rows] $colors $zoom]
+            lappend images $img
+            dict set tileimg [dict get $t key],$k $img
+            incr k
+        }
         set img [image create photo -width [expr {8 * $zoom}] -height [expr {8 * $zoom}]]
         $img put [gk::sprited::scaled [dict get $t rows] [gk::sprite::colors $ts $i] $zoom $wide]
         incr i
@@ -241,6 +269,7 @@ proc gk::leveled::draw {} {
     set colors [gk::sprite::colors $ts]
     $c create rectangle 0 0 [expr {$width * $s}] [expr {$height * $s}] -fill [lindex $colors 0] -outline "" -tags bg
     # The layer of the editor goes on top.
+    set nes [nes]
     set names [gk::level::layerNames $d]
     if {$layer ne ""} {set names [concat [lsearch -all -inline -exact -not $names $layer] [list $layer]]}
     foreach l $names {
@@ -249,8 +278,10 @@ proc gk::leveled::draw {} {
         foreach row $rows {
             set x 0
             foreach k [split $row ""] {
-                if {$k ne "." && [dict exists $tileimg $k]} {
-                    $c create image [expr {$x * $s}] [expr {$y * $s}] -image [dict get $tileimg $k] -anchor nw -tags [list tile L$l]
+                set ik $k
+                if {$nes && [dict exists $tileimg $k,[expr {[gk::level::areaAt $d $x $y] + 1}]]} {set ik $k,[expr {[gk::level::areaAt $d $x $y] + 1}]}
+                if {$k ne "." && [dict exists $tileimg $ik]} {
+                    $c create image [expr {$x * $s}] [expr {$y * $s}] -image [dict get $tileimg $ik] -anchor nw -tags [list tile L$l]
                 } elseif {$k ne "."} {
                     $c create rectangle [expr {$x * $s}] [expr {$y * $s}] [expr {($x + 1) * $s}] [expr {($y + 1) * $s}] -fill #ff00ff -outline "" -tags [list tile L$l]
                 }
@@ -261,6 +292,8 @@ proc gk::leveled::draw {} {
     }
     if {[dict get $d kind] eq "topdown"} drawRooms
     drawObjects
+    drawAreas
+    drawSets
     drawGrips
     $c configure -scrollregion [list -4 -4 [expr {$width * $s + 40}] [expr {$height * $s + 40}]]
     set label "$path  [dict get $d name]  [dict get $d kind] [dict get $d width]x[dict get $d height]"
@@ -460,6 +493,7 @@ proc gk::leveled::press {x y} {
     switch $tool {
         paint {paintCell $cx $cy}
         fill {useTool fill $cx $cy}
+        colors {colorCell $cx $cy}
         paste {useTool paste $cx $cy}
         line - box - copy {}
         default {selectCell $cx $cy}
@@ -483,6 +517,8 @@ proc gk::leveled::motion {x y} {
     lassign [cellAt $x $y] cx cy
     if {$tool eq "paint"} {
         paintCell $cx $cy
+    } elseif {$tool eq "colors"} {
+        colorCell $cx $cy
     } elseif {$tool in {line box copy} && [llength $start]} {
         # The box of the drag, black and white.
         set c $w.main.view.c
@@ -675,4 +711,100 @@ proc gk::leveled::see {x y} {
     if {![dict size $d]} return
     set fx [expr {max(0.0, ($x - 8.0) / [dict get $d width])}]
     $w.main.view.c xview moveto $fx
+}
+
+# 1 for a level of the NES: its tile set is for the NES.
+proc gk::leveled::nes {} {
+    variable ts
+    expr {[dict size $ts] && [gk::sprite::target $ts] eq "nes"}
+}
+
+# The row of the 4 color sets of an NES level, under the map.
+proc gk::leveled::drawSets {} {
+    variable w
+    variable d
+    variable colorset
+    set c $w.main.sets
+    $c delete all
+    if {![nes]} {
+        $c configure -height 1
+        return
+    }
+    $c configure -height 64
+    set pal [gamekit::palette nes]
+    set k 0
+    foreach p [gk::level::palettes $d] {
+        set x [expr {8 + $k * 150}]
+        $c create text [expr {$x + 4}] 32 -text "Set [expr {$k + 1}]" -anchor w -fill [gk::theme::color text] -font [gk::theme::font bold] -tags [list set s$k]
+        set j 0
+        foreach n $p {
+            set cx [expr {$x + 64 + $j * 18}]
+            $c create rectangle $cx 18 [expr {$cx + 16}] 46 -fill [lindex $pal [expr {[gk::sprite::num $n] & 63}]] -outline black -tags [list set s$k]
+            incr j
+        }
+        if {$k == $colorset} {gk::theme::mark $c [expr {$x - 4}] 8 [expr {$x + 140}] 56 {}}
+        incr k
+    }
+    set rule "On the NES, each square of 2 x 2 tiles uses one color set. All 4 tiles of the square change together. Color 0 is the same in every set."
+    $c create text [expr {8 + 4 * 150 + 8}] 32 -text $rule -anchor w -width 420 -fill [gk::theme::color text] -font [gk::theme::font small]
+}
+
+proc gk::leveled::setClick {x y} {
+    variable colorset
+    set k [expr {($x - 8) / 150}]
+    if {$k < 0 || $k > 3} return
+    set colorset $k
+    set ::gk::leveled::tool colors
+    draw
+}
+
+# With the tool Colors: the lines of the areas of 2 x 2 tiles, and the
+# number of the set of each area in a black box with white text.
+proc gk::leveled::drawAreas {} {
+    variable w
+    variable d
+    variable tool
+    variable zoom
+    if {$tool ne "colors" || ![nes]} return
+    set c $w.main.view.c
+    set s [expr {16 * $zoom}]
+    lassign [gk::level::areaSize $d] aw ah
+    set mw [expr {[dict get $d width] * 8 * $zoom}]
+    set mh [expr {[dict get $d height] * 8 * $zoom}]
+    for {set ax 0} {$ax <= $aw} {incr ax} {
+        set x [expr {min($ax * $s, $mw)}]
+        $c create line $x 0 $x $mh -fill black -width 3 -tags area
+        $c create line $x 0 $x $mh -fill white -width 1 -dash {4 4} -tags area
+    }
+    for {set ay 0} {$ay <= $ah} {incr ay} {
+        set y [expr {min($ay * $s, $mh)}]
+        $c create line 0 $y $mw $y -fill black -width 3 -tags area
+        $c create line 0 $y $mw $y -fill white -width 1 -dash {4 4} -tags area
+    }
+    for {set ay 0} {$ay < $ah} {incr ay} {
+        for {set ax 0} {$ax < $aw} {incr ax} {
+            set x [expr {$ax * $s + 3}]
+            set y [expr {$ay * $s + 3}]
+            $c create rectangle $x $y [expr {$x + 14}] [expr {$y + 14}] -fill black -outline white -tags area
+            $c create text [expr {$x + 7}] [expr {$y + 7}] -text [expr {[gk::level::areaAt $d [expr {$ax * 2}] [expr {$ay * 2}]] + 1}] -fill white -font [gk::theme::font small] -tags area
+        }
+    }
+}
+
+# Sets the area of the tile cx cy to the chosen color set.
+proc gk::leveled::colorCell {cx cy} {
+    variable d
+    variable colorset
+    variable dirty
+    variable note
+    if {![nes]} {
+        set note "Only NES levels have color sets. A C64 level takes its colors from the tile set."
+        showInfo
+        return
+    }
+    if {[gk::level::areaAt $d $cx $cy] == $colorset && [dict exists $d attrs]} return
+    set d [gk::level::setArea $d $cx $cy $colorset]
+    set dirty 1
+    makeTiles
+    draw
 }

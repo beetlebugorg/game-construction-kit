@@ -49,7 +49,10 @@ proc gk::nes::export {} {
 }
 
 # The arguments of `gamekit::nes preview` after CHR: the names, the
-# palette, the 4 tiles of the sprite, and its x and y. Call after chr.
+# palette, the 4 tiles of the sprite, its x and y, and the attribute
+# table. The 4 background palettes are the color sets of the level
+# (gk::level::palettes), and the attribute table has the set of each
+# area of 2 x 2 tiles. Call after chr.
 proc gk::nes::screen {} {
     variable base
     set names [lrepeat 960 0]
@@ -58,6 +61,7 @@ proc gk::nes::screen {} {
     set x 120
     set y 112
     set level {}
+    set attrs [lrepeat 64 0]
     foreach rel [gk::files::assets level] {
         set d [gk::level::load $rel]
         set ts [gk::level::tileset $d]
@@ -78,10 +82,13 @@ proc gk::nes::screen {} {
                 }
             }
         }
-        set pal [lmap n [lrange [dict get $ts palette] 0 3] {expr {[gk::sprite::num $n] & 63}}]
-        for {set p 0} {$p < 4} {incr p} {
-            foreach n $pal j {0 1 2 3} {lset palette [expr {$p * 4 + $j}] $n}
+        set p 0
+        foreach set [gk::level::palettes $level] {
+            set pal [lmap n [lrange $set 0 3] {expr {[gk::sprite::num $n] & 63}}]
+            foreach n $pal j {0 1 2 3} {if {$n ne ""} {lset palette [expr {$p * 4 + $j}] $n}}
+            incr p
         }
+        set attrs [gk::level::attrBytes $level]
         foreach o [dict get $level objects] {
             if {[dict get $o kind] eq "spawn"} {
                 set x [expr {min(240, [dict get $o x] * 8)}]
@@ -102,5 +109,5 @@ proc gk::nes::screen {} {
         foreach n $pal j {16 17 18 19} {lset palette $j $n}
         break
     }
-    return [list $names $palette $sprite $x $y]
+    return [list $names $palette $sprite $x $y $attrs]
 }

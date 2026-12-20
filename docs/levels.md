@@ -39,6 +39,14 @@ These tools use the tile of the strip too, and the same layer as Paint.
 
 You can ask Bit too: click a cell, then say "put 3 coins here" or "fill this with water".
 
+## Colors of an NES level
+
+The NES has 4 color sets for the background, and each square of 2 x 2 tiles uses one of them. All 4 tiles of a square change together, and color 0 is the same in every set: that is the rule of the NES hardware (its attribute table).
+
+Click a set in the row under the map: Set 1, Set 2, Set 3, or Set 4. The Colors tool turns on. Click or drag on the map, and each square under the pointer takes that set. With Colors on, the map shows the squares and the number of the set of each one, in white on black. You can ask Bit too: click a part, then say "make this part blue".
+
+![The Levels tab with the Colors tool on an NES level: the squares of 2 x 2 tiles and the number of the set of each](images/colors-light.png)
+
 ## The size of a level
 
 Drag a black and white square at the right edge, the bottom edge, or the corner of the map. The edge goes to the cell under the pointer. New cells are empty. When the map gets smaller, the drag stops at the last thing on the map, so nothing falls off, and the text under the map says so. A topdown level grows and shrinks by whole rooms.

@@ -84,6 +84,8 @@ objects {
 |---|---|
 | `kind` | `side` or `topdown`. |
 | `tileset` | The name of a file in `tilesets/`, with no extension. |
+| `palettes` | NES only: the 4 color sets of the background, each 4 colors $00 to $3F, with the same color 0. With none, set 1 is the palette of the tile set. |
+| `attrs` | NES only: the color set (0 to 3) of each square of 2 x 2 tiles: a row of characters for each 2 rows of tiles. |
 | `width`, `height` | The size of the map in tiles. |
 | `room` | `topdown`: `{w 16 h 11}`, the size of one room. The map is a whole number of rooms. |
 | `layers` | The name of each layer and its rows, from the back to the front. A row has one tile key for each cell, and `.` is no tile. |

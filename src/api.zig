@@ -14,7 +14,7 @@
 //! | `gamekit::sound levels PCM CHANNELS RATE FPS` | The mean of the absolute value of the 16-bit samples of PCM, FPS times a second, for the lip sync (`avatar/lipsync.tcl`). |
 //! | `gamekit::sound mix GAIN EVENTS ?RATE?` | The bytes of a WAV file of a tune: EVENTS is a list of `{AT_MS LEN_MS DICT}`, each a sound at a time, cut after LEN_MS (`sound.mix`). |
 //! | `gamekit::nes stubrom CHR` | The bytes of a .nes file with CHR as its CHR ROM (`target/nes/ines.zig`). |
-//! | `gamekit::nes preview CHR NAMES PALETTE SPRITE X Y` | The bytes of the preview ROM (`target/nes/preview.zig`): NAMES is 960 tile numbers, PALETTE 32 colors, SPRITE 4 tile numbers. |
+//! | `gamekit::nes preview CHR NAMES PALETTE SPRITE X Y ?ATTRS?` | The bytes of the preview ROM (`target/nes/preview.zig`): NAMES is 960 tile numbers, PALETTE 32 colors, SPRITE 4 tile numbers, ATTRS the 64 bytes of the attribute table (all palette 0 when left out). |
 //!
 //! ROWS is a Tcl list of row strings. A BYTES argument is a byte array,
 //! or a string with one character from U+0000 to U+00FF for each byte.
@@ -246,7 +246,7 @@ fn cmdNes(it: *Interp, args: []const Value, _: ?*Cmd) Error!Value {
         const rom = ines.stubRom(it.alloc(), chr) catch return error.OutOfMemory;
         return ztcl.value.newBytes(it.alloc(), rom);
     }
-    if (args.len == 8 and eq(try it.str(args[1]), "preview")) {
+    if ((args.len == 8 or args.len == 9) and eq(try it.str(args[1]), "preview")) {
         const chr = try bytesOf(it, args[2]);
         var screen: preview.Screen = .{};
         try bytesInto(it, args[3], &screen.names, "NAMES");
@@ -254,10 +254,11 @@ fn cmdNes(it: *Interp, args: []const Value, _: ?*Cmd) Error!Value {
         try bytesInto(it, args[5], &screen.sprite, "SPRITE");
         screen.x = try byteOf(it, args[6]);
         screen.y = try byteOf(it, args[7]);
+        if (args.len == 9) try bytesInto(it, args[8], &screen.attrs, "ATTRS");
         const rom = preview.rom(it.alloc(), chr, screen) catch return error.OutOfMemory;
         return ztcl.value.newBytes(it.alloc(), rom);
     }
-    return it.fail("wrong # args: should be \"gamekit::nes stubrom CHR\" or \"gamekit::nes preview CHR NAMES PALETTE SPRITE X Y\"", .{});
+    return it.fail("wrong # args: should be \"gamekit::nes stubrom CHR\" or \"gamekit::nes preview CHR NAMES PALETTE SPRITE X Y ?ATTRS?\"", .{});
 }
 
 fn byteOf(it: *Interp, v: Value) Error!u8 {
