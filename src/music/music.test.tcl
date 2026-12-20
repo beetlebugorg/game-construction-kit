@@ -79,7 +79,7 @@ test tune-c64-export {
     if {![gk::c64::available]} {
         set r [list $n skipped]
     } else {
-        set out [ztcl::c64::run "namespace import ztcl::board::*\n$text\ntune_t_setup\ntune_t_play\nputs done" -board c64 -max-cycles 3000000]
+        set out [gk::c64::run 3000000 "namespace import ztcl::board::*\n$text\ntune_t_setup\ntune_t_play\nputs done"]
         set sid [dict get $out sid]
         set r [list $n [string trim [dict get $out out]] [expr {[llength [lsearch -all -glob $sid "* 4 65"]] > 0}] [expr {[llength [lsearch -all -glob $sid "* 0 [expr {int(440 * 16777216.0 / 985248) & 255}]"]] > 0}]]
     }
