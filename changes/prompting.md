@@ -3,3 +3,4 @@
 - **Smaller turns**: the agent loads only the tools and the settings of gamekit, which makes the first turn about a quarter of the size, and a long session starts again with a short recap.
 - **Fix**: Bit's agent works again with Claude Code 2.1: its lines have null fields, which stopped each answer. The MCP server reads them too.
 - **Undo in other words**: "put that back the way it was" goes to a new MCP tool `undo`.
+- **No eval for the agent**: the MCP tool `eval` runs any Tcl in the window, so the agent of Bit no longer has it. A developer turns it on with `GAMEKIT_MCP_DEV=1`.

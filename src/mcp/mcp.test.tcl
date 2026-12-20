@@ -63,7 +63,7 @@ test mcp-initialize {
 test mcp-tools-list {
     set a [gk::test::mcp::call 2 tools/list]
     lmap t [dict get $a result tools] {dict get $t name}
-} {selection project check screenshot open select play build game level tune avatar voice detail undo preview log eval}
+} {selection project check screenshot open select play build game level tune avatar voice detail undo preview log}
 
 test mcp-select-then-selection {
     gk::test::mcp::tool 3 select {{"path":"levels/garden-1.level","x":5,"y":11}}
@@ -104,8 +104,15 @@ test mcp-unknown-method {
     dict get [gk::test::mcp::call 10 nothing/here] error code
 } -32601
 
-test mcp-eval {
-    gk::test::mcp::text [gk::test::mcp::tool 11 eval {{"script":"expr {6 * 7}"}}]
-} 42
+# The agent of Bit has no eval: the server refuses it, and so does the
+# bridge of the window. A developer turns it on with GAMEKIT_MCP_DEV=1.
+test mcp-eval-off {
+    set a [gk::test::mcp::tool 11 eval {{"script":"expr {6 * 7}"}}]
+    set c [catch {gk::bridge::call eval {script {expr {6 * 7}}}} m]
+    set ::gk::bridge::dev 1
+    set on [gk::bridge::call eval {script {expr {6 * 7}}}]
+    set ::gk::bridge::dev 0
+    list [dict get $a result isError] [gk::test::mcp::text $a] $c $m $on
+} {true {unknown tool "eval"} 1 {unknown tool "eval"} {{text 42}}}
 
 catch {close $gk::test::mcp::ch}

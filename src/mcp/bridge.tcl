@@ -16,6 +16,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 
 namespace eval gk::bridge {
+    # The tool eval only with GAMEKIT_MCP_DEV=1, as in tools.tcl.
+    variable dev [expr {[info exists ::env(GAMEKIT_MCP_DEV)] && $::env(GAMEKIT_MCP_DEV) eq "1"}]
     variable server ""
     variable token ""
     variable port 0
@@ -85,7 +87,8 @@ proc gk::bridge::answer {ch status text} {
 
 # Runs one tool. Gives the list of parts.
 proc gk::bridge::call {tool {args_ {}}} {
-    if {[llength [info commands ::gk::tools::$tool]] == 0} {
+    variable dev
+    if {[llength [info commands ::gk::tools::$tool]] == 0 || ($tool eq "eval" && !$dev)} {
         error "unknown tool \"$tool\""
     }
     return [::gk::tools::$tool $args_]

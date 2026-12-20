@@ -5,6 +5,12 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 
 namespace eval gk::mcp {
+    # The tools for a developer, off for the agent of Bit: on only when
+    # the variable GAMEKIT_MCP_DEV is 1 in the environment of the window
+    # (the MCP server inherits it). eval runs any Tcl in the window,
+    # which has the files and the programs of the host.
+    variable dev [expr {[info exists ::env(GAMEKIT_MCP_DEV)] && $::env(GAMEKIT_MCP_DEV) eq "1"}]
+    variable devTools {eval}
     # name description properties required
     variable tools {
         selection "What the person clicked last in an editor: a level tile or object, a sprite pixel rectangle, or a point of a sound plot. Gives a line of text and a dict with the file, the cell, the layer, the tile key and name, the object and its props, or the frame and the pixels. Call it when the person says this, that, here, or it." {} {}
@@ -24,14 +30,17 @@ namespace eval gk::mcp {
         undo "Put back the last change, as the Oops button does, when the person asks for it in other words (\"put that back the way it was\", \"undo the last thing\"). Gives what it did." {} {}
         preview "Bit says TEXT in its look and voice now, and gives a PNG of Bit. Use it to show a change of the look or the voice." {text {type string}} {text}
         log "The messages of the window since the last call: reload errors, builds, and tool errors." {} {}
-        eval "Run Tcl in the window, at the global level. Gives the result." {script {type string}} {script}
+        eval "For a developer only: run Tcl in the window, at the global level. Gives the result." {script {type string}} {script}
     }
 }
 
 proc gk::mcp::toolsJson {} {
     variable tools
+    variable dev
+    variable devTools
     set out {}
     foreach {name desc props required} $tools {
+        if {!$dev && $name in $devTools} continue
         set p {}
         foreach {pname spec} $props {
             set fields {}

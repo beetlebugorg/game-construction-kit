@@ -19,7 +19,7 @@
 | `voice` | `action`: `get`, `set`, or `reset`; `fields` for `set` | Bit's own voice: the base voice, pitch, speed, and character. |
 | `preview` | `text` | Bit says the text in its look and voice now, and gives a PNG of Bit. |
 | `log` | | The messages of the window since the last call. |
-| `eval` | `script` | Runs Tcl in the window. |
+| `eval` | `script` | Runs Tcl in the window. Only for a developer: the window must start with `GAMEKIT_MCP_DEV=1` in its environment. The agent of Bit never has it. |
 
 ## An example
 

@@ -100,7 +100,12 @@ proc gk::mcp::handle {line} {
             set name [dict get $m params name]
             set a {}
             if {[dict exists $m params arguments]} {set a [dict get $m params arguments]}
-            if {[catch {bridge $name $a} parts]} {
+            if {!$::gk::mcp::dev && $name in $::gk::mcp::devTools} {
+                set code [catch {error "unknown tool \"$name\""} parts]
+            } else {
+                set code [catch {bridge $name $a} parts]
+            }
+            if {$code} {
                 reply $id "\{\"content\":[content [list [list text $parts]]],\"isError\":true\}"
             } else {
                 reply $id "\{\"content\":[content $parts]\}"

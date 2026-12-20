@@ -53,7 +53,6 @@ The person clicks a tile, an object, a pixel region, or a point of a sound plot,
 | `undo` | Put back the last change. |
 | `game` | Play the game in the Game tab (NES now), hold buttons for some frames and get a PNG of its screen, or read a byte of its RAM. |
 | `log` | The messages of the app since the last call. |
-| `eval` | Run Tcl in the app. |
 
 A good cycle: call `selection`, edit the file, call `check`, then `screenshot` to see the result.
 
