@@ -223,6 +223,37 @@ proc gk::tools::game {a} {
     error "bad action \"$action\": must be play, pause, reset, stop, press, or peek"
 }
 
+proc gk::tools::level {a} {
+    set rel [gk::files::rel [arg $a path]]
+    set d [gk::level::load $rel]
+    set f [arg $a args {}]
+    set sel [gk::sel::get]
+    set here [expr {[dict exists $sel file] && [dict get $sel file] eq $rel && [dict exists $sel x]}]
+    foreach k {x y} {
+        if {![dict exists $f $k]} {
+            if {!$here} {error "say where: click a cell of the level first, or give x and y"}
+            dict set f $k [dict get $sel $k]
+        }
+    }
+    set layer [expr {[dict exists $f layer] ? [dict get $f layer] : [lindex [gk::level::layerNames $d] end]}]
+    set x [dict get $f x]
+    set y [dict get $f y]
+    set g {{k {default ""}} {upvar 1 f f; expr {[dict exists $f $k] ? [dict get $f $k] : $default}}}
+    switch [arg $a action] {
+        fill {set d [gk::level::fill $d $layer $x $y [apply $g key]]}
+        line {set d [gk::level::line $d $layer $x $y [apply $g x1 $x] [apply $g y1 $y] [apply $g key]]}
+        box {set d [gk::level::box $d $layer $x $y [apply $g x1 $x] [apply $g y1 $y] [apply $g key] [apply $g filled 0]]}
+        paste {set d [gk::level::paste $d $layer $x $y [apply $g rows]]}
+        place {set d [gk::level::place $d [apply $g kind item] [apply $g type] [apply $g n 1] $x $y [apply $g props]]}
+        default {error "bad action \"[arg $a action]\": must be fill, line, box, paste, or place"}
+    }
+    gk::undo::checkpoint
+    gk::level::save $rel $d
+    gk::undo::checkpoint
+    set problems [gk::level::check $d]
+    return [list [list text "[arg $a action] in $rel at $x,$y[expr {[llength $problems] ? "; problems: [join $problems {; }]" : ""}]"]]
+}
+
 proc gk::tools::avatar {a} {
     switch [arg $a action] {
         get {return [list [list text [gk::avatar::edit::describe]]]}

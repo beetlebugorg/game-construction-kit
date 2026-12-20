@@ -151,7 +151,7 @@ Until then, the NES export of gamekit writes the CHR, and the game code comes fr
 | Metasprite palettes | A palette for each tile of an NES metasprite. |
 | SID music | Three voices, a pattern editor, and the export to the player of the game. |
 | Object types | A file of the kinds of objects of a game, with their props and their sprites. |
-| Level tools | Fill, rectangle, copy and paste of a region, and the size of a level. |
+| Level tools | Done: Fill, Line, Box, Copy, and Paste in the Levels tab, and the tool `level` for "put 3 coins here". The size of a level is still to do. |
 | Selection of several parts | Shift and click, for "these three enemies". |
 | Sound from a picture | The agent draws an envelope; gamekit fits the ADSR values. |
 | Windows and Linux | Test the window and the terminal pane on each platform. |

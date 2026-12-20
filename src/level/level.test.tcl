@@ -112,3 +112,49 @@ test leveled-reload-on-change {
     gk::app::fileChanged levels/garden-1.level
     dict get $::gk::leveled::d name
 } {Garden One}
+
+# The tools of the tiles, on a new level of 8 x 5.
+test level-tools {
+    set d [gk::level::new side 8 5]
+    set d [gk::level::box $d ground 0 0 4 3 W]
+    set d [gk::level::fill $d ground 2 2 F]
+    set d [gk::level::line $d ground 5 0 7 2 L]
+    set clip [gk::level::copy $d ground 0 0 1 1]
+    set d [gk::level::paste $d ground 6 3 $clip]
+    dict get $d layers ground
+} {WWWWWL.. WFFFW.L. WFFFW..L WWWWW.WW ......WF}
+
+test level-place {
+    set d [gk::level::new side 10 5]
+    set d [gk::level::place $d item coin 3 2 4 {value 1}]
+    set d [gk::level::place $d item coin 1 2 4]
+    set r [lmap o [dict get $d objects] {list [dict get $o id] [dict get $o x] [dict get $o type]}]
+    catch {gk::level::place $d item coin 9 2 4} m
+    lappend r $m
+} {{1 2 coin} {2 4 coin} {3 6 coin} {4 3 coin} {there is no room for 6 more on this row}}
+
+# "Put 3 coins here": the MCP tool places them at the cell that the
+# person clicked, and the undo takes them away.
+test level-tool-here {
+    gk::app::openFile levels/garden-1.level
+    gk::leveled::selectCell 10 4
+    set n0 [llength [dict get [gk::level::load levels/garden-1.level] objects]]
+    gk::tools::level {path levels/garden-1.level action place args {kind item type coin n 3}}
+    set objs [dict get [gk::level::load levels/garden-1.level] objects]
+    set r [list [expr {[llength $objs] - $n0}] [dict get [lindex $objs end] y]]
+    gk::undo::oops
+    lappend r [expr {[llength [dict get [gk::level::load levels/garden-1.level] objects]] - $n0}]
+} {3 4 0}
+
+# The Fill tool of the editor: a click fills the area under it.
+test level-editor-fill {
+    gk::app::openFile levels/garden-1.level
+    set gk::leveled::layer ""
+    set gk::leveled::paintkey B
+    set before [gk::level::tileAt $gk::leveled::d [gk::leveled::toolLayer] 0 0]
+    set gk::leveled::start {0 0}
+    gk::leveled::useTool fill 0 0
+    gk::leveled::release
+    set gk::leveled::tool select
+    list [gk::level::tileAt [gk::level::load levels/garden-1.level] [gk::leveled::toolLayer] 0 0] [expr {$before ne "B"}]
+} {B 1}

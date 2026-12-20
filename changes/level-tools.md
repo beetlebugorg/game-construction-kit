@@ -1,0 +1,1 @@
+- **Level tools**: the Levels tab has Fill, Line, Box, Copy, and Paste, and Bit can place things by voice ("put 3 coins here") with the new MCP tool `level`.

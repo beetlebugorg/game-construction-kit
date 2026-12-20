@@ -27,3 +27,14 @@ The layer buttons limit a click to one layer, and the Objects box turns the obje
 ## Paint
 
 Click a tile of the strip under the canvas, then click or drag on the map. The tile goes into the layer of the layer buttons, or the front layer with "All layers". The editor writes the file at the end of each drag.
+
+## Fill, Line, Box, Copy, and Paste
+
+These tools use the tile of the strip too, and the same layer as Paint.
+
+- **Fill**: click a cell. Each joined cell with the same tile gets the new tile.
+- **Line**: drag from one cell to another.
+- **Box**: drag from one corner to the other. The edge of the box gets the tile.
+- **Copy**: drag over a box of cells. **Paste**: click a cell, and the copy goes there with its top left on that cell.
+
+You can ask Bit too: click a cell, then say "put 3 coins here" or "fill this with water". Bit uses the tool `level` of the MCP server, and each change is one undo step.

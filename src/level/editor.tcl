@@ -10,7 +10,11 @@
 # canvas, so the person can click a part and name it to the agent with
 # "this". The layer buttons limit the click to one layer, and "Tiles
 # only" skips the objects. Paint: a click or a drag sets the cell of
-# the layer to the tile of the strip.
+# the layer to the tile of the strip. Fill: a click fills the area of
+# the same tile. Line and Box: a drag from one cell to another. Copy: a
+# drag copies the tiles of a box; Paste: a click puts them with their
+# top left at the cell. The tools change the layer of the layer buttons,
+# or the top layer.
 #
 # Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: GPL-3.0-or-later
@@ -30,6 +34,8 @@ namespace eval gk::leveled {
     variable files {}
     variable problems {}
     variable dirty 0
+    variable start {}
+    variable clip {}
 }
 
 proc gk::leveled::build {w} {
@@ -53,11 +59,14 @@ proc gk::leveled::build {w} {
     ttk::checkbutton $w.main.bar2.objs -text "Objects" -variable gk::leveled::objects
     ttk::radiobutton $w.main.bar2.select -text Select -value select -variable gk::leveled::tool
     ttk::radiobutton $w.main.bar2.paint -text Paint -value paint -variable gk::leveled::tool
+    foreach {t label} {fill Fill line Line box Box copy Copy paste Paste} {
+        ttk::radiobutton $w.main.bar2.$t -text $label -value $t -variable gk::leveled::tool
+    }
     ttk::button $w.main.bar2.zin -text "+" -width 2 -command {gk::leveled::zoomBy 1}
     ttk::button $w.main.bar2.zout -text "-" -width 2 -command {gk::leveled::zoomBy -1}
     pack $w.main.bar.name -side left -padx {0 12}
     pack $w.main.bar2.zin $w.main.bar2.zout -side right -padx 1
-    pack $w.main.bar2.paint $w.main.bar2.select $w.main.bar2.objs -side right -padx 4
+    pack $w.main.bar2.paste $w.main.bar2.copy $w.main.bar2.box $w.main.bar2.line $w.main.bar2.fill $w.main.bar2.paint $w.main.bar2.select $w.main.bar2.objs -side right -padx 4
     pack $w.main.bar2.layers -side left
 
     ttk::frame $w.main.view
@@ -85,7 +94,7 @@ proc gk::leveled::build {w} {
     set c $w.main.view.c
     bind $c <ButtonPress-1> {gk::leveled::press %x %y}
     bind $c <B1-Motion> {gk::leveled::motion %x %y}
-    bind $c <ButtonRelease-1> {gk::leveled::release}
+    bind $c <ButtonRelease-1> {gk::leveled::release %x %y}
     bind $c <MouseWheel> {gk::leveled::wheel %D %s}
     bind $w.main.tiles <ButtonPress-1> {gk::leveled::tileClick %x %y}
     refreshList
@@ -373,25 +382,80 @@ proc gk::leveled::cellAt {x y} {
 
 proc gk::leveled::press {x y} {
     variable tool
+    variable start
     lassign [cellAt $x $y] cx cy
-    if {$tool eq "paint"} {
-        paintCell $cx $cy
-    } else {
-        selectCell $cx $cy
+    set start [list $cx $cy]
+    switch $tool {
+        paint {paintCell $cx $cy}
+        fill {useTool fill $cx $cy}
+        paste {useTool paste $cx $cy}
+        line - box - copy {}
+        default {selectCell $cx $cy}
     }
 }
 
 proc gk::leveled::motion {x y} {
     variable tool
-    if {$tool ne "paint"} return
-    paintCell {*}[cellAt $x $y]
+    variable start
+    variable w
+    variable zoom
+    lassign [cellAt $x $y] cx cy
+    if {$tool eq "paint"} {
+        paintCell $cx $cy
+    } elseif {$tool in {line box copy} && [llength $start]} {
+        # The box of the drag, black and white.
+        set c $w.main.view.c
+        $c delete drag
+        set s [expr {8 * $zoom}]
+        lassign $start sx sy
+        gk::theme::mark $c [expr {min($sx, $cx) * $s}] [expr {min($sy, $cy) * $s}] [expr {(max($sx, $cx) + 1) * $s}] [expr {(max($sy, $cy) + 1) * $s}] drag {4 4}
+    }
 }
 
-proc gk::leveled::release {} {
+# The layer of the tools: the layer of the buttons, or the top layer.
+proc gk::leveled::toolLayer {} {
+    variable d
+    variable layer
+    return [expr {$layer eq "" ? [lindex [gk::level::layerNames $d] end] : $layer}]
+}
+
+# Uses a tool of the tiles at cx cy (fill, paste) or from the start of
+# the drag to cx cy (line, box, copy).
+proc gk::leveled::useTool {tool cx cy} {
+    variable d
+    variable start
+    variable paintkey
+    variable clip
+    variable dirty
+    set l [toolLayer]
+    lassign $start sx sy
+    switch $tool {
+        fill {if {$paintkey ne ""} {set d [gk::level::fill $d $l $cx $cy $paintkey]}}
+        line {if {$paintkey ne ""} {set d [gk::level::line $d $l $sx $sy $cx $cy $paintkey]}}
+        box {if {$paintkey ne ""} {set d [gk::level::box $d $l $sx $sy $cx $cy $paintkey]}}
+        copy {
+            set clip [gk::level::copy $d $l $sx $sy $cx $cy]
+            return
+        }
+        paste {if {[llength $clip]} {set d [gk::level::paste $d $l $cx $cy $clip]}}
+    }
+    set dirty 1
+    draw
+}
+
+proc gk::leveled::release {{x ""} {y ""}} {
     variable dirty
     variable path
     variable d
     variable problems
+    variable tool
+    variable start
+    variable w
+    if {$tool in {line box copy} && [llength $start] && $x ne ""} {
+        $w.main.view.c delete drag
+        useTool $tool {*}[cellAt $x $y]
+    }
+    set start {}
     if {$dirty} {
         gk::level::save $path $d
         set dirty 0

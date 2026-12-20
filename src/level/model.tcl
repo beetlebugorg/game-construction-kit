@@ -254,3 +254,109 @@ proc gk::level::describe {sel} {
         default {return "outside the map at $where"}
     }
 }
+
+# The tools of the tiles: fill, line, box, copy, and paste. Each gives
+# the new level; a cell outside the map is left out.
+
+# Fills the area of cells of the same tile as x y (4 neighbors) with KEY.
+proc gk::level::fill {d layer x y key} {
+    set old [tileAt $d $layer $x $y]
+    set rows [dict get $d layers $layer]
+    if {$old eq $key || $y < 0 || $y >= [llength $rows] || $x < 0 || $x >= [string length [lindex $rows 0]]} {return $d}
+    set todo [list $x $y]
+    while {[llength $todo]} {
+        set todo [lassign $todo cx cy]
+        if {$cy < 0 || $cy >= [llength $rows]} continue
+        set row [lindex $rows $cy]
+        if {$cx < 0 || $cx >= [string length $row]} continue
+        set c [string index $row $cx]
+        if {($c eq "" ? "." : $c) ne $old} continue
+        lset rows $cy [string replace $row $cx $cx $key]
+        lappend todo [expr {$cx + 1}] $cy [expr {$cx - 1}] $cy $cx [expr {$cy + 1}] $cx [expr {$cy - 1}]
+    }
+    dict set d layers $layer $rows
+    return $d
+}
+
+# The cells of a line from x0 y0 to x1 y1 (Bresenham).
+proc gk::level::lineCells {x0 y0 x1 y1} {
+    set dx [expr {abs($x1 - $x0)}]
+    set dy [expr {-abs($y1 - $y0)}]
+    set sx [expr {$x0 < $x1 ? 1 : -1}]
+    set sy [expr {$y0 < $y1 ? 1 : -1}]
+    set err [expr {$dx + $dy}]
+    set out {}
+    while 1 {
+        lappend out $x0 $y0
+        if {$x0 == $x1 && $y0 == $y1} break
+        set e2 [expr {2 * $err}]
+        if {$e2 >= $dy} {incr err $dy; incr x0 $sx}
+        if {$e2 <= $dx} {incr err $dx; incr y0 $sy}
+    }
+    return $out
+}
+
+proc gk::level::line {d layer x0 y0 x1 y1 key} {
+    foreach {x y} [lineCells $x0 $y0 $x1 $y1] {set d [setTile $d $layer $x $y $key]}
+    return $d
+}
+
+# A box from x0 y0 to x1 y1: its edge, or all of it when FILLED is 1.
+proc gk::level::box {d layer x0 y0 x1 y1 key {filled 0}} {
+    lassign [list [expr {min($x0, $x1)}] [expr {min($y0, $y1)}] [expr {max($x0, $x1)}] [expr {max($y0, $y1)}]] ax ay bx by
+    for {set y $ay} {$y <= $by} {incr y} {
+        for {set x $ax} {$x <= $bx} {incr x} {
+            if {$filled || $x == $ax || $x == $bx || $y == $ay || $y == $by} {set d [setTile $d $layer $x $y $key]}
+        }
+    }
+    return $d
+}
+
+# The tiles of a region: a list of rows.
+proc gk::level::copy {d layer x0 y0 x1 y1} {
+    set out {}
+    for {set y [expr {min($y0, $y1)}]} {$y <= max($y0, $y1)} {incr y} {
+        set row ""
+        for {set x [expr {min($x0, $x1)}]} {$x <= max($x0, $x1)} {incr x} {append row [tileAt $d $layer $x $y]}
+        lappend out $row
+    }
+    return $out
+}
+
+# Puts the ROWS of a copy with their top left at x y.
+proc gk::level::paste {d layer x y rows} {
+    set j 0
+    foreach row $rows {
+        set i 0
+        foreach c [split $row ""] {
+            set d [setTile $d $layer [expr {$x + $i}] [expr {$y + $j}] $c]
+            incr i
+        }
+        incr j
+    }
+    return $d
+}
+
+# Places N objects of KIND and TYPE from x y to the right, one cell in
+# two, each on a cell with no object (the next free cell). Gives the
+# level; the new objects get the next ids.
+proc gk::level::place {d kind type n x y {props {}}} {
+    if {![string is integer -strict $n] || $n < 1 || $n > 50} {error "I can put from 1 to 50 things at a time"}
+    set objs [dict get $d objects]
+    set id 0
+    foreach o $objs {set id [expr {max($id, [dict get $o id])}]}
+    set w [dict get $d width]
+    set cx $x
+    for {set k 0} {$k < $n} {incr k} {
+        while {$cx < $w && [llength [objectsAt $d $cx $y]]} {incr cx}
+        if {$cx >= $w} {error "there is no room for [expr {$n - $k}] more on this row"}
+        set o [dict create id [incr id] kind $kind]
+        if {$type ne ""} {dict set o type $type}
+        dict set o x $cx
+        dict set o y $y
+        if {[dict size $props]} {dict set o props $props}
+        dict lappend d objects $o
+        incr cx 2
+    }
+    return $d
+}
