@@ -1,0 +1,12 @@
+#!/bin/sh
+# The dev tool of gamekit: ./dev help lists its commands.
+# It builds the program, then runs tools/dev/main.tcl in it.
+#
+# Copyright (c) 2026 Jeremy Collins
+# SPDX-License-Identifier: GPL-3.0-or-later
+set -e
+cd "$(dirname "$0")"
+if [ -z "$GAMEKIT_DEV_NOBUILD" ]; then
+    zig build >/dev/null
+fi
+exec zig-out/bin/gamekit --script tools/dev/main.tcl "$@"
