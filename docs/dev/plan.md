@@ -6,7 +6,7 @@ The goal: a desktop app for making Commodore 64 and NES games by voice, easy eno
 
 | Decision | Choice | Why |
 |---|---|---|
-| The toolkit | ztk, pinned in `build.zig.zon`, with the ztcl of its import table | The terminal pane, the canvases, `ztk::snapshot` for screenshots, and a headless backend for the tests. One ztcl copy avoids two modules of one file. |
+| The toolkit | ztk, pinned in `build.zig.zon` (now ztk main 67a0828f with the fix of its `.paths`, on the ztk branch park/fix-zon-tools; the pin moves to ztk main when the fix lands), with the ztcl of its import table | The terminal pane, the canvases, `ztk::snapshot` for screenshots, and a headless backend for the tests. One ztcl copy avoids two modules of one file. |
 | The asset files | Tcl dicts in text, one row of pixels or tiles on a line | The agent and the person edit them with any editor, and a diff shows the change. |
 | The models | Zig for bytes and samples, Tcl for the dicts and the queries | One code path for the plots, Play, the export, and the tests (architecture.md). |
 | The way to talk | Voice only, through Bit, with a typed line for a computer with no microphone | The owner's decision: a young child talks, and does not type. |
@@ -148,6 +148,7 @@ Until then, the NES export of gamekit writes the CHR, and the game code comes fr
 | Undo | One step for each paint or drag, in each editor. |
 | C64 character tiles | Done: character sets (`mode chars`) in the Sprites tab, levels drawn from them, and `build/level-NAME-c64.tcl`. |
 | NES attribute tables | Done: the 4 color sets of an NES level, the set of each 16 x 16 area (the Colors tool, or by voice), and the preview ROM with them. |
+| NES game build | ztcl main has NES boards in its 6502 compiler (NROM, CNROM, and UxROM `.nes` files, and an NES simulator with the PPU, the pads, and PNG frames). When ztk carries that ztcl, the NES target builds game.tcl to a real `.nes` file in place of the preview ROM, and the tunes, the character data, and the color sets go into it. The same ztcl brings `poke` and `data` to the C64 exports. |
 | Metasprite palettes | A palette for each tile of an NES metasprite. |
 | SID music | Done: the Music tab, with tunes of 3 SID voices or 4 APU channels, songs for a mood by voice, and the export of the player for game.tcl. The NES game cannot play a tune until ztcl has an NES board. |
 | Object types | A file of the kinds of objects of a game, with their props and their sprites. |

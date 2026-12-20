@@ -202,12 +202,16 @@ proc gk::log {text} {
 }
 
 # The path of REL in the assets of gamekit (the folder assets/ of the
-# source tree, installed as share/gamekit/): beside the program, in
-# ../share/gamekit/ of its bin folder, or in ../../assets/ of zig-out/bin.
+# source tree, installed as share/gamekit/): the folder of the variable
+# GAMEKIT_ASSETS (set by the script tests of zig build test), beside the
+# program, in ../share/gamekit/ of its bin folder, or in ../../assets/
+# of zig-out/bin.
 # Gives "" when no folder has REL.
 proc gk::files::asset {rel} {
     set bin [file dirname $::gk::exe]
-    foreach dir [list [file join $bin share gamekit] [file join $bin .. share gamekit] [file join $bin .. .. assets]] {
+    set dirs {}
+    if {[info exists ::env(GAMEKIT_ASSETS)]} {lappend dirs $::env(GAMEKIT_ASSETS)}
+    foreach dir [list {*}$dirs [file join $bin share gamekit] [file join $bin .. share gamekit] [file join $bin .. .. assets]] {
         set p [file join $dir $rel]
         if {[file exists $p]} {return [file normalize $p]}
     }

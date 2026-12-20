@@ -70,6 +70,9 @@ pub fn build(b: *std.Build) void {
     const run_scripts = b.addRunArtifact(exe);
     run_scripts.addArgs(&.{ "--script", "tests/run.tcl" });
     run_scripts.setCwd(b.path("."));
+    // The program of the cache has no share/gamekit beside it; the
+    // path is from the cwd of the run, the root of the source tree.
+    run_scripts.setEnvironmentVariable("GAMEKIT_ASSETS", "assets");
     run_scripts.has_side_effects = true;
     run_scripts.expectExitCode(0);
     const test_step = b.step("test", "Run the unit tests and the script tests");

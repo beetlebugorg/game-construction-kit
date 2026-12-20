@@ -4,9 +4,12 @@
     .version = "0.1.0",
     .minimum_zig_version = "0.17.0",
     .dependencies = .{
+        // ztk main 67a0828f with the fix of the .paths of tools/prim-gen
+        // and tools/emoji-gen (ztk branch park/fix-zon-tools). The pin
+        // moves to ztk main when the fix lands there.
         .ztk = .{
-            .url = "git+https://github.com/beetlebugorg/ztk#67a0828f27f3cab01c11e6e4e05e4d8cf857ce69",
-            .hash = "ztk-1.0.0-beta.25-pPTF2OO-KAG_hTUjQDUNMvAsm03q0sH-w2LhYNwnSrHL",
+            .url = "git+https://github.com/beetlebugorg/ztk#809f6538959eb26d3f76625c1f841b68562b92f0",
+            .hash = "ztk-1.0.0-beta.25-pPTF2Ml7KwGuMLzXdX8WeCGyjuACFUWPNyLWaJYbkbxn",
         },
         .nestopia = .{
             .url = "https://gitlab.com/jgemu/nestopia/-/archive/2.0.0/nestopia-2.0.0.tar.gz",
