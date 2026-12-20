@@ -212,3 +212,21 @@ test grownups-hold {
     catch {.grownups unpost}
     list $short [expr {$::gk::grownups::opened - $n}] [expr {$ms >= 2900}]
 } {0 1 1}
+
+# The setting slow lowers the speed of each way to speak: the command of
+# the system voice and the WAV file that gamekit plays itself (lip sync
+# and the characters), for say, espeak, and Windows.
+test tts-slow {
+    set r {}
+    foreach slow {0 1} {
+        gk::voice::setting slow $slow
+        lappend r [lindex [gk::voice::bit::shaped [gk::voice::bit::get]] 1]
+        foreach kind {say espeak sapi} {lappend r [gk::voice::tts::system::options $kind]}
+    }
+    gk::voice::setting slow 0
+    set normal [lrange $r 0 3]
+    set slower [lrange $r 4 7]
+    list [expr {[lindex $slower 0] < [lindex $normal 0]}] \
+        [expr {[lindex $slower 1 end] < [lindex $normal 1 end]}] \
+        [expr {$slower ne $normal}]
+} {1 1 1}

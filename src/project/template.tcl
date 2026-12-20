@@ -1,7 +1,8 @@
 # The files that gamekit puts in a project folder for the agent
 # program: `CLAUDE.md` with the formats and the tools, and `.mcp.json`
 # with the MCP server of gamekit. `setup` writes each file that is not
-# there, and makes a demo project in an empty folder.
+# there, writes a CLAUDE.md of an earlier gamekit again (`old`), and
+# makes a demo project in an empty folder.
 #
 # Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: GPL-3.0-or-later
@@ -11,6 +12,11 @@ namespace eval gk::template {
     variable fresh 0
     # The demo that setup made, or "".
     variable demo ""
+    # The CRC-32 of each CLAUDE.md that an earlier gamekit wrote, for the
+    # Commodore 64 and the NES: `setup` writes the new text over such a
+    # file, and never over a file that a person wrote or changed. Add the
+    # two values of the old text when the text below changes.
+    variable old {2497576353 1453658596 1798301093 2685220960 1837285452 37001754 1774923823 2928319327 3308974292 1015298288 2802449343 2608766008 4116329751 1278997245 953318975 3193966264 3267532518 3045188444 1287043027 89960130}
     variable claude_md {# This project
 
 This folder is a game for the TARGET, made with gamekit (Game Construction Kit). The person sees each asset in an editor of the gamekit window. The editors reload a file after each change, so edit the files and the person sees the result. How to talk with the person is in the system prompt of gamekit; this file has the facts of the game.
@@ -80,8 +86,16 @@ proc gk::template::setup {{demo c64}} {
     set target [string toupper [dict get [gk::files::project] target]]
     if {$target eq "C64"} {set target "Commodore 64"}
     variable claude_md
-    if {![file exists [gk::files::abs CLAUDE.md]]} {
-        gk::files::write CLAUDE.md [string map [list TARGET $target] $claude_md]
+    variable old
+    set text [string map [list TARGET $target] $claude_md]
+    set path [gk::files::abs CLAUDE.md]
+    if {![file exists $path]} {
+        gk::files::write CLAUDE.md $text
+    } else {
+        set have [gk::files::readBytes CLAUDE.md]
+        if {[zlib crc32 $have] in $old && $have ne [encoding convertto utf-8 $text]} {
+            gk::files::write CLAUDE.md $text
+        }
     }
     if {![file exists [gk::files::abs .mcp.json]] && $::gk::exe ne ""} {
         gk::files::write .mcp.json [mcpJson]

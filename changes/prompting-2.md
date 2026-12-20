@@ -1,0 +1,2 @@
+- **Shorter answers**: Bit's answers are at most 25 words, with no bullets or line breaks (version 2 of the system prompt).
+- **Old projects**: a CLAUDE.md that an earlier gamekit wrote gets the new text; a CLAUDE.md that you wrote or changed stays as it is.

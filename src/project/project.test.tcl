@@ -8,6 +8,28 @@ test template-files {
     list [file exists [gk::files::abs CLAUDE.md]] [file exists [gk::files::abs .mcp.json]] [file exists [gk::files::abs .gamekit/bridge]]
 } {1 1 1}
 
+# A CLAUDE.md of an earlier gamekit gets the new text; a CLAUDE.md
+# that a person wrote stays.
+test template-claude-md-update {
+    set now [gk::files::read CLAUDE.md]
+    set oldText "# This project\n\nAn old text of gamekit.\n"
+    set mine "# My notes\n\nKeep this.\n"
+    set keep $::gk::template::old
+    lappend ::gk::template::old [zlib crc32 $oldText]
+    try {
+        gk::files::write CLAUDE.md $oldText
+        gk::template::setup
+        set a [expr {[gk::files::read CLAUDE.md] eq $now}]
+        gk::files::write CLAUDE.md $mine
+        gk::template::setup
+        set b [expr {[gk::files::read CLAUDE.md] eq $mine}]
+    } finally {
+        set ::gk::template::old $keep
+        gk::files::write CLAUDE.md $now
+    }
+    list $a $b [expr {[zlib crc32 [encoding convertto utf-8 $now]] in $keep}]
+} {1 1 1}
+
 test template-mcp-json {
     package require ztcl::json
     dict get [ztcl::json parse [gk::files::read .mcp.json]] mcpServers gamekit args

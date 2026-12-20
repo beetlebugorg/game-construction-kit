@@ -101,12 +101,14 @@ proc dev::eval::score {c r} {
     set changed [lmap t $tools {expr {$t in $changing ? $t : [continue]}}]
     if {[dict get $r state] ne "done"} {return [list "[dict get $r state]: $a"]}
     if {[string trim $a] eq ""} {lappend bad "no answer"}
-    if {[regexp {[*#`_]|https?:|www\.|\.(level|sprite|tiles|sound|tune|tcl|md)\M|\w/\w} $a]} {
+    if {[regexp {[*#`_]|https?:|www\.|\.(level|sprite|tiles|sound|tune|tcl|md)\M|\w/\w|(^|\n)\s*([-+]|\d+[.)])\s} $a]} {
         lappend bad "markdown, a file, or a link"
     }
     foreach ch [split $a ""] {
         scan $ch %c u
         if {$u >= 0x1F000 || ($u >= 0x2600 && $u < 0x27C0)} {lappend bad "an emoji"; break}
+        # Bullets and list marks: • ‣ ● ○ ◦ ▪ ■ □ ◆ ★ ✓ and the like.
+        if {$u in {0x2022 0x2023 0x2043 0x2219 0x00B7} || ($u >= 0x25A0 && $u < 0x2600)} {lappend bad "a bullet"; break}
     }
     if {[dict exists $c tools]} {
         set want [dict get $c tools]
