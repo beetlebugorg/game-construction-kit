@@ -269,7 +269,7 @@ proc gk::bit::say {text {kind say}} {
     set fg [expr {$kind eq "say" ? [gk::theme::color text] : [gk::theme::color dim]}]
     $bubble configure -text $text -foreground $fg
     if {$kind ne "heard" && $text ne ""} {
-        set ms [expr {max(4000, 300 * [llength $text])}]
+        set ms [expr {max(4000, 300 * [llength [regexp -all -inline {\S+} $text]])}]
         set fade [after $ms [list gk::bit::fade 0]]
     }
 }

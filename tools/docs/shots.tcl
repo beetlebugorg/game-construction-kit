@@ -11,6 +11,10 @@
 namespace eval docs {
     # name demo the script after the start
     variable shots {
+        firstrun c64 {
+            gk::firstrun::start
+            set gk::firstrun::step choose
+        }
         sprites c64 {
             gk::app::openFile sprites/moth.sprite
             gk::sprited::selectRect 0 6 5 10

@@ -119,6 +119,7 @@ proc gk::talk::command {text} {
 proc gk::talk::request {text} {
     gk::log "you: $text"
     gk::drawer::add you $text
+    if {[gk::firstrun::heard $text]} return
     switch [command $text] {
         undo {
             oops
@@ -144,6 +145,7 @@ proc gk::talk::request {text} {
     set sel [gk::sel::get]
     gk::agent::ask $text [expr {[dict size $sel] ? [gk::sel::describe $sel] : ""}]
     mark request
+    gk::firstrun::event request
 }
 
 # The events of the agent (gk::agent listener).
@@ -199,6 +201,7 @@ proc gk::talk::spoken {} {
 proc gk::talk::oops {} {
     set n [gk::undo::oops]
     gk::files::poll
+    gk::firstrun::event undo
     if {$n} {
         gk::drawer::add bit "(undo)"
         speak "OK, I put it back."

@@ -1,0 +1,1 @@
+- **First run with Bit**: in a new project, Bit says hi, asks what game to make, makes a starter, and shows one thing at a time by doing it: point and talk, Oops!, and Play. Skip ends it, and it comes only once.

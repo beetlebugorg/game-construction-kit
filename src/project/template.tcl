@@ -7,6 +7,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 
 namespace eval gk::template {
+    # 1 when setup made the project from a demo (a new project).
+    variable fresh 0
     variable claude_md {# This project
 
 This folder is a game for the TARGET, made with gamekit (Game Construction Kit). The person sees each asset in an editor of the gamekit window and talks to you by voice, through Bit, a small helper in the window; the person may be a young child. Each request starts with what the person clicked last, in brackets. The editors reload a file after each change, so edit the files and the person sees the result. Answer in one or two short sentences of plain words: Bit says them aloud.
@@ -66,6 +68,7 @@ proc gk::template::setup {{demo c64}} {
     file mkdir [gk::files::abs .gamekit]
     if {![file exists [gk::files::abs project.gk]] && ![llength [gk::files::all]] && $demo ne ""} {
         gk::sample::make $demo
+        set ::gk::template::fresh 1
     }
     set target [string toupper [dict get [gk::files::project] target]]
     if {$target eq "C64"} {set target "Commodore 64"}

@@ -30,7 +30,7 @@ The rule "Zig first" puts each computation of bytes or of samples in layer 1, so
 | `src/target/c64/` | The C64 | `build.tcl`: the build and the run through `ztcl c64`, the export of sprites, and the folder of the ROMs. `machine.zig`: the C64 machine of the Game tab over `vice/arch.c`, the arch layer of gamekit for VICE x64sc (`vice/sources.txt`: the files of VICE that the build compiles; `vice/config.h`: the facts of `configure`). |
 | `src/target/nes/` | The NES | `ines.zig`, `preview.zig` (the preview program), `export.tcl`, `machine.zig` and `nestopia.cpp` (Nestopia UE behind the API of a machine). |
 | `src/mcp/` | MCP | `bridge.tcl`, `server.tcl`, `tools.tcl`. |
-| `src/ui/` | The window | `app.tcl` (the tabs, the bar of Bit, the status bar), `bit.tcl` (Bit and its bubble), `drawer.tcl` (the log of the turns), `grownups.tcl` (the menu and the voice settings), `theme.tcl`. |
+| `src/ui/` | The window | `app.tcl` (the tabs, the bar of Bit, the status bar), `bit.tcl` (Bit and its bubble), `drawer.tcl` (the log of the turns), `firstrun.tcl` (the first run with Bit), `grownups.tcl` (the menu and the voice settings), `theme.tcl`. |
 | `src/voice/` | The voice | `voice.tcl` (the interface of a backend, the order, the settings), one file for each backend (`stt_speech.tcl`, `stt_system.tcl`, `stt_cloud.tcl`, `tts_ours.tcl`, `tts_system.tcl`, `tts_cloud.tcl`), `fetch.tcl` (the download of a model), `talk.tcl` (push to talk and the turn). |
 | `src/agent/` | The agent | `agent.tcl` (`claude -p` with JSON lines), `ack.tcl` (the first words of Bit). |
 | `src/project/undo.tcl` | Undo | The checkpoints of the files for Oops. |

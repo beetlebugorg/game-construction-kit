@@ -1,6 +1,6 @@
 # Guide
 
-The window of gamekit is the game: the tabs Sprites, Levels, Sound, and Game. Bit, at the bottom left, is the way to talk to the agent ([voice.md](voice.md)): hold the space bar and talk. The status bar at the bottom shows the thing that you clicked last.
+The window of gamekit is the game: the tabs Sprites, Levels, Sound, Music, and Game. Bit, at the bottom left, is the way to talk to the agent ([voice.md](voice.md)): hold the space bar and talk. The status bar at the bottom shows the thing that you clicked last.
 
 ## Start
 
@@ -13,6 +13,19 @@ In an empty folder, gamekit makes a demo project: "Comet Garden" for the C64 (`-
 
 - `CLAUDE.md`: the file formats, the tools, and how to read "this" in a request.
 - `.mcp.json`: the MCP server of gamekit, `gamekit --mcp .`. Approve the server when Claude Code asks.
+
+## The first run
+
+The first time gamekit opens a new project, Bit says hi and asks what game to make: a side scroller, where you run and jump, or a game of rooms. Press a big button or say it. Bit makes a starter game, then shows one thing at a time, and each step ends when you do it:
+
+1. Click a thing on the map.
+2. Hold the space bar and tell Bit what to change.
+3. Press Oops! to put a change back.
+4. Press Play.
+
+Next goes on to the next step, and Skip ends the tour. The tour comes only once.
+
+![Bit asks what game to make](images/firstrun-light.png)
 
 | Flag | Meaning |
 |---|---|

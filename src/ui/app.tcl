@@ -71,6 +71,7 @@ proc gk::app::start {{demo c64}} {
     pack .bar -side bottom -fill x
     pack .main -side top -fill both -expand 1
     gk::sel::onchange gk::app::selChanged
+    gk::sel::onchange {apply {{d text} {gk::firstrun::event select}}}
     gk::files::onchange gk::app::fileChanged
     if {[catch {gk::bridge::start} port]} {
         .status.bridge configure -text "no MCP bridge: $port"
@@ -91,7 +92,21 @@ proc gk::app::start {{demo c64}} {
             if {![gk::voice::stt::speech::fetch]} {catch gk::voice::stt::speech::warmup}
         }
     }
+    if {!$::gk::headless && [gk::firstrun::due]} {after 800 gk::firstrun::start}
     focus .
+}
+
+# Opens the project again after a change of its files from outside the
+# editors (the starter of the first run): the title, the lists, the
+# first asset of each editor, and the Game tab.
+proc gk::app::reopen {} {
+    wm title . "Game Construction Kit - [dict get [gk::files::project] name]"
+    foreach ed {sprited leveled sounded tuned} {
+        set ::gk::${ed}::path ""
+        catch {gk::${ed}::refreshList}
+    }
+    openFirst
+    catch {gk::game::refresh}
 }
 
 proc gk::app::download {f} {

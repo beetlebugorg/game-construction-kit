@@ -120,6 +120,7 @@ proc gk::game::run {what} {
 }
 
 proc gk::game::action {what} {
+    gk::firstrun::event $what
     if {[catch {run $what} text]} {
         set text "Error: $text"
     }

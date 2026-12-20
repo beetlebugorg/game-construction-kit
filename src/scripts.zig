@@ -46,6 +46,7 @@ pub const editors =
     @embedFile("ui/looked.tcl") ++
     @embedFile("ui/grownups.tcl") ++
     @embedFile("voice/talk.tcl") ++
+    @embedFile("ui/firstrun.tcl") ++
     @embedFile("ui/app.tcl");
 
 pub const all = models ++ editors;
