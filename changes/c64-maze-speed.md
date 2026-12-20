@@ -1,0 +1,1 @@
+- **A faster C64 maze**: the first person view on the C64 draws a frame of a turn in about 75% of the cycles: 13 frames a second on the Star Maze.

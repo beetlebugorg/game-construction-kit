@@ -505,7 +505,8 @@ test group-tool {
 # map of 16 x 16 at most, and, with a ztcl::c64 that has data (a newer
 # ztcl through GAMEKIT_ZTCL), the view in the 6502 simulator: a wall in
 # the middle row of each column, and 10 frames a second or more on a
-# turn (985,248 cycles a second on a PAL C64).
+# turn (985,248 cycles a second on a PAL C64), on the Star Maze and on
+# the map of docs/dev/research/c64-raycast.md.
 test fp-c64-export {
     set dir [gk::test::project maze]
     gk::test::in $dir {
@@ -532,7 +533,13 @@ test fp-c64-export {
             set per [expr {([lindex $cycles 1] - [lindex $cycles 0]) / 8}]
             lappend r $walls [expr {$per < 98524 ? "fast" : "slow: $per cycles a frame"}]
             puts stderr "fp-c64-export: $per cycles a frame on a turn"
+            # The map of the research page (tools/research/raycast.tcl).
+            source [file join $gk::test::root ../tools/research/raycast.tcl]
+            set research::way2::text ""
+            set per [research::measure way2 turn 8]
+            lappend r [expr {$per < 98524 ? "fast" : "slow: $per cycles a frame"}]
+            puts stderr "fp-c64-export: $per cycles a frame on a turn of the research map"
         }
     }
     set r
-} [expr {[info exists ::env(GAMEKIT_ZTCL)] ? {1 1 1 {the level big is 20 x 15 cells: the C64 first person view takes at most 16 x 16} 40 fast} : {1 1 1 {the level big is 20 x 15 cells: the C64 first person view takes at most 16 x 16} skipped}}]
+} [expr {[info exists ::env(GAMEKIT_ZTCL)] ? {1 1 1 {the level big is 20 x 15 cells: the C64 first person view takes at most 16 x 16} 40 fast fast} : {1 1 1 {the level big is 20 x 15 cells: the C64 first person view takes at most 16 x 16} skipped}}]

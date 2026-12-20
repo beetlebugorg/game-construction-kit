@@ -34,9 +34,9 @@ The first script computed each value with the code of the subset: 3 multiplies o
 | 40 columns, each value computed, 25 writes a column | 376,522 | | 2.6 |
 | 40 columns, tables, only the rows that changed | 160,566 | 113,060 | 6.1 / 8.7 |
 | 20 columns of 2 characters, tables, only the rows that changed | 89,186 | 58,568 | 11.0 / 16.8 |
-| The export of a first person level (`src/target/c64/maze.tcl`, `./dev raycast way2`) | 108,546 | 77,067 | 9.1 / 12.8 |
+| The export of a first person level, with tables for each multiply of a column (`src/target/c64/maze.tcl`, `./dev raycast way2`) | 79,949 | 66,955 | 12.3 / 14.7 |
 
-The last row is the export that a game uses, on the map of this page: it also changes the color RAM of a column when its wall changes, reads a delta of 2 bytes for each ray, and places the sprites of the objects (none on this map). On this map a turn is under 10 frames a second; on the Star Maze demo it is 10.3 (the test `fp-c64-export`).
+The last row is the export that a game uses, on the map of this page: it also changes the color RAM of a column when its wall changes, reads a delta of 2 bytes for each ray, and places the sprites of the objects (none on this map). Its first version cost 108,546 cycles on a turn (9.1 frames a second). The profile of `ztcl::c64::run -profile 1` gave most of the time of a column to the multiplies by a constant (`$c * 2`, `$r * 40`, the band of heights times 256) and to the elements of the arrays of the last top and wall. The column now gets 2C, reads its tables at 2C with `peek` and `peekw`, keeps the last top and wall in bytes at $CA50 and $CA78, and reads the rows times 40 from a table: the screen and the color RAM stay the same byte for byte after 12 turns and after 12 steps. The test `fp-c64-export` keeps this map and the Star Maze under 98,524 cycles on a turn.
 
 The faster versions use tables for each multiply:
 
@@ -68,7 +68,7 @@ What the choice means for a level:
 - A ray stops after 16 cells at most: the map has a closed border.
 - The tables use about 7 KB: the map and the tables of the angles at $5000, the screen at $C400, the characters at $C800, the product table at $8000, and the heights at $6000. The sprites of the objects are at $C000 ([game.md](../../game.md) has the whole map of the memory).
 
-The export (part 2) writes these tables and the procs that draw a frame and read the joystick. On the Star Maze demo, its frame of a turn took 91,263 cycles (10.8 frames a second), and 95,812 cycles (10.3 frames a second) with the sprites of the objects. On the C64 machine of the Game tab (VICE x64sc), with the bad lines, the loop of `level_maze_step` and `level_maze_frame` draws 26 frames while the joystick holds right for 100 frames of the C64 (2 seconds): 13 frames a second over a turn of 146 degrees (the test `c64-vice-maze`). The simulator test measures the first 8 turns of 4 steps from the start, so the two numbers are for different views. A ray close to an axis has a delta of more than 127 sixteenths, which the product table does not cover: it multiplies, and the table of deltas has 2 bytes for each angle.
+The export (part 2) writes these tables and the procs that draw a frame and read the joystick. On the Star Maze demo, its frame of a turn took 91,263 cycles (10.8 frames a second), 95,812 cycles (10.3 frames a second) with the sprites of the objects, and now 72,887 cycles (13.5 frames a second) with the tables of the columns. On the C64 machine of the Game tab (VICE x64sc), with the bad lines, the loop of `level_maze_step` and `level_maze_frame` draws 33 frames while the joystick holds right for 100 frames of the C64 (2 seconds): 16 frames a second over a turn of 186 degrees (the test `c64-vice-maze`). The simulator test measures the first 8 turns of 4 steps from the start, so the two numbers are for different views. A ray close to an axis has a delta of more than 127 sixteenths, which the product table does not cover: it multiplies, and the table of deltas has 2 bytes for each angle.
 
 ## Next
 

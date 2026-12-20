@@ -19,7 +19,7 @@ The file of a first person level has the map, the tables of the rays, the charac
 - `level_NAME_step` reads the joystick of port 2: left and right turn, up and down walk. A walk into a door opens it. A locked door (red) opens only after the key; an open door is green.
 - `level_NAME_things` moves the enemies and picks up a key or a coin under the player: `level_NAME_key` becomes 1, and `level_NAME_score` grows by the points of the coin. An enemy that meets the player sends the player back to the start.
 - `level_NAME_sprites` places the sprites of the objects in the view.
-- `level_NAME_play` runs the game: about 10 frames a second on a turn.
+- `level_NAME_play` runs the game: about 13 frames a second on a turn.
 
 The key, the coins, and the enemies are the 8 sprites of the VIC-II, in the order of the level, with the first frame of the sprite of their type, or a shape of their kind when they have no type. The objects after the eighth are left out. A sprite is twice its size when the object is 2 cells away or closer, and it hides behind a closer wall. The map has at most 16 x 16 cells ([research](dev/research/c64-raycast.md)).
 
@@ -38,7 +38,7 @@ The memory of the export:
 | $C000 to $C3FF | The frames of the sprites of the objects, 16 at most. |
 | $C400 to $C7FF | The screen, and the sprite pointers at $C7F8. |
 | $C800 to $C9FF | The characters: the ceiling, the floor, the edges of a wall, the doors, and the tiles from 32. |
-| $CA00 to $CA27 | The angle and the band of heights of each column. |
+| $CA00 to $CAB9 | The tables of the columns: the angle, the table of heights, and the top and the wall of the last frame of each column, and the rows times 40. |
 | $CB00 to $CEFF | The deltas of the rays on x and on y, 2 bytes for each angle. |
 
 ## NES

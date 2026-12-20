@@ -213,7 +213,7 @@ proc level_ID_place {i} {
 }
 # Places the sprites of the objects in the view.
 proc level_ID_sprites {} {
-    global l_ID_n l_ID_pa l_ID_kind l_ID_oth l_ID_ot l_ID_odirty l_ID_oldt
+    global l_ID_n l_ID_pa l_ID_kind l_ID_oth l_ID_ot l_ID_odirty
     set on 0
     set big 0
     set msb 0
@@ -232,7 +232,7 @@ proc level_ID_sprites {} {
                     set c [expr {$x >> 4}]
                     if {$c > 19} {set c 19}
                     set t $l_ID_ot($i)
-                    if {$t <= $l_ID_oldt($c)} {
+                    if {$t <= [ztcl::board::peek [expr {-13744 + ($c << 1)}]]} {
                         if {$t < 50} {
                             set y [expr {208 - $t}]
                             set big [expr {$big | $bit}]

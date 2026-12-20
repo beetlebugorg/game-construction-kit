@@ -16,8 +16,10 @@
 #   $C800  the characters: 0 ceiling, 1 floor, 2-9 the top of a wall in 1
 #          to 8 pixels, 10-17 its bottom, 30 an open door, 31 a locked
 #          door, 32 on the tiles of the set
-#   $CA00  the angle of each column (20), then the high byte of its table
-#          of heights (20)
+#   $CA00  2 bytes for each column C, read at 2C: its angle, then ($CA28)
+#          the address of its table of heights; $CA50 the top of its wall
+#          in the last frame, $CA78 its wall; $CAA0 the rows times 40
+#          for each 8 pixels of a top, 2 bytes each
 #   $CB00  the delta of a cell on x for each angle, in 1/16 cells (at
 #          most 2047): the low bytes, then the high bytes at $CC00;
 #          $CD00 and $CE00 the same on y
@@ -29,7 +31,9 @@
 #
 # A column keeps the top and the wall of the last frame and writes only
 # the rows between the old top and the new one, the top half and its
-# mirror. The color RAM of a column changes only with its wall. The
+# mirror. The frame calls the column with 2C, so the tables of the
+# columns need no multiply, and the rows come from a table, so a
+# column has no multiply but the one of a ray close to an axis. The color RAM of a column changes only with its wall. The
 # objects of the level are sprites and doors (mazethings.tcl).
 #
 # Copyright (c) 2026 Jeremy Collins
@@ -175,7 +179,19 @@ proc gk::c64::exportMaze {rel} {
     append out [dataLines 0x5200 [concat $mx $my]]
     append out [dict get $things data]
     append out [dataLines 0xC800 $chars]
-    append out [dataLines 0xCA00 [concat $coff $band]]
+    # The tables of the columns, 2 bytes for each column, so the column
+    # 2C reads them at 2C with no shift: the angle, the address of its
+    # table of heights, and the rows times 40 for each 8 pixels.
+    set ctab {}
+    set htab {}
+    foreach a $coff b $band {
+        lappend ctab $a 0
+        lappend htab 0 $b
+    }
+    set rows40 {}
+    for {set r 0} {$r < 13} {incr r} {lappend rows40 [expr {$r * 40 & 255}] [expr {$r * 40 >> 8}]}
+    append out [dataLines 0xCA00 [concat $ctab $htab]]
+    append out [dataLines 0xCAA0 $rows40]
     append out [dataLines 0xCB00 [concat $dXl $dXh]]
     append out [dataLines 0xCD00 [concat $dYl $dYh]]
     append out [dataLines 0x6000 $bands]
@@ -192,8 +208,6 @@ set l_ID_f 0
 set l_ID_g 0
 set l_ID_pc 0
 set l_ID_wallcolors {WALLCOLORS 0 0}
-ztcl::board::array l_ID_oldt 20
-ztcl::board::array l_ID_oldw 20
 set l_ID_n COUNT
 set l_ID_objs {OBJS}
 set l_ID_key 0
@@ -221,7 +235,7 @@ proc level_ID_color {w} {
     return 9
 }
 proc level_ID_column {c} {
-    global l_ID_pa l_ID_fx l_ID_fy l_ID_gx l_ID_gy l_ID_pc l_ID_oldt l_ID_oldw l_ID_f l_ID_g
+    global l_ID_pa l_ID_fx l_ID_fy l_ID_gx l_ID_gy l_ID_pc l_ID_f l_ID_g
     set a [expr {($l_ID_pa + [ztcl::board::peek [expr {-13824 + $c}]]) & 255}]
     set s [ztcl::board::peek [expr {20736 + $a}]]
     set dx [ztcl::board::peek [expr {-13568 + $a}]]
@@ -261,35 +275,35 @@ proc level_ID_column {c} {
         }
     }
     if {$d > 255} {set d 255}
-    set t [ztcl::board::peek [expr {[ztcl::board::peek [expr {-13804 + $c}]] * 256 + $d}]]
-    set o $l_ID_oldt($c)
-    set top [expr {-15360 + $c * 2}]
-    if {$w != $l_ID_oldw($c)} {
+    set t [ztcl::board::peek [expr {[ztcl::board::peekw [expr {-13784 + $c}]] + $d}]]
+    set o [ztcl::board::peek [expr {-13744 + $c}]]
+    set top [expr {-15360 + $c}]
+    if {$w != [ztcl::board::peek [expr {-13704 + $c}]]} {
         # A new wall: its color in the whole column, and each row.
-        set l_ID_oldw($c) $w
+        ztcl::board::poke [expr {-13704 + $c}] $w
         set k [level_ID_color $w]
-        set p [expr {-10240 + $c * 2}]
+        set p [expr {-10240 + $c}]
         for {set r 0} {$r < 25} {incr r} {
             ztcl::board::poke $p $k
             ztcl::board::poke [expr {$p + 1}] $k
             incr p 40
         }
-        set r 0
-        set r1 11
+        set y 0
+        set y1 88
     } else {
         if {$t == $o} return
-        if {$t < $o} {set r [expr {$t >> 3}]; set r1 [expr {$o >> 3}]} else {set r [expr {$o >> 3}]; set r1 [expr {$t >> 3}]}
-        if {$r1 > 11} {set r1 11}
+        if {$t < $o} {set y [expr {$t & 248}]; set y1 [expr {$o & 248}]} else {set y [expr {$o & 248}]; set y1 [expr {$t & 248}]}
+        if {$y1 > 88} {set y1 88}
     }
-    set l_ID_oldt($c) $t
-    set y [expr {$r * 8}]
-    set top [expr {$top + $r * 40}]
-    set bot [expr {-15360 + 960 + $c * 2 - $r * 40}]
-    if {$r == 0} {
+    ztcl::board::poke [expr {-13744 + $c}] $t
+    set k [ztcl::board::peekw [expr {-13664 + ($y >> 2)}]]
+    set bot [expr {$top + 960 - $k}]
+    set top [expr {$top + $k}]
+    if {$y == 0} {
         ztcl::board::poke [expr {$top + 480}] $w
         ztcl::board::poke [expr {$top + 481}] $w
     }
-    while {$r <= $r1} {
+    while {$y <= $y1} {
         if {$y + 8 <= $t} {
             set k 0
             set m 1
@@ -304,7 +318,6 @@ proc level_ID_column {c} {
         ztcl::board::poke [expr {$top + 1}] $k
         ztcl::board::poke $bot $m
         ztcl::board::poke [expr {$bot + 1}] $m
-        incr r
         incr y 8
         incr top 40
         incr bot -40
@@ -321,11 +334,11 @@ proc level_ID_frame {} {
     set l_ID_fx [expr {-32767 - 1 + $f * 128}]
     set l_ID_fy [expr {-32767 - 1 + $g * 128}]
     set l_ID_pc [expr {20480 + ($l_ID_py >> 4) * 16 + ($l_ID_px >> 4)}]
-    for {set c 0} {$c < 20} {incr c} {level_ID_column $c}
+    for {set c 0} {$c < 40} {incr c 2} {level_ID_column $c}
     level_ID_sprites
 }
 proc level_ID_show {} {
-    global l_ID_oldt l_ID_oldw l_ID_n l_ID_objs l_ID_kind l_ID_ox l_ID_oy l_ID_bx l_ID_by l_ID_moves l_ID_speed
+    global l_ID_n l_ID_objs l_ID_kind l_ID_ox l_ID_oy l_ID_bx l_ID_by l_ID_moves l_ID_speed
     global l_ID_range l_ID_points l_ID_off l_ID_v l_ID_odirty l_ID_tick
     ztcl::board::poke 0xDD00 [expr {[ztcl::board::peek 0xDD00] & 252}]
     ztcl::board::poke 0xD018 18
@@ -334,10 +347,7 @@ proc level_ID_show {} {
     ztcl::board::poke 0xD021 BG
     ztcl::board::poke 0xD022 MC1
     ztcl::board::poke 0xD023 MC2
-    for {set c 0} {$c < 20} {incr c} {
-        set l_ID_oldt($c) 0
-        set l_ID_oldw($c) 0
-    }
+    ztcl::board::fill 0xCA50 80 0
     ztcl::board::poke 0xD015 0
 SETUP    for {set i 0} {$i < $l_ID_n} {incr i} {
         set b [expr {$i * 7}]
