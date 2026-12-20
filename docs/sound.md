@@ -6,7 +6,7 @@ The Sound tab is driven by words. Type what you want in "Describe the sound", su
 
 The tab then shows each attribute of the sound:
 
-- the list of parameters: each value, with its range and meaning in the tooltip of its name;
+- the list of parameters: each value, with its range and meaning in the tooltip of its name. The list shows only the parameters that change the sound: the pulse width only with the pulse wave, the cutoff only with a filter, and the noise period only on the noise channel. An empty `pw_end` means no sweep of the pulse width;
 - the waveform: one cycle of the oscillator (for noise, the steps of the noise register);
 - the envelope over the length of the sound, with the attack, decay, sustain, and release phases of the SID;
 - the pitch over time, with the sweep;

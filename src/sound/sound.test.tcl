@@ -84,3 +84,24 @@ test sounded-ask {
     gk::sounded::askAgent
     string match "*Sound editor, sounds/jump.sound: a softer jump*" [.pw.left.term get 0 5]
 } 1
+
+# The pulse width shows only with the pulse wave.
+test sound-applies-pulse {
+    set d {chip sid wave saw freq 440}
+    list [gk::sound::applies $d pw] [gk::sound::applies [dict replace $d wave pulse] pw] \
+        [gk::sound::applies [dict replace $d wave pulse] pw_end] \
+        [gk::sound::applies [dict replace $d wave pulse sweep_ms 100] pw_end]
+} {0 1 0 1}
+
+# The noise values show only on the noise channel.
+test sound-applies-apu {
+    set d {chip apu channel pulse1 freq 440}
+    list [gk::sound::applies $d noise_period] [gk::sound::applies $d duty] \
+        [gk::sound::applies [dict replace $d channel noise] noise_period] \
+        [gk::sound::applies [dict replace $d channel triangle] volume]
+} {0 1 1 0}
+
+# pw_end -1 shows as an empty box.
+test sound-pw-end-shown {
+    list [gk::sound::shown pw_end -1] [gk::sound::shown pw_end 3000] [gk::sound::shown pw -1]
+} {{} 3000 -1}

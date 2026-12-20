@@ -149,7 +149,8 @@ proc gk::sounded::drawParams {} {
     grid $f.h -row 0 -column 0 -columnspan 2 -sticky w -pady {0 4}
     set row 1
     foreach {name kind range text} [gk::sound::params [dict get $d chip]] {
-        set vals($name) [gk::sound::value $d $name]
+        if {![gk::sound::applies $d $name]} continue
+        set vals($name) [gk::sound::shown $name [gk::sound::value $d $name]]
         ttk::label $f.n$row -text $name -font [gk::theme::font mono]
         switch $kind {
             choice {
@@ -183,10 +184,15 @@ proc gk::sounded::setParam {name} {
     variable vals
     variable path
     variable problems
-    set v $vals($name)
-    if {[dict exists $d $name] && [dict get $d $name] eq $v} return
+    set v [string trim $vals($name)]
     set test $d
-    dict set test $name $v
+    if {$v eq "" && $name eq "pw_end"} {
+        if {![dict exists $d $name]} return
+        dict unset test $name
+    } else {
+        if {[dict exists $d $name] && [dict get $d $name] eq $v} return
+        dict set test $name $v
+    }
     set p [gk::sound::check $test]
     if {[llength $p]} {
         set problems $p
@@ -196,6 +202,8 @@ proc gk::sounded::setParam {name} {
     set d $test
     gk::sound::save $path $d
     set problems {}
+    # A choice can show or hide other parameters (gk::sound::applies).
+    if {$name in {wave filter sweep_ms vibrato_hz channel sweep constant}} {after idle gk::sounded::drawParams}
     drawPlots
     showInfo
 }

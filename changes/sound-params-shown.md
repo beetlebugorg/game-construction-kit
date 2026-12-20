@@ -1,0 +1,1 @@
+- **Sound**: the list of parameters shows only the parameters that change the sound, and an empty `pw_end` box means no pulse sweep, in place of -1.

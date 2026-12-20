@@ -18,7 +18,7 @@ namespace eval gk::sound {
         freq_end number {0 3995} "the end frequency of the pitch sweep in Hz, 0 for none"
         sweep_ms number {0 10000} "the time of the pitch and pulse sweeps in ms"
         pw number {0 4095} "the pulse width, 2048 is a square wave"
-        pw_end number {-1 4095} "the pulse width at the end of the sweep, -1 for none"
+        pw_end number {-1 4095} "the pulse width at the end of the sweep; leave it out (or -1) for no sweep"
         attack int {0 15} "the attack, 2 ms to 8 s"
         decay int {0 15} "the decay, 6 ms to 24 s"
         sustain int {0 15} "the sustain level"
@@ -102,6 +102,38 @@ proc gk::sound::value {d key} {
         sweep_negate 0 sweep_shift 0 length_ms 0 duration_ms 400 channel pulse1}
     if {[dict exists $defaults $key]} {return [dict get $defaults $key]}
     return ""
+}
+
+# Whether a parameter changes the sound of D: the pulse width only with
+# the pulse wave, the filter values only with a filter, the noise values
+# only on the noise channel. The editor shows only these.
+proc gk::sound::applies {d name} {
+    set chip [dict get $d chip]
+    if {$chip eq "sid"} {
+        switch $name {
+            pw {return [expr {[value $d wave] eq "pulse"}]}
+            pw_end {return [expr {[value $d wave] eq "pulse" && [value $d sweep_ms] > 0}]}
+            cutoff - resonance {return [expr {[value $d filter] ne "none"}]}
+            vibrato_cents {return [expr {[value $d vibrato_hz] > 0}]}
+        }
+        return 1
+    }
+    set ch [value $d channel]
+    switch $name {
+        duty {return [string match pulse* $ch]}
+        noise_period - noise_short {return [expr {$ch eq "noise"}]}
+        sweep {return [string match pulse* $ch]}
+        sweep_period - sweep_negate - sweep_shift {return [expr {[string match pulse* $ch] && [value $d sweep]}]}
+        volume - constant - loop {return [expr {$ch ne "triangle"}]}
+        envelope {return [expr {$ch ne "triangle" && ![value $d constant]}]}
+    }
+    return 1
+}
+
+# The text of a value for the person: -1 of pw_end is "none".
+proc gk::sound::shown {name v} {
+    if {$name eq "pw_end" && $v < 0} {return ""}
+    return $v
 }
 
 # The WAV bytes of a sound.
