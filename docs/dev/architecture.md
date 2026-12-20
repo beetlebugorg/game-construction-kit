@@ -23,14 +23,14 @@ The rule "Zig first" puts each computation of bytes or of samples in layer 1, so
 | `src/` | The program | `main.zig` (flags, the interpreter, the app), `host.zig` (the capabilities, clocks, and sound output of the host), `api.zig` (layer 2), `scripts.zig` (the order of the scripts in the program). |
 | `src/project/` | A project | `files.tcl` (paths, reads and writes, the watcher), `selection.tcl` (the selection), `sample.tcl` (the demo projects), `template.tcl` (`CLAUDE.md` and `.mcp.json` of a new project). |
 | `src/sprite/` | Sprites and tile sets | `codec.zig`, `palette.zig`, `model.tcl`, `editor.tcl`. |
-| `src/level/` | Levels | `model.tcl` (layers, rooms, objects, hit tests), `editor.tcl`. |
+| `src/level/` | Levels | `model.tcl` (layers, rooms, objects, hit tests), `things.tcl` (the object types and their settings), `firstperson.tcl` (the first person levels: the check, the camera, the maze), `raycast.zig` and `api.zig` (the 3D view, `gamekit::ray`), `editor.tcl`, `thingsui.tcl` (the settings row), `view3d.tcl` (the 3D view beside the map). |
 | `src/sound/` | Sounds | `sid.zig`, `apu.zig`, `wav.zig`, `sound.zig` (parse and dispatch), `model.tcl` (parameter tables, play), `editor.tcl`. |
 | `src/music/` | Tunes | `model.tcl` (the notes, the moods, the mix with `gamekit::sound mix`, the export to the C64 and the NES), `editor.tcl` (the Music tab). |
 | `src/game/` | The Game tab | `machine.zig` (the API of a machine), `fake.zig` (a machine with no emulator, for the tests), `audio.zig` (the ring and the sound output), `api.zig` (the command `gamekit::machine`), `play.tcl` (the loop, the keys, the sound), `tab.tcl`. |
 | `src/target/c64/` | The C64 | `build.tcl`: the build and the run through `ztcl c64`, the export of sprites, and the folder of the ROMs. `machine.zig`: the C64 machine of the Game tab over `vice/arch.c`, the arch layer of gamekit for VICE x64sc (`vice/sources.txt`: the files of VICE that the build compiles; `vice/config.h`: the facts of `configure`). |
 | `src/target/nes/` | The NES | `ines.zig`, `preview.zig` (the preview program), `export.tcl`, `machine.zig` and `nestopia.cpp` (Nestopia UE behind the API of a machine). |
 | `src/mcp/` | MCP | `bridge.tcl`, `server.tcl`, `tools.tcl`. |
-| `src/ui/` | The window | `app.tcl` (the tabs, the bar of Bit, the status bar), `bit.tcl` (Bit and its bubble), `drawer.tcl` (the log of the turns), `firstrun.tcl` (the first run with Bit), `grownups.tcl` (the menu and the voice settings), `theme.tcl`. |
+| `src/ui/` | The window | `app.tcl` (the tabs, the bar of Bit, the status bar), `bit.tcl` (Bit and its bubble), `drawer.tcl` (the log of the turns), `firstrun.tcl` (the first run with Bit, and the 3 game types), `grownups.tcl` (the menu and the voice settings), `theme.tcl`. |
 | `src/voice/` | The voice | `voice.tcl` (the interface of a backend, the order, the settings), one file for each backend (`stt_speech.tcl`, `stt_system.tcl`, `stt_cloud.tcl`, `tts_ours.tcl`, `tts_system.tcl`, `tts_cloud.tcl`), `fetch.tcl` (the download of a model), `talk.tcl` (push to talk and the turn). |
 | `src/agent/` | The agent | `agent.tcl` (`claude -p` with JSON lines), `ack.tcl` (the first words of Bit). |
 | `src/project/undo.tcl` | Undo | The checkpoints of the files for Oops. |

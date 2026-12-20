@@ -1,7 +1,8 @@
-# The demo projects of a new folder: "Comet Garden" for the C64 and
-# "Lantern Keep" for the NES. Each has a tile set, sprites, a side
-# scroller or a grid of rooms, and sounds, so each editor has something
-# to show. The art and the names are made up for gamekit.
+# The demo projects of a new folder, one for each game type: "Comet
+# Garden" (c64), a side scroller for the C64; "Lantern Keep" (nes), a
+# grid of rooms for the NES; and "Star Maze" (maze), a first person maze
+# for the C64. Each has a tile set, sprites, a level, and sounds, so
+# each editor has something to show. The art and the names are made up for gamekit.
 #
 # The files of the demos are a separate work under CC BY-NC 4.0
 # (licenses/game-assets.txt), in assets/games/ of the source tree; this
@@ -12,7 +13,9 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 
 namespace eval gk::sample {
-    variable demos {c64 comet-garden nes lantern-keep}
+    variable demos {c64 comet-garden nes lantern-keep maze star-maze}
+    # The demo of each game type.
+    variable types {side c64 topdown nes firstperson maze}
 }
 
 # The files of folder DIR, as paths relative to DIR.
@@ -32,7 +35,7 @@ proc gk::sample::files {dir {prefix ""}} {
 # Makes a demo project in an empty folder.
 proc gk::sample::make {target} {
     variable demos
-    if {![dict exists $demos $target]} {error "bad target \"$target\": must be c64 or nes"}
+    if {![dict exists $demos $target]} {error "bad demo \"$target\": must be c64, nes, or maze"}
     set dir [gk::files::asset games/[dict get $demos $target]]
     if {$dir eq ""} {error "the demo games of gamekit are missing: its share/gamekit folder is not beside the program"}
     foreach rel [files $dir] {

@@ -152,6 +152,8 @@ gamekit makes 3 types of game: a side scroller, a game of top-down rooms, and a 
 
 ### Part 1: the level kind, the editor, the 3D view, and the tests
 
+Done: the level kind, the check, the maze, `gamekit::ray`, the 3D view with the keys and the pick, the level tool actions `maze` and `replace`, the demo Star Maze (`--demo maze`), and the first run with the 3 game types.
+
 | Piece | What |
 |---|---|
 | The model | `gk::level::new firstperson`, the check (a closed map, one spawn, the doors in a wall line, the keys of the locked doors), `describe` of a wall cell with its face, and the maze maker `gk::level::maze d x y w h key seed` (a depth-first maze with a seed, so a test gets the same maze). |

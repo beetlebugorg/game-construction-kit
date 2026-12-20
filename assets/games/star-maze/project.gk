@@ -1,0 +1,3 @@
+name {Star Maze}
+target c64
+main game.tcl

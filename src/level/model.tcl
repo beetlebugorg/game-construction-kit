@@ -3,7 +3,8 @@
 # A level file (`levels/NAME.level`) is a dict:
 #
 #   name      the title of the level
-#   kind      side (a side scroller) or topdown (a grid of rooms)
+#   kind      side (a side scroller), topdown (a grid of rooms), or
+#             firstperson (a grid of walls, seen in 3D: firstperson.tcl)
 #   tileset   the name of a tile set in tilesets/
 #   width, height   the size of the map in tiles
 #   room      topdown only: {w N h N}, the size of a room in tiles
@@ -30,7 +31,8 @@ namespace eval gk::level {}
 proc gk::level::new {kind {w 32} {h 14}} {
     set d [dict create name Untitled kind $kind tileset "" width $w height $h]
     if {$kind eq "topdown"} {dict set d room {w 16 h 11}}
-    dict set d layers [dict create ground [lrepeat $h [string repeat . $w]]]
+    set layer [expr {$kind eq "firstperson" ? "walls" : "ground"}]
+    dict set d layers [dict create $layer [lrepeat $h [string repeat . $w]]]
     dict set d objects {}
     if {$kind eq "topdown"} {dict set d links {}}
     return $d
@@ -205,7 +207,7 @@ proc gk::level::check {d} {
     set w [dict get $d width]
     set h [dict get $d height]
     set keys [dict keys [tileIndex [tileset $d]]]
-    if {[dict get $d kind] ni {side topdown}} {lappend out "kind must be side or topdown"}
+    if {[dict get $d kind] ni {side topdown firstperson}} {lappend out "kind must be side, topdown, or firstperson"}
     dict for {name rows} [dict get $d layers] {
         if {[llength $rows] != $h} {lappend out "layer $name has [llength $rows] rows: the height is $h"}
         set y 0
@@ -240,6 +242,7 @@ proc gk::level::check {d} {
     }
     lappend out {*}[checkColors $d]
     lappend out {*}[gk::things::check $d]
+    if {[dict get $d kind] eq "firstperson"} {lappend out {*}[gk::fp::check $d]}
     return $out
 }
 
@@ -260,7 +263,8 @@ proc gk::level::describe {sel} {
         tile {
             set solid [expr {[dict exists $sel solid] && [dict get $sel solid] ? ", solid" : ""}]
             lassign [dict get $sel run] a b
-            return "tile '[dict get $sel tile]' [dict get $sel tilename]$solid on layer [dict get $sel layer] at $where, run x $a to $b"
+            set face [expr {[dict exists $sel face] ? ", its [dict get $sel face] face in the 3D view" : ""}]
+            return "tile '[dict get $sel tile]' [dict get $sel tilename]$solid on layer [dict get $sel layer] at $where, run x $a to $b$face"
         }
         default {return "outside the map at $where"}
     }

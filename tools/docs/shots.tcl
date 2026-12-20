@@ -31,6 +31,12 @@ namespace eval docs {
             gk::thingsui::change speed more
             docs::say "OK, the beetle is faster now!"
         }
+        maze maze {
+            gk::app::openFile levels/maze.level
+            gk::view3d::walk 0.5
+            gk::view3d::click 320 200
+            docs::say "That's a stone wall. Want red bricks?"
+        }
         sound c64 {
             gk::app::openFile sounds/zap.sound
             gk::sounded::selectParam cutoff

@@ -35,7 +35,7 @@ const usage =
     \\  --agent PROGRAM       the agent program behind Bit (default: claude from the PATH; - for none)
     \\  --headless            use the headless backend
     \\  --dark                the dark color scheme
-    \\  --demo c64|nes|none   the demo project of an empty folder (default: c64)
+    \\  --demo NAME           the demo project of an empty folder: c64 (the default), nes, maze, or none
     \\  --eval SCRIPT         run SCRIPT after the window is built
     \\  --fetch-speech MODEL  download a speech model of ztcl::speech, with progress lines (the window runs it)
     \\  --mcp                 serve the MCP tools of the project on stdin and stdout
@@ -113,8 +113,8 @@ pub fn main(init: std.process.Init) !void {
         } else if (std.mem.eql(u8, a, "--demo") and has_value) {
             i += 1;
             demo = args[i];
-            if (!std.mem.eql(u8, demo, "c64") and !std.mem.eql(u8, demo, "nes") and !std.mem.eql(u8, demo, "none"))
-                fail(err, "gamekit: --demo must be c64, nes, or none\n", .{});
+            if (!std.mem.eql(u8, demo, "c64") and !std.mem.eql(u8, demo, "nes") and !std.mem.eql(u8, demo, "maze") and !std.mem.eql(u8, demo, "none"))
+                fail(err, "gamekit: --demo must be c64, nes, maze, or none\n", .{});
         } else if (std.mem.eql(u8, a, "--eval") and has_value) {
             i += 1;
             eval_text = args[i];
@@ -150,6 +150,7 @@ pub fn main(init: std.process.Init) !void {
     try host.setup(&it, arena, io, init.environ_map, gpa);
     try api.register(&it);
     try @import("game/api.zig").register(&it, gpa);
+    try @import("level/api.zig").register(&it);
     _ = try it.eval("namespace eval ::gk {}");
     try it.setVar("::gk::project", .{ .str = folder });
     try it.setVar("::gk::version", .{ .str = version });
@@ -249,6 +250,7 @@ pub fn main(init: std.process.Init) !void {
 test {
     _ = @import("api.zig");
     _ = @import("game/machine.zig");
+    _ = @import("level/api.zig");
     _ = @import("game/fake.zig");
     _ = @import("game/audio.zig");
     _ = @import("target/c64/machine.zig");

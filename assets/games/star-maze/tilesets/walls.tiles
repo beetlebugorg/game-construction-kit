@@ -1,0 +1,45 @@
+target c64
+mode chars
+palette {0 11 12}
+tiles {
+    {key R name {red bricks} solid 1 color 2 rows {
+        3331
+        3331
+        1111
+        3133
+        3133
+        1111
+        3331
+        3331
+    }}
+    {key S name stone solid 1 color 7 rows {
+        2223
+        2123
+        2223
+        3333
+        2322
+        2312
+        2322
+        3333
+    }}
+    {key M name moss solid 1 color 5 rows {
+        2322
+        3332
+        2312
+        1232
+        2233
+        3213
+        2232
+        1322
+    }}
+    {key B name {blue tiles} solid 1 color 6 rows {
+        3333
+        3113
+        3113
+        3333
+        3333
+        3113
+        3113
+        3333
+    }}
+}

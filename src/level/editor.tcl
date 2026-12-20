@@ -63,6 +63,7 @@ proc gk::leveled::build {w} {
     menu $w.side.new.m -tearoff 0
     $w.side.new.m add command -label "Side scroller" -command {gk::leveled::create side}
     $w.side.new.m add command -label "Top-down rooms" -command {gk::leveled::create topdown}
+    $w.side.new.m add command -label "First person" -command {gk::leveled::create firstperson}
     pack $w.side.new -side bottom -fill x -padx 4 -pady 4
     pack $w.side.list -side top -fill both -expand 1 -padx 4 -pady 4
 
@@ -103,6 +104,7 @@ proc gk::leveled::build {w} {
     pack $w.main.bar -side top -fill x -padx 6 -pady {6 2}
     pack $w.main.bar2 -side top -fill x -padx 6 -pady {0 6}
     gk::thingsui::build $w.main.things
+    gk::view3d::build $w.main.fp
     pack $w.main.info -side bottom -fill x -padx 8 -pady 6
     pack $w.main.things -side bottom -fill x -padx 6
     pack $w.main.tiles -side bottom -fill x -padx 6
@@ -144,9 +146,17 @@ proc gk::leveled::pick {} {
 proc gk::leveled::create {kind} {
     set n 1
     while {[file exists [gk::files::abs levels/new-$n.level]]} {incr n}
-    set d [gk::level::new $kind [expr {$kind eq "topdown" ? 32 : 48}] [expr {$kind eq "topdown" ? 22 : 14}]]
+    set size [dict get {side {48 14} topdown {32 22} firstperson {16 16}} $kind]
+    set d [gk::level::new $kind {*}$size]
     set tilesets [gk::files::assets tiles]
     if {[llength $tilesets]} {dict set d tileset [file rootname [file tail [lindex $tilesets 0]]]}
+    if {$kind eq "firstperson"} {
+        # A room with walls of the first tile all around, and the start.
+        set key [lindex [dict keys [gk::level::tileIndex [gk::level::tileset $d]]] 0]
+        if {$key eq ""} {set key W}
+        set d [gk::level::box $d walls 0 0 15 15 $key 0]
+        dict set d objects {{id 1 kind spawn x 2 y 2 props {dir east}}}
+    }
     gk::level::save levels/new-$n.level $d
     open levels/new-$n.level
 }
@@ -304,6 +314,7 @@ proc gk::leveled::draw {} {
     drawTileStrip
     markSelection
     showInfo
+    gk::view3d::show
 }
 
 proc gk::leveled::drawRooms {} {
@@ -421,8 +432,9 @@ proc gk::leveled::drawTileStrip {} {
         if {$k eq $paintkey} {
             $c create rectangle [expr {$x - 2}] 4 [expr {$x + $size + 1}] [expr {7 + $size}] -outline [gk::theme::color select] -width 2
         }
-        $c create text [expr {$x + $size + 4}] 8 -text "$k [dict get $t name]" -anchor nw -fill [gk::theme::color text] -font [gk::theme::font small] -tags [list t t$k]
-        incr x [expr {$size + 80}]
+        set id [$c create text [expr {$x + $size + 4}] 8 -text "$k [dict get $t name]" -anchor nw -fill [gk::theme::color text] -font [gk::theme::font small] -tags [list t t$k]]
+        # The next tile goes after the name, however long it is.
+        set x [expr {max($x + $size + 80, [lindex [$c bbox $id] 2] + 16)}]
     }
     $c configure -height [expr {max(30, [llength [dict get $ts tiles]] ? 14 + 8 * $::gk::leveled::zoom : 30)}]
 }

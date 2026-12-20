@@ -9,7 +9,7 @@ The trick is pointing. You don't need to know that the thing you're looking at i
 ## What's in it
 
 - **Sprites**: C64 multicolor and hires sprites, NES tiles and metasprites, with the real palette limits of each machine, animation frames, and the bytes the hardware wants.
-- **Levels**: side scrollers with layers and objects, and top-down maps made of rooms with exits. Your sprites show up as the objects.
+- **Levels** of 3 game types: side scrollers with layers and objects, top-down maps made of rooms with exits, and first person mazes that you walk in, in a 3D view beside the map. Your sprites show up as the objects, and enemies, coins, doors, and platforms have settings that Bit changes by voice.
 - **Sound**: describe a sound in words, and the agent fills in the chip parameters. The tab plots the waveform, the envelope, the pitch sweep, and the filter of the SID (or the duty and sweep of the NES APU), and plays it.
 - **Game**: builds the C64 game with `ztcl c64` and runs it in a 6502 simulator, and exports NES tiles to a `.nes` file.
 - **MCP tools** for the agent: the selection, screenshots of each editor, checks of each file, and more ([docs/mcp.md](docs/mcp.md)).

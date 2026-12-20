@@ -52,3 +52,24 @@ test bit-say-quotes {
     gk::bit::say {Say "make this longer". Then let go.}
     gk::bit::text
 } {Say "make this longer". Then let go.}
+
+# The 3 game types: the third button makes the first person demo.
+test firstrun-maze {
+    set dir [file join [file dirname $::gk::project] firstrun-maze-[pid]]
+    file mkdir $dir
+    set r {}
+    gk::test::in $dir {
+        set ::gk::template::fresh 0
+        gk::template::setup c64
+        gk::firstrun::start
+        lappend r [lsort [winfo children .first.choices]] [image width [.first.choices.firstperson cget -image]]
+        gk::talk::request "a maze in 3d"
+        lappend r $gk::firstrun::step $::gk::template::demo [file exists [gk::files::abs levels/maze.level]] \
+            [file exists [gk::files::abs levels/garden-1.level]] [dict get [gk::files::project] name]
+        gk::firstrun::skip
+    }
+    gk::voice::setting firstrun {}
+    gk::app::reopen
+    file delete -force $dir
+    set r
+} {{.first.choices.firstperson .first.choices.rooms .first.choices.side} 200 point maze 1 0 {Star Maze}}

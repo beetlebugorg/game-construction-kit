@@ -1,10 +1,11 @@
 # The first run with Bit, for a young child.
 #
 # At the first launch in a new project, a card over the tabs has big
-# buttons, and Bit says each line. Bit says hi and asks what game to
-# make: a side scroller (the C64 demo Comet Garden) or a game of rooms
-# (the NES demo Lantern Keep). The choice makes the starter: the files
-# of that demo in place of the first one. Then Bit teaches one thing at
+# buttons, and Bit says each line. Bit says hi and asks which of the 3
+# game types to make, each a big button with a picture: a side scroller
+# (the C64 demo Comet Garden), a game of rooms (the NES demo Lantern
+# Keep), or a first person maze (the C64 demo Star Maze). The choice
+# makes the starter: the files of that demo in place of the first one. Then Bit teaches one thing at
 # a time, and each step ends when the child does the thing:
 #
 #   point   click a thing of the level (a selection)
@@ -12,7 +13,7 @@
 #   oops    press Oops! (an undo)
 #   play    press Play in the Game tab
 #
-# The child can also say "side" or "rooms" at the first step. Next goes
+# The child can also say "side", "rooms", or "maze" at the first step. Next goes
 # to the next step, and Skip ends the tour. The end, or Skip, keeps
 # `firstrun done` in the settings, so the tour comes only once. The
 # editors and the talk call `event NAME`; it does nothing when the tour
@@ -25,7 +26,7 @@ namespace eval gk::firstrun {
     variable step ""
     variable steps {choose point talk oops play end}
     variable lines {
-        choose "Hi! I'm Bit. Let's make a game together! What kind of game? A side scroller, where you run and jump? Or a game of rooms, where you walk from room to room?"
+        choose "Hi! I'm Bit. Let's make a game together! What kind of game? A side scroller, where you run and jump? A game of rooms, seen from above? Or a maze that you walk in, in 3D?"
         point "Here is your game! First, click a thing on the map: a block, a coin, or a monster."
         talk "Great! Now hold the space bar and tell me what to change, like \"make this longer\". Let go when you are done."
         oops "If you don't like a change, press the big Oops! button, and I put it back. Try it now!"
@@ -49,9 +50,11 @@ proc gk::firstrun::start {} {
     ttk::frame .first -padding 24 -relief solid -borderwidth 4
     ttk::label .first.text -text "" -font [gk::theme::font title] -wraplength 760 -justify left
     ttk::frame .first.choices
-    ttk::button .first.choices.side -text "Side scroller" -style Big.TButton -command {gk::firstrun::choose side}
-    ttk::button .first.choices.rooms -text "Rooms" -style Big.TButton -command {gk::firstrun::choose rooms}
-    pack .first.choices.side .first.choices.rooms -side left -padx 12
+    foreach {kind label} {side "Side scroller" rooms "Rooms" firstperson "3D maze"} {
+        ttk::button .first.choices.$kind -text $label -style Big.TButton -compound top \
+            -image [picture $kind] -command [list gk::firstrun::choose $kind]
+        pack .first.choices.$kind -side left -padx 12
+    }
     ttk::frame .first.nav
     ttk::button .first.nav.next -text "Next" -style Big.TButton -command gk::firstrun::next
     ttk::button .first.nav.skip -text "Skip" -style Big.TButton -command gk::firstrun::skip
@@ -108,16 +111,54 @@ proc gk::firstrun::finish {} {
     if {[winfo exists .first]} {destroy .first}
 }
 
-# Makes the starter for the choice: the demo of a side scroller (C64)
-# or of rooms (NES), in place of the files of the first demo.
-proc gk::firstrun::choose {kind} {
-    set target [expr {$kind eq "rooms" ? "nes" : "c64"}]
-    if {[dict get [gk::files::project] target] ne $target} {
-        set old [gk::files::asset games/[dict get $::gk::sample::demos [dict get [gk::files::project] target]]]
-        if {$old ne ""} {
-            foreach rel [gk::sample::files $old] {file delete [gk::files::abs $rel]}
+# The picture of a game type for its button, 200 x 120: a side
+# scroller and the rooms in blocks of color, and the maze from the
+# raycaster of the Levels tab.
+proc gk::firstrun::picture {kind} {
+    set img gk_first_$kind
+    if {$img in [image names]} {return $img}
+    image create photo $img -width 200 -height 120
+    switch $kind {
+        side {
+            $img put #6c5eb5 -to 0 0 200 120
+            $img put #588d43 -to 0 96 200 120
+            $img put #8b5429 -to 120 64 176 72
+            $img put #f0e86c -to 40 72 56 96
+            $img put #f0e86c -to 140 40 150 50
+            $img put #ffffff -to 20 16 60 26
         }
-        gk::sample::make $target
+        rooms {
+            $img put #1d2238 -to 0 0 200 120
+            foreach {x y} {10 10 74 10 138 10 10 66 74 66 138 66} {
+                $img put #8a6a00 -to $x $y [expr {$x + 56}] [expr {$y + 48}]
+                $img put #352879 -to [expr {$x + 4}] [expr {$y + 4}] [expr {$x + 52}] [expr {$y + 44}]
+            }
+            foreach {x y} {62 30 126 30 62 86 126 86} {$img put #352879 -to $x $y [expr {$x + 16}] [expr {$y + 10}]}
+            $img put #f0e86c -to 30 26 40 36
+        }
+        firstperson {
+            set rows {RRRRRR R....R R.RR.R R....R RRRRRR}
+            set brick [gk::fp::rgba {3331 1111 3133 1111} {#000000 #444444 #883932 #c46c71} 2]
+            gamekit::ray show $img 1 200 120 $rows R [list $brick] {1.5 1.5 0 0x352879 0x444444}
+        }
+    }
+    return $img
+}
+
+# Makes the starter for the choice: the demo of a side scroller (C64),
+# of rooms (NES), or of a first person maze (C64), in place of the
+# files of the first demo.
+proc gk::firstrun::choose {kind} {
+    set demo [dict get {side c64 rooms nes firstperson maze} $kind]
+    if {$demo ne $::gk::template::demo} {
+        if {$::gk::template::demo ne ""} {
+            set old [gk::files::asset games/[dict get $::gk::sample::demos $::gk::template::demo]]
+            if {$old ne ""} {
+                foreach rel [gk::sample::files $old] {file delete [gk::files::abs $rel]}
+            }
+        }
+        gk::sample::make $demo
+        set ::gk::template::demo $demo
         gk::files::snapshot
         gk::undo::checkpoint
         catch {gk::app::reopen}
@@ -157,12 +198,14 @@ proc gk::firstrun::heard {text} {
     set t [string tolower $text]
     if {[regexp {side|run|jump|scroll} $t]} {
         choose side
-    } elseif {[regexp {room|castle|maze|walk|keep} $t]} {
+    } elseif {[regexp {maze|3d|three|first person|inside} $t]} {
+        choose firstperson
+    } elseif {[regexp {room|castle|walk|keep|above} $t]} {
         choose rooms
     } elseif {[regexp {skip|no thanks|stop} $t]} {
         skip
     } else {
-        gk::talk::speak "Say \"side scroller\" or \"rooms\", or press a big button."
+        gk::talk::speak "Say \"side scroller\", \"rooms\", or \"maze\", or press a big button."
     }
     return 1
 }

@@ -4,10 +4,12 @@ The Levels tab shows a level as the game draws it: the tiles of each layer from 
 
 ![A side scroller with a selected platform](images/levels-light.png)
 
-## Two kinds of level
+## Three game types
 
 - `side`: a side scroller. The map is wide, with layers from the back to the front, and objects: the spawn point, enemies, items, moving platforms, doors, and triggers.
 - `topdown`: a grid of rooms, as in a game of rooms and screens. The map is a whole number of rooms. The dashed lines show the rooms, and the arrows show the exits of the `links`.
+
+- `firstperson`: a maze seen from the inside. The map is a grid of walls, and a 3D view beside it shows the maze as the player sees it ([First person](#first-person)).
 
 ![A top-down level of four rooms, in the dark scheme, with a selected key](images/rooms-dark.png)
 
@@ -67,3 +69,14 @@ Click a set in the row under the map: Set 1, Set 2, Set 3, or Set 4. The Colors 
 Drag a black and white square at the right edge, the bottom edge, or the corner of the map. The edge goes to the cell under the pointer. New cells are empty. When the map gets smaller, the drag stops at the last thing on the map, so nothing falls off, and the text under the map says so. A topdown level grows and shrinks by whole rooms.
 
 You can ask Bit too: "make the level longer". If a smaller level would take away things or exits, Bit tells you which ones and asks first. Bit uses the tool `level` of the MCP server, and each change is one undo step.
+
+## First person
+
+A `firstperson` level has one layer, `walls`: each tile key is a wall, and the tile is its texture. `.` is a free cell. The objects stand in the free cells: the start (`spawn`, with `dir` in its props: north, east, south, or west), doors, keys, enemies, and coins. The edge of the map needs walls all around.
+
+The 3D view beside the map shows the maze from the camera. Click it, then walk with the up and down arrows and turn with the left and right arrows. The map shows the camera as a ring with an arrow. Click a wall in the 3D view, and the selection is that cell and its face, as a click on the map gives: "make this red bricks" works there too.
+
+![The Star Maze demo with its map and its 3D view](images/maze-light.png)
+
+Bit makes a maze ("make a maze"), puts doors and keys ("put a door here"), and changes the walls ("make the walls red bricks"): the level tool actions `maze`, `place`, and `replace` ([mcp.md](mcp.md)). The New menu of the list has First person, a room of 16 x 16 with walls around and a start.
+

@@ -82,7 +82,7 @@ objects {
 
 | Key | Value |
 |---|---|
-| `kind` | `side` or `topdown`. |
+| `kind` | `side`, `topdown`, or `firstperson`. A `firstperson` level has one layer, `walls`, and its `spawn` has `dir` in its props ([levels.md](levels.md)). |
 | `tileset` | The name of a file in `tilesets/`, with no extension. |
 | `palettes` | NES only: the 4 color sets of the background, each 4 colors $00 to $3F, with the same color 0. With none, set 1 is the palette of the tile set. |
 | `attrs` | NES only: the color set (0 to 3) of each square of 2 x 2 tiles: a row of characters for each 2 rows of tiles. |

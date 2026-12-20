@@ -365,3 +365,75 @@ test things-c64-export {
     interp delete $i
     set r
 } {0 1 2 0 0 0 0 1 10 5 1 2 2 0 2 3 4 0 0 0 30 4 20 8 2 4 1 0 3 2 2 0 0 0 1 64,40 72,40 80,40 88,40 96,40 160,64 160,72 160,56}
+
+# A first person level: the maze with a seed, the check, and the camera.
+test fp-maze-check {
+    set d [gk::level::new firstperson 9 9]
+    set a [gk::level::check $d]
+    set d [gk::fp::maze $d 0 0 9 9 S 3]
+    set rows [dict get $d layers walls]
+    set again [dict get [gk::fp::maze [gk::level::new firstperson 9 9] 0 0 9 9 S 3] layers walls]
+    set other [dict get [gk::fp::maze [gk::level::new firstperson 9 9] 0 0 9 9 S 4] layers walls]
+    dict set d objects {{id 1 kind spawn x 1 y 1 props {dir south}} {id 2 kind coin x 0 y 0}}
+    # Each room of the maze is open: 16 rooms, and 15 walls between them.
+    set free [regexp -all {\.} [join $rows ""]]
+    list $a [gk::level::check $d] [expr {$rows eq $again}] [expr {$rows ne $other}] $free \
+        [gk::fp::start $d] [catch {gk::fp::maze $d 0 0 4 4 S} m] $m
+} {{{a first person level needs one start (spawn): it has 0} {the edge of the map has 32 open cells: it needs walls all around}} {{coin #2 is in a wall}} 1 1 31 {1.5 1.5 90} 1 {a maze needs a box of 5 x 5 cells or more}}
+
+test fp-walk {
+    set d [gk::level::new firstperson 5 5]
+    set d [gk::level::box $d walls 0 0 4 4 S]
+    set cam {1.5 1.5 0}
+    set a [gk::fp::step $d $cam 1]
+    # The wall at x 4 stops the camera 0.2 short of it.
+    set b [gk::fp::step $d $a 1]
+    set c [gk::fp::step $d $b 1]
+    list $a $b $c [gk::fp::turn {1.5 1.5 0} -15] [gk::fp::turn {1.5 1.5 350} 15]
+} {{2.5 1.5 0} {3.5 1.5 0} {3.5 1.5 0} {1.5 1.5 345} {1.5 1.5 5}}
+
+# The raycaster from Tcl: the color of the middle, and the pick.
+test fp-ray {
+    set rows {SSSSS S...S S...R S...S SSSSS}
+    set red [gk::fp::rgba {11 11} {#000000 #c80000}]
+    set blue [gk::fp::rgba {11 11} {#000000 #0000c8}]
+    set px [gamekit::ray rgba 40 30 $rows SR [list $blue $red] {1.5 2.5 0 0x000011 0x001100}]
+    binary scan [string range $px [expr {(15 * 40 + 20) * 4}] [expr {(15 * 40 + 20) * 4 + 3}]] cu4 mid
+    binary scan [string range $px 0 3] cu4 top
+    list [string length $px] $mid $top [gamekit::ray pick 40 30 $rows SR {1.5 2.5 0} 20 15] \
+        [gamekit::ray pick 40 30 $rows SR {1.5 2.5 0} 20 29] [catch {gamekit::ray rgba 40 30 $rows SR {{2 2 abc}} {1 1 0}} m] $m
+} {4800 {150 0 0 255} {0 0 17 255} {4 2 west 2.5} {} 1 {a texture of 2 x 2 has 16 bytes of RGBA, not 3}}
+
+# The Levels tab of a first person level: the 3D view, the keys, and a
+# click on a wall that selects its cell.
+test fp-editor {
+    gk::level::save levels/fp.level [dict merge [gk::fp::maze [dict merge [gk::level::new firstperson 9 9] {tileset garden}] 0 0 9 9 B 5] {objects {{id 1 kind spawn x 1 y 1 props {dir east}}}}]
+    gk::app::show levels
+    gk::leveled::open levels/fp.level
+    update
+    set c $gk::view3d::f.c
+    set r [list [winfo ismapped $gk::view3d::f] $gk::view3d::cam [llength [$gk::leveled::w.main.view.c find withtag cam]]]
+    focus $c
+    event generate $c <Right>
+    event generate $c <Right>
+    lappend r $gk::view3d::cam
+    lappend r [gk::view3d::click 320 200]
+    set sel [gk::sel::get]
+    lappend r [dict get $sel what] [dict get $sel tile] [dict get $sel face] [string match "*face in the 3D view" [gk::sel::describe $sel]]
+    gk::leveled::open levels/garden-1.level
+    update
+    lappend r [winfo ismapped $gk::view3d::f]
+    file delete [gk::files::abs levels/fp.level]
+    gk::sel::clear
+    set r
+} {1 {1.5 1.5 0} 4 {1.5 1.5 30} {2 1 west 0.578} tile B west 1 0}
+
+test fp-tool-maze {
+    gk::level::save levels/fp.level [dict merge [gk::level::new firstperson 9 9] {tileset garden}]
+    set a [gk::tools::level {path levels/fp.level action maze args {x 0 y 0 key B seed 5}}]
+    set b [gk::tools::level {path levels/fp.level action replace args {x 0 y 0 key D}}]
+    set rows [dict get [gk::level::load levels/fp.level] layers walls]
+    set c [catch {gk::tools::level {path levels/garden-1.level action maze args {x 0 y 0 key B}}} m]
+    file delete [gk::files::abs levels/fp.level]
+    list [lindex $a 0 1] [lindex $b 0 1] [lindex $rows 0] [regexp {B} [join $rows ""]] $c $m
+} {{maze in levels/fp.level at 0,0; problems: a first person level needs one start (spawn): it has 0} {replace in levels/fp.level at 0,0; problems: a first person level needs one start (spawn): it has 0} DDDDDDDDD 0 1 {a maze is for a first person level}}

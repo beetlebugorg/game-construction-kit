@@ -9,14 +9,14 @@ zig build -Doptimize=ReleaseFast
 zig-out/bin/gamekit ~/games/my-game
 ```
 
-In an empty folder, gamekit makes a demo project: "Comet Garden" for the C64 (`--demo c64`, the default) or "Lantern Keep" for the NES (`--demo nes`). `--demo none` makes no demo. gamekit also writes two files for the agent program:
+In an empty folder, gamekit makes a demo project, one for each game type: "Comet Garden", a side scroller for the C64 (`--demo c64`, the default); "Lantern Keep", a game of rooms for the NES (`--demo nes`); or "Star Maze", a first person maze for the C64 (`--demo maze`). `--demo none` makes no demo. gamekit also writes two files for the agent program:
 
 - `CLAUDE.md`: the file formats, the tools, and how to read "this" in a request.
 - `.mcp.json`: the MCP server of gamekit, `gamekit --mcp .`. Approve the server when Claude Code asks.
 
 ## The first run
 
-The first time gamekit opens a new project, Bit says hi and asks what game to make: a side scroller, where you run and jump, or a game of rooms. Press a big button or say it. Bit makes a starter game, then shows one thing at a time, and each step ends when you do it:
+The first time gamekit opens a new project, Bit says hi and asks which of the 3 game types to make: a side scroller, where you run and jump; a game of rooms, seen from above; or a maze that you walk in, in 3D. Press a big button or say it. Bit makes a starter game, then shows one thing at a time, and each step ends when you do it:
 
 1. Click a thing on the map.
 2. Hold the space bar and tell Bit what to change.

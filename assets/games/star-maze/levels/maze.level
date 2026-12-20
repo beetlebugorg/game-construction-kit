@@ -1,0 +1,32 @@
+name {Star Maze}
+kind firstperson
+tileset walls
+width 15
+height 15
+layers {
+    walls {
+        SSSSSSSSSSSSSSS
+        S.........S...S
+        SRRRRRRRR.S.S.S
+        S.....R.R.S.S.S
+        S.RRR.R.R.S.S.S
+        S.R.....R...S.S
+        S.MMMMMMMMMMM.S
+        S.........M...S
+        SSSSSSS.SSS.SSS
+        S.......B...B.S
+        S.B.BBBBB.BBB.S
+        S.B.B...B.B...S
+        S.BBB.B.B.BBB.S
+        S.....B.......S
+        SSSSSSSSSSSSSSS
+    }
+}
+objects {
+    {id 1 kind spawn x 1 y 1 props {dir east}}
+    {id 2 kind key type key x 13 y 1}
+    {id 3 kind door x 7 y 8 props {to {} locked yes}}
+    {id 4 kind enemy type ghost x 5 y 7 props {speed 1 moves walk range 3}}
+    {id 5 kind coin x 1 y 13 props {points 10}}
+    {id 6 kind coin type star x 13 y 13 props {points 100}}
+}

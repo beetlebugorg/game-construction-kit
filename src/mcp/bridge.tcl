@@ -298,6 +298,21 @@ proc gk::tools::level {a} {
         line {set d [gk::level::line $d $layer $x $y [apply $g x1 $x] [apply $g y1 $y] [apply $g key]]}
         box {set d [gk::level::box $d $layer $x $y [apply $g x1 $x] [apply $g y1 $y] [apply $g key] [apply $g filled 0]]}
         paste {set d [gk::level::paste $d $layer $x $y [apply $g rows]]}
+        maze {
+            if {[dict get $d kind] ne "firstperson"} {error "a maze is for a first person level"}
+            set d [gk::fp::maze $d $x $y [apply $g w [dict get $d width]] [apply $g h [dict get $d height]] [apply $g key] [apply $g seed [clock milliseconds]]]
+        }
+        replace {
+            set from [apply $g from [gk::level::tileAt $d $layer $x $y]]
+            set n 0
+            set rows {}
+            foreach row [dict get $d layers $layer] {
+                incr n [expr {[string length $row] - [string length [string map [list $from ""] $row]]}]
+                lappend rows [string map [list $from [apply $g key]] $row]
+            }
+            if {!$n} {error "no tile '$from' on the layer $layer"}
+            dict set d layers $layer $rows
+        }
         place {set d [gk::level::place $d [apply $g kind item] [apply $g type] [apply $g n 1] $x $y [apply $g props]]}
         colors {
             if {[gk::sprite::target [gk::level::tileset $d]] ne "nes"} {error "only NES levels have color sets"}
@@ -309,7 +324,7 @@ proc gk::tools::level {a} {
                 }
             }
         }
-        default {error "bad action \"[arg $a action]\": must be fill, line, box, paste, place, colors, resize, or set"}
+        default {error "bad action \"[arg $a action]\": must be fill, line, box, paste, place, colors, maze, replace, resize, or set"}
     }
     gk::undo::checkpoint
     gk::level::save $rel $d
