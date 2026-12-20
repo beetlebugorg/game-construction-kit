@@ -37,4 +37,10 @@ These tools use the tile of the strip too, and the same layer as Paint.
 - **Box**: drag from one corner to the other. The edge of the box gets the tile.
 - **Copy**: drag over a box of cells. **Paste**: click a cell, and the copy goes there with its top left on that cell.
 
-You can ask Bit too: click a cell, then say "put 3 coins here" or "fill this with water". Bit uses the tool `level` of the MCP server, and each change is one undo step.
+You can ask Bit too: click a cell, then say "put 3 coins here" or "fill this with water".
+
+## The size of a level
+
+Drag a black and white square at the right edge, the bottom edge, or the corner of the map. The edge goes to the cell under the pointer. New cells are empty. When the map gets smaller, the drag stops at the last thing on the map, so nothing falls off, and the text under the map says so. A topdown level grows and shrinks by whole rooms.
+
+You can ask Bit too: "make the level longer". If a smaller level would take away things or exits, Bit tells you which ones and asks first. Bit uses the tool `level` of the MCP server, and each change is one undo step.

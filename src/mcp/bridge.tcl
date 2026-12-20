@@ -224,11 +224,31 @@ proc gk::tools::game {a} {
     error "bad action \"$action\": must be play, pause, reset, stop, press, or peek"
 }
 
+# The resize of the tool level: the args w, h, left, top, and force.
+# With no force, a change that takes objects or exits away does nothing
+# and says what it would take away.
+proc gk::tools::resizeLevel {rel d f} {
+    set g {{k {default ""}} {upvar 1 f f; expr {[dict exists $f $k] ? [dict get $f $k] : $default}}}
+    set w [apply $g w [dict get $d width]]
+    set h [apply $g h [dict get $d height]]
+    lassign [gk::level::resize $d $w $h [apply $g left 0] [apply $g top 0]] new dropped
+    if {[llength $dropped] && ![apply $g force 0]} {
+        return [list [list text "No change: the new size would take away [join $dropped {, }]. Ask the person first; then call again with force 1, or move them."]]
+    }
+    gk::undo::checkpoint
+    gk::level::save $rel $new
+    gk::undo::checkpoint
+    set text "$rel is now ${w}x$h"
+    if {[llength $dropped]} {append text "; took away [join $dropped {, }]"}
+    return [list [list text $text]]
+}
+
 proc gk::tools::level {a} {
     set rel [gk::files::rel [arg $a path]]
     set d [gk::level::load $rel]
     set f [arg $a args {}]
     set sel [gk::sel::get]
+    if {[arg $a action] eq "resize"} {return [resizeLevel $rel $d $f]}
     set here [expr {[dict exists $sel file] && [dict get $sel file] eq $rel && [dict exists $sel x]}]
     foreach k {x y} {
         if {![dict exists $f $k]} {

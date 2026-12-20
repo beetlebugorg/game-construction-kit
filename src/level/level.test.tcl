@@ -158,3 +158,62 @@ test level-editor-fill {
     set gk::leveled::tool select
     list [gk::level::tileAt [gk::level::load levels/garden-1.level] [gk::leveled::toolLayer] 0 0] [expr {$before ne "B"}]
 } {B 1}
+
+# A resize keeps the tiles at their place from the top left, adds empty
+# cells, moves the objects with LEFT and TOP, and names what falls off.
+test level-resize {
+    set d [gk::level::new side 4 2]
+    set d [gk::level::box $d ground 0 0 3 1 W 1]
+    set d [gk::level::place $d item coin 2 0 1]
+    lassign [gk::level::resize $d 5 3 1 0] a dropped
+    set r [list [dict get $a layers ground] [lmap o [dict get $a objects] {dict get $o x}] $dropped]
+    lassign [gk::level::resize $d 2 2] b dropped
+    lappend r [dict get $b layers ground] [llength [dict get $b objects]] $dropped [gk::level::check $b]
+} {{.WWWW .WWWW .....} {1 3} {} {WW WW} 1 {{coin 2 at 2,1}} {}}
+
+test level-resize-topdown {
+    set d [gk::level::load levels/garden-1.level]
+    set r [catch {gk::level::resize [gk::level::new topdown 32 22] 40 22} m]
+    lappend r $m
+    set t [gk::level::new topdown 32 22]
+    dict set t links {{from {0 0} side east to {1 0}} {from {0 1} side east to {1 1}}}
+    lassign [gk::level::resize $t 32 11] t2 dropped
+    lappend r [llength [dict get $t2 links]] $dropped
+} {1 {a topdown level grows and shrinks by whole rooms of 16 x 11 tiles} 1 {{the exit from room 0,1 to room 1,1}}}
+
+# By voice: a shrink that takes objects away changes nothing until the
+# agent asks again with force 1.
+test level-tool-resize {
+    set rel levels/garden-1.level
+    set d [gk::level::load $rel]
+    set n [llength [dict get $d objects]]
+    set a [lindex [lindex [gk::tools::level [list path $rel action resize args {w 10}]] 0] 1]
+    set same [expr {[dict get [gk::level::load $rel] width] == 48}]
+    set b [lindex [lindex [gk::tools::level [list path $rel action resize args {w 60}]] 0] 1]
+    set w60 [dict get [gk::level::load $rel] width]
+    set n60 [llength [dict get [gk::level::load $rel] objects]]
+    gk::undo::oops
+    list [string match "No change: the new size would take away *" $a] $same $b $w60 [expr {$n60 == $n}] [dict get [gk::level::load $rel] width]
+} {1 1 {levels/garden-1.level is now 60x14} 60 1 48}
+
+# A drag of the right grip to the left stops at the last object, and
+# says so; a drag to the right makes the map wider.
+test level-editor-grip {
+    gk::app::openFile levels/garden-1.level
+    set c $gk::leveled::w.main.view.c
+    $c xview moveto 0
+    $c yview moveto 0
+    set s [expr {8 * $gk::leveled::zoom}]
+    lassign [$c coords gripright] x0 y0 x1 y1
+    set gx [expr {int(($x0 + $x1) / 2 - [$c canvasx 0])}]
+    set gy [expr {int(($y0 + $y1) / 2 - [$c canvasy 0])}]
+    set grip [gk::leveled::gripAt $gx $gy]
+    gk::leveled::press $gx $gy
+    gk::leveled::motion [expr {$s / 2}] $gy
+    gk::leveled::release [expr {$s / 2}] $gy
+    set d [gk::level::load levels/garden-1.level]
+    lassign [gk::level::minSize $d] mw
+    set r [list $grip [expr {[dict get $d width] == $mw}] [expr {$gk::leveled::note ne ""}]]
+    gk::undo::oops
+    set r
+} {right 1 1}

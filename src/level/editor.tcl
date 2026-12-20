@@ -16,6 +16,12 @@
 # top left at the cell. The tools change the layer of the layer buttons,
 # or the top layer.
 #
+# The black and white squares at the right edge, the bottom edge, and
+# the corner of the map change its size: a drag puts the edge at the
+# cell under the pointer. A drag that would leave an object outside
+# stops at the object, and the text under the canvas says why; a
+# topdown level changes by whole rooms.
+#
 # Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: GPL-3.0-or-later
 
@@ -36,6 +42,8 @@ namespace eval gk::leveled {
     variable dirty 0
     variable start {}
     variable clip {}
+    variable resizing ""
+    variable note ""
 }
 
 proc gk::leveled::build {w} {
@@ -251,7 +259,8 @@ proc gk::leveled::draw {} {
     }
     if {[dict get $d kind] eq "topdown"} drawRooms
     drawObjects
-    $c configure -scrollregion [list -4 -4 [expr {$width * $s + 4}] [expr {$height * $s + 4}]]
+    drawGrips
+    $c configure -scrollregion [list -4 -4 [expr {$width * $s + 40}] [expr {$height * $s + 40}]]
     set label "$path  [dict get $d name]  [dict get $d kind] [dict get $d width]x[dict get $d height]"
     $w.main.bar.name configure -text $label
     layerButtons
@@ -380,9 +389,70 @@ proc gk::leveled::cellAt {x y} {
     list [expr {int(floor([$c canvasx $x] / $s))}] [expr {int(floor([$c canvasy $y] / $s))}]
 }
 
+# The squares that change the size of the map.
+proc gk::leveled::drawGrips {} {
+    variable w
+    variable d
+    variable zoom
+    set c $w.main.view.c
+    set s [expr {8 * $zoom}]
+    set mw [expr {[dict get $d width] * $s}]
+    set mh [expr {[dict get $d height] * $s}]
+    foreach {tag gx gy} [list right $mw [expr {$mh / 2}] bottom [expr {$mw / 2}] $mh corner $mw $mh] {
+        $c create rectangle [expr {$gx - 2}] [expr {$gy - 12}] [expr {$gx + 22}] [expr {$gy + 12}] -fill black -outline white -width 3 -tags [list grip grip$tag]
+    }
+}
+
+# The grip at a point of the window: right, bottom, corner, or "".
+proc gk::leveled::gripAt {x y} {
+    variable w
+    set c $w.main.view.c
+    set cx [$c canvasx $x]
+    set cy [$c canvasy $y]
+    foreach id [$c find overlapping $cx $cy $cx $cy] {
+        foreach t [$c gettags $id] {
+            if {[string match grip?* $t]} {return [string range $t 4 end]}
+        }
+    }
+    return ""
+}
+
+# The size that a drag of a grip to x y gives: {W H}, snapped to rooms
+# and kept big enough for each object. Sets `note` when it stops at an
+# object.
+proc gk::leveled::dragSize {x y} {
+    variable d
+    variable resizing
+    variable note
+    lassign [cellAt $x $y] cx cy
+    set nw [expr {$resizing eq "bottom" ? [dict get $d width] : max(1, $cx + 1)}]
+    set nh [expr {$resizing eq "right" ? [dict get $d height] : max(1, $cy + 1)}]
+    if {[dict get $d kind] eq "topdown"} {
+        set rw [dict get $d room w]
+        set rh [dict get $d room h]
+        set nw [expr {max($rw, int(round($nw / double($rw))) * $rw)}]
+        set nh [expr {max($rh, int(round($nh / double($rh))) * $rh)}]
+    }
+    lassign [gk::level::minSize $d] mw mh
+    set note ""
+    if {$nw < $mw || $nh < $mh} {
+        set note "I stopped there so that nothing falls off the map. Move the things at the edge first."
+        if {[dict get $d kind] eq "topdown"} {
+            set mw [expr {(($mw + $rw - 1) / $rw) * $rw}]
+            set mh [expr {(($mh + $rh - 1) / $rh) * $rh}]
+        }
+        set nw [expr {max($nw, $mw)}]
+        set nh [expr {max($nh, $mh)}]
+    }
+    return [list [expr {min($nw, 1024)}] [expr {min($nh, 1024)}]]
+}
+
 proc gk::leveled::press {x y} {
     variable tool
     variable start
+    variable resizing
+    set resizing [gripAt $x $y]
+    if {$resizing ne ""} return
     lassign [cellAt $x $y] cx cy
     set start [list $cx $cy]
     switch $tool {
@@ -399,6 +469,15 @@ proc gk::leveled::motion {x y} {
     variable start
     variable w
     variable zoom
+    variable resizing
+    if {$resizing ne ""} {
+        lassign [dragSize $x $y] nw nh
+        set c $w.main.view.c
+        $c delete drag
+        set s [expr {8 * $zoom}]
+        gk::theme::mark $c 0 0 [expr {$nw * $s}] [expr {$nh * $s}] drag {6 4}
+        return
+    }
     lassign [cellAt $x $y] cx cy
     if {$tool eq "paint"} {
         paintCell $cx $cy
@@ -451,6 +530,20 @@ proc gk::leveled::release {{x ""} {y ""}} {
     variable tool
     variable start
     variable w
+    variable resizing
+    variable note
+    if {$resizing ne "" && $x ne ""} {
+        $w.main.view.c delete drag
+        lassign [dragSize $x $y] nw nh
+        set resizing ""
+        if {$nw != [dict get $d width] || $nh != [dict get $d height]} {
+            set d [lindex [gk::level::resize $d $nw $nh] 0]
+            set dirty 1
+            draw
+        }
+        showInfo
+    }
+    set resizing ""
     if {$tool in {line box copy} && [llength $start] && $x ne ""} {
         $w.main.view.c delete drag
         useTool $tool {*}[cellAt $x $y]
@@ -534,6 +627,8 @@ proc gk::leveled::showInfo {} {
         }
     }
     if {[llength $problems]} {append text "\nProblems: [join [lrange $problems 0 3] {; }]"}
+    variable note
+    if {$note ne ""} {set text "$note\n$text"}
     $w.main.info configure -text $text
 }
 

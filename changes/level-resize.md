@@ -1,0 +1,1 @@
+- **Level size**: drag the edge of a level to make it bigger or smaller, or ask Bit. Nothing falls off the map without a question first.

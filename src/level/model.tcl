@@ -360,3 +360,97 @@ proc gk::level::place {d kind type n x y {props {}}} {
     }
     return $d
 }
+
+# Changes the size of a level to W x H tiles. LEFT and TOP are the
+# columns and the rows that the change adds at the left and the top (a
+# negative count takes them away); the rest of the change is at the
+# right and the bottom. The objects and the links move with the tiles.
+# Gives {LEVEL DROPPED}: DROPPED has a line for each object and link
+# that is outside the new map, and the new level has none of them.
+proc gk::level::resize {d w h {left 0} {top 0}} {
+    foreach v {w h left top} {
+        if {![string is integer -strict [set $v]]} {error "$v must be a whole number"}
+    }
+    if {$w < 1 || $h < 1 || $w > 1024 || $h > 1024} {error "a level is 1 to 1024 tiles wide and high"}
+    if {[dict get $d kind] eq "topdown"} {
+        set rw [dict get $d room w]
+        set rh [dict get $d room h]
+        if {$w % $rw || $h % $rh || $left % $rw || $top % $rh} {
+            error "a topdown level grows and shrinks by whole rooms of $rw x $rh tiles"
+        }
+    }
+    set ow [dict get $d width]
+    set oh [dict get $d height]
+    set layers {}
+    dict for {name rows} [dict get $d layers] {
+        set out {}
+        for {set y 0} {$y < $h} {incr y} {
+            set src [lindex $rows [expr {$y - $top}]]
+            if {$y - $top < 0 || $y - $top >= $oh} {set src ""}
+            set row ""
+            for {set x 0} {$x < $w} {incr x} {
+                set sx [expr {$x - $left}]
+                set c [expr {$sx < 0 ? "" : [string index $src $sx]}]
+                append row [expr {$c eq "" ? "." : $c}]
+            }
+            lappend out $row
+        }
+        dict set layers $name $out
+    }
+    dict set d layers $layers
+    set dropped {}
+    set objs {}
+    foreach o [dict get $d objects] {
+        set x [expr {[dict get $o x] + $left}]
+        set y [expr {[dict get $o y] + $top}]
+        if {$x < 0 || $y < 0 || $x >= $w || $y >= $h} {
+            set what [expr {[dict exists $o type] ? [dict get $o type] : [dict get $o kind]}]
+            lappend dropped "$what [dict get $o id] at [dict get $o x],[dict get $o y]"
+            continue
+        }
+        dict set o x $x
+        dict set o y $y
+        lappend objs $o
+    }
+    dict set d objects $objs
+    if {[dict get $d kind] eq "topdown"} {
+        set dx [expr {$left / [dict get $d room w]}]
+        set dy [expr {$top / [dict get $d room h]}]
+        set nx [expr {$w / [dict get $d room w]}]
+        set ny [expr {$h / [dict get $d room h]}]
+        set links {}
+        foreach l [dict get $d links] {
+            lassign [dict get $l from] fx fy
+            lassign [dict get $l to] tx ty
+            set f [list [expr {$fx + $dx}] [expr {$fy + $dy}]]
+            set t [list [expr {$tx + $dx}] [expr {$ty + $dy}]]
+            set out 0
+            foreach {rx ry} [concat $f $t] {
+                if {$rx < 0 || $ry < 0 || $rx >= $nx || $ry >= $ny} {set out 1}
+            }
+            if {$out} {
+                lappend dropped "the exit from room [join [dict get $l from] ,] to room [join [dict get $l to] ,]"
+                continue
+            }
+            dict set l from $f
+            dict set l to $t
+            lappend links $l
+        }
+        dict set d links $links
+    }
+    dict set d width $w
+    dict set d height $h
+    return [list $d $dropped]
+}
+
+# The smallest size that keeps each object: {W H}, for a change at the
+# right and the bottom.
+proc gk::level::minSize {d} {
+    set w 1
+    set h 1
+    foreach o [dict get $d objects] {
+        set w [expr {max($w, [dict get $o x] + 1)}]
+        set h [expr {max($h, [dict get $o y] + 1)}]
+    }
+    return [list $w $h]
+}
