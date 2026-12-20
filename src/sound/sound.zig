@@ -1,0 +1,198 @@
+//! The sound model: the parameters of a sound file, and the data of the
+//! plots of the sound editor.
+//!
+//! A sound file (`sounds/NAME.sound`) is a Tcl dict. The key `chip` is
+//! `sid` or `apu`, and the other keys are the fields of `sid.Params` or
+//! `apu.Params` with the same names. `parse` reads the pairs of the
+//! dict, gives an error for an unknown key or a bad value, and keeps
+//! the defaults of the other fields. The keys `name`, `description`,
+//! and `notes` are text for people and the agent, and the model skips
+//! them.
+//!
+//! Copyright (c) 2026 Jeremy Collins
+//! SPDX-License-Identifier: GPL-3.0-or-later
+
+const std = @import("std");
+pub const sid = @import("sid.zig");
+pub const apu = @import("apu.zig");
+pub const wav = @import("wav.zig");
+
+pub const Sound = union(enum) {
+    sid: sid.Params,
+    apu: apu.Params,
+
+    pub fn durationMs(s: Sound) f64 {
+        return switch (s) {
+            .sid => |p| sid.durationMs(p),
+            .apu => |p| apu.durationMs(p),
+        };
+    }
+
+    pub fn render(s: Sound, rate: f64, out: []f32) void {
+        switch (s) {
+            .sid => |p| sid.render(p, rate, out),
+            .apu => |p| apu.render(p, rate, out),
+        }
+    }
+
+    pub fn envelope(s: Sound, out: []f64) void {
+        switch (s) {
+            .sid => |p| sid.envelope(p, out),
+            .apu => |p| apu.envelope(p, out),
+        }
+    }
+
+    pub fn cycle(s: Sound, out: []f64) void {
+        switch (s) {
+            .sid => |p| sid.cycle(p, out),
+            .apu => |p| apu.cycle(p, out),
+        }
+    }
+
+    pub fn pitch(s: Sound, out: []f64) void {
+        switch (s) {
+            .sid => |p| {
+                const total = sid.durationMs(p);
+                for (out, 0..) |*v, n| v.* = sid.freqAt(p, total * @as(f64, @floatFromInt(n)) / @as(f64, @floatFromInt(out.len)));
+            },
+            .apu => |p| apu.pitch(p, out),
+        }
+    }
+
+    /// The gain of the filter in dB at `out.len` frequencies from 20 Hz
+    /// to 20 kHz on a log scale. A sound with no filter has 0 dB.
+    pub fn filterResponse(s: Sound, out: []f64) void {
+        const p = switch (s) {
+            .sid => |q| q,
+            .apu => {
+                @memset(out, 0);
+                return;
+            },
+        };
+        const fc = sid.cutoffHz(p.cutoff);
+        const damp = 1.4 - @as(f64, @floatFromInt(p.resonance)) * 0.08;
+        for (out, 0..) |*v, n| {
+            const k = @as(f64, @floatFromInt(n)) / @as(f64, @floatFromInt(@max(out.len - 1, 1)));
+            const f = 20 * std.math.pow(f64, 1000, k);
+            const x = f / fc;
+            const den = @sqrt((1 - x * x) * (1 - x * x) + (damp * x) * (damp * x));
+            const g = switch (p.filter) {
+                .none => 1,
+                .low => 1 / den,
+                .band => damp * x / den,
+                .high => x * x / den,
+            };
+            v.* = 20 * @log10(@max(g, 1e-6));
+        }
+    }
+};
+
+pub const ParseError = error{ UnknownKey, BadValue, BadChip, OddList };
+
+/// The text of the last error of `parse`.
+pub var parse_error: [128]u8 = undefined;
+pub var parse_error_len: usize = 0;
+
+fn setError(comptime fmt: []const u8, args: anytype) void {
+    const s = std.fmt.bufPrint(&parse_error, fmt, args) catch parse_error[0..0];
+    parse_error_len = s.len;
+}
+
+fn setField(comptime T: type, p: *T, key: []const u8, val: []const u8) ParseError!void {
+    const info = @typeInfo(T).@"struct";
+    inline for (info.field_names, info.field_types) |fname, F| {
+        if (std.mem.eql(u8, fname, key)) {
+            switch (@typeInfo(F)) {
+                .float => {
+                    const x = std.fmt.parseFloat(f64, val) catch {
+                        setError("bad number \"{s}\" for {s}", .{ val, key });
+                        return error.BadValue;
+                    };
+                    // A value out of this range is no sound, and NaN would
+                    // reach a conversion to an integer.
+                    if (!std.math.isFinite(x) or x < -1 or x > 100_000) {
+                        setError("{s} is out of range: \"{s}\"", .{ key, val });
+                        return error.BadValue;
+                    }
+                    @field(p, fname) = x;
+                },
+                .int => @field(p, fname) = std.fmt.parseInt(F, val, 0) catch {
+                    setError("{s} must be 0 to {d}: \"{s}\"", .{ key, std.math.maxInt(F), val });
+                    return error.BadValue;
+                },
+                .bool => @field(p, fname) = if (std.mem.eql(u8, val, "1") or std.mem.eql(u8, val, "true") or std.mem.eql(u8, val, "yes"))
+                    true
+                else if (std.mem.eql(u8, val, "0") or std.mem.eql(u8, val, "false") or std.mem.eql(u8, val, "no"))
+                    false
+                else {
+                    setError("{s} must be 0 or 1: \"{s}\"", .{ key, val });
+                    return error.BadValue;
+                },
+                .@"enum" => @field(p, fname) = std.meta.stringToEnum(F, val) orelse {
+                    setError("bad value \"{s}\" for {s}", .{ val, key });
+                    return error.BadValue;
+                },
+                else => @compileError("no parse for " ++ fname),
+            }
+            return;
+        }
+    }
+    setError("unknown key \"{s}\"", .{key});
+    return error.UnknownKey;
+}
+
+const text_keys = [_][]const u8{ "name", "description", "notes", "chip" };
+
+/// The sound of the key and value pairs of a sound file.
+pub fn parse(pairs: []const []const u8) ParseError!Sound {
+    if (pairs.len % 2 != 0) {
+        setError("the dict has an odd count of words", .{});
+        return error.OddList;
+    }
+    var chip: []const u8 = "sid";
+    var i: usize = 0;
+    while (i < pairs.len) : (i += 2) if (std.mem.eql(u8, pairs[i], "chip")) {
+        chip = pairs[i + 1];
+    };
+    var s: Sound = if (std.mem.eql(u8, chip, "sid")) .{ .sid = .{} } else if (std.mem.eql(u8, chip, "apu")) .{ .apu = .{} } else {
+        setError("chip must be sid or apu: \"{s}\"", .{chip});
+        return error.BadChip;
+    };
+    i = 0;
+    outer: while (i < pairs.len) : (i += 2) {
+        for (text_keys) |k| if (std.mem.eql(u8, pairs[i], k)) continue :outer;
+        switch (s) {
+            .sid => |*p| try setField(sid.Params, p, pairs[i], pairs[i + 1]),
+            .apu => |*p| try setField(apu.Params, p, pairs[i], pairs[i + 1]),
+        }
+    }
+    return s;
+}
+
+test "parse sid" {
+    const s = try parse(&.{ "chip", "sid", "wave", "noise", "attack", "3", "cutoff", "900", "name", "boom" });
+    try std.testing.expectEqual(sid.Wave.noise, s.sid.wave);
+    try std.testing.expectEqual(@as(u4, 3), s.sid.attack);
+}
+
+test "parse errors" {
+    try std.testing.expectError(error.UnknownKey, parse(&.{ "chip", "sid", "colour", "1" }));
+    try std.testing.expectError(error.BadValue, parse(&.{ "chip", "sid", "attack", "16" }));
+    try std.testing.expectError(error.BadChip, parse(&.{ "chip", "ay" }));
+}
+
+test "parse rejects nan and huge numbers" {
+    try std.testing.expectError(error.BadValue, parse(&.{ "chip", "sid", "freq", "nan" }));
+    try std.testing.expectError(error.BadValue, parse(&.{ "chip", "sid", "gate_ms", "1e300" }));
+}
+
+test "parse apu" {
+    const s = try parse(&.{ "chip", "apu", "channel", "noise", "noise_short", "1" });
+    try std.testing.expect(s.apu.noise_short);
+}
+
+test {
+    _ = sid;
+    _ = apu;
+    _ = wav;
+}

@@ -1,0 +1,13 @@
+.{
+    .name = .gamekit,
+    .fingerprint = 0xda5a842dbdffe02e,
+    .version = "0.1.0",
+    .minimum_zig_version = "0.17.0",
+    .dependencies = .{
+        .ztk = .{
+            .url = "git+https://github.com/beetlebugorg/ztk#49a41fe80787d7d2e9ba46aad96a8d8796df04a7",
+            .hash = "ztk-1.0.0-beta.13-pPTF2JIdqADBSjZSQQHzYOa5R-AaKNYMLuirEukefHNG",
+        },
+    },
+    .paths = .{ "build.zig", "build.zig.zon", "src" },
+}
