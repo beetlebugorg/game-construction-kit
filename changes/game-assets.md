@@ -1,0 +1,1 @@
+- **Assets under CC BY-NC 4.0**: the demo games and the art of Bit move to `assets/`, a separate work under CC BY-NC 4.0 beside the GPL code. A new project copies the files of a demo. What you make with gamekit is yours.

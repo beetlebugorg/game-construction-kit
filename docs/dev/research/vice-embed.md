@@ -39,13 +39,9 @@ VICE is a set of programs, not a library. Each machine is a program (`x64sc` for
 
 The KERNAL, BASIC, and character ROMs are in `data/C64/` of the source, with the drive ROMs in `data/DRIVES/`. The `README` of VICE says: "The ROM files in the `C128', `C64', `CBM-II', `DRIVES', `PET', `PLUS4' `PRINTER' and `VIC20' directories are Copyright C by Commodore Business Machines." They are not under the GPL of VICE.
 
-This is a decision for the owner before the C64 machine ships in a program of gamekit:
+The decision of the owner: the program has no ROM in it. The ROMs come from one folder: `roms/c64` of the assets of gamekit (`share/gamekit/` beside the program), or a folder that a grown-up picks in the Grown-ups menu. `gk::c64::romdir` finds the folder, and `gk::c64::roms` finds the files in it by the start of their names (`kernal`, `basic`, `chargen`). The 1541 is off (`-drive8type 0`): a program loads into the RAM, so no drive ROM is needed.
 
-- **A.** The program has the 3 ROMs of the C64 (20 KB) and the ROM of the 1541, as the release of VICE does.
-- **B.** The program has no ROM. The person gives a folder of ROMs, or gamekit finds the ROMs of an installed VICE.
-- **C.** Open ROMs (a KERNAL and a BASIC written with no Commodore code). None that runs each game exists in a form that we checked; B is the fallback.
-
-A build from source reads the ROMs of the pinned VICE release in any case, so the tests can run.
+VICE looks for a ROM at `FOLDER/C64/NAME`, and after it reads the KERNAL it loads it again by the name of its revision. So `arch.c` makes a temp folder with a folder `C64` of links to the three files, one link for each name of a KERNAL in `c64rom.h`.
 
 ## Traps
 

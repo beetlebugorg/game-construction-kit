@@ -5,6 +5,7 @@
 //! | Subcommand | Result |
 //! |---|---|
 //! | `open fake\|nes` | Makes the machine, after a close of the last one. |
+//! | `open c64 KERNAL BASIC CHARGEN` | The C64 machine (VICE x64sc), with the paths of its ROMs. |
 //! | `close` | Stops the sound and frees the machine. |
 //! | `kinds` | The kinds that this build has. |
 //! | `load BYTES` | Loads a game file (.nes) and powers on. |
@@ -30,6 +31,7 @@ const machine = @import("machine.zig");
 const fake = @import("fake.zig");
 const audio = @import("audio.zig");
 const nes = @import("../target/nes/machine.zig");
+const c64 = @import("../target/c64/machine.zig");
 
 const Interp = ztcl.Interp;
 const Value = ztcl.Value;
@@ -101,11 +103,22 @@ fn cmdMachine(it: *Interp, argv: []const Value, _: ?*Cmd) Error!Value {
     const sub = try it.str(argv[1]);
     const args = argv[2..];
     if (eq(sub, "kinds")) {
-        const vals: []const Value = if (nes.available) &.{ .{ .str = "fake" }, .{ .str = "nes" } } else &.{.{ .str = "fake" }};
-        return ztcl.value.newList(it.alloc(), try it.alloc().dupe(Value, vals));
+        var vals: [3]Value = undefined;
+        var n: usize = 0;
+        vals[n] = .{ .str = "fake" };
+        n += 1;
+        if (nes.available) {
+            vals[n] = .{ .str = "nes" };
+            n += 1;
+        }
+        if (c64.available) {
+            vals[n] = .{ .str = "c64" };
+            n += 1;
+        }
+        return ztcl.value.newList(it.alloc(), try it.alloc().dupe(Value, vals[0..n]));
     }
     if (eq(sub, "open")) {
-        if (args.len != 1) return it.fail("wrong # args: should be \"gamekit::machine open KIND\"", .{});
+        if (args.len != 1 and args.len != 4) return it.fail("wrong # args: should be \"gamekit::machine open KIND ?KERNAL BASIC CHARGEN?\"", .{});
         const kind = try it.str(args[0]);
         close();
         if (eq(kind, "fake")) {
@@ -116,8 +129,22 @@ fn cmdMachine(it: *Interp, argv: []const Value, _: ?*Cmd) Error!Value {
             const n = nes.Nes.create(gpa_) catch return it.fail("this build of gamekit has no NES machine", .{});
             state.m = n.machine_();
             state.kind = "nes";
+        } else if (eq(kind, "c64")) {
+            if (args.len != 4) return it.fail("the c64 machine needs its ROMs: gamekit::machine open c64 KERNAL BASIC CHARGEN", .{});
+            const roms: c64.Roms = .{
+                .kernal = try it.alloc().dupeSentinel(u8, try it.str(args[1]), 0),
+                .basic = try it.alloc().dupeSentinel(u8, try it.str(args[2]), 0),
+                .chargen = try it.alloc().dupeSentinel(u8, try it.str(args[3]), 0),
+            };
+            const m = c64.C64.create(gpa_, roms, 48000) catch |e| switch (e) {
+                error.BadRoms => return it.fail("the ROMs of the C64 must be 8192, 8192, and 4096 bytes", .{}),
+                error.OutOfMemory => return it.fail("out of memory", .{}),
+                error.NoMachine => return it.fail("this build of gamekit has no C64 machine", .{}),
+            };
+            state.m = m.machine_();
+            state.kind = "c64";
         } else {
-            return it.fail("bad machine \"{s}\": must be fake or nes", .{kind});
+            return it.fail("bad machine \"{s}\": must be fake, nes, or c64", .{kind});
         }
         return .{ .str = "" };
     }

@@ -73,3 +73,80 @@ test tool-game-press {
     gk::play::stop
     list [lindex $parts 0 1] [lindex $parts 1 0] [lindex $peek 0 1]
 } {{held {right} for 10 frames} image {$0000 = 70}}
+
+# The C64 machine (VICE x64sc) with the ROMs that ship with gamekit.
+# A BASIC program is a .prg file of tokenized lines (`c64prg`).
+proc gk::test::c64prg {lines} {
+    set body ""
+    set addr 0x0801
+    foreach {num text} $lines {
+        set line [binary format s $num]$text[binary format c 0]
+        set next [expr {$addr + 2 + [string length $line]}]
+        append body [binary format s $next]$line
+        set addr $next
+    }
+    return [binary format s 0x0801]$body[binary format s 0]
+}
+
+proc gk::test::c64open {} {
+    gamekit::machine open c64 {*}[gk::c64::roms [gk::c64::romdir]]
+}
+
+set ::gk::test::c64 [expr {"c64" in [gamekit::machine kinds] && [gk::c64::romdir] ne ""}]
+
+# The boot screen: "****" of the title on the second row of the screen
+# RAM ($0400), and a picture of 384 x 272 pixels.
+test machine-c64-boot {
+    if {!$::gk::test::c64} {
+        set r skipped
+    } else {
+        gk::test::c64open
+        gamekit::machine run 150
+        set r [list [gamekit::machine peek [expr {0x400 + 44}]] [dict get [gamekit::machine info] width] [dict get [gamekit::machine info] height]]
+        gamekit::machine close
+    }
+    set r
+} [expr {$::gk::test::c64 ? {42 384 272} : "skipped"}]
+
+# A program loads and runs: 10 POKE 49152,42
+test machine-c64-prg {
+    if {!$::gk::test::c64} {
+        set r skipped
+    } else {
+        gk::test::c64open
+        gamekit::machine load [gk::test::c64prg [list 10 "\x9749152,42"]]
+        gamekit::machine run 300
+        set r [gamekit::machine peek 49152]
+        gamekit::machine close
+    }
+    set r
+} [expr {$::gk::test::c64 ? 42 : "skipped"}]
+
+# The pad is the joystick of port 2 ($DC00): 10 POKE 49152,PEEK(56320):GOTO 10
+test machine-c64-joystick {
+    if {!$::gk::test::c64} {
+        set r skipped
+    } else {
+        gk::test::c64open
+        gamekit::machine load [gk::test::c64prg [list 10 "\x9749152,\xc2(56320):\x8910"]]
+        gamekit::machine run 300
+        set idle [gamekit::machine peek 49152]
+        gamekit::machine pad 1 {right a}
+        gamekit::machine run 5
+        set pressed [gamekit::machine peek 49152]
+        gamekit::machine close
+        set r [list $idle $pressed]
+    }
+    set r
+} [expr {$::gk::test::c64 ? {127 103} : "skipped"}]
+
+test machine-c64-bad-rom {
+    if {"c64" ni [gamekit::machine kinds]} {
+        set r skipped
+    } else {
+        set roms [gk::c64::roms [gk::c64::romdir]]
+        catch {gamekit::machine open c64 [lindex $roms 2] [lindex $roms 1] [lindex $roms 2]} m
+        set r $m
+    }
+    set r
+} [expr {"c64" in [gamekit::machine kinds] ? {the ROMs of the C64 must be 8192, 8192, and 4096 bytes} : "skipped"}]

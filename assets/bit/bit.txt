@@ -1,0 +1,31 @@
+# The art of Bit, the helper of gamekit: the grid of 16 x 16 cells
+# (one letter a cell: . empty, o outline, b body, h shine, e
+# eye, m mouth, s stick, a light, d shadow), the colors of the letters, and the
+# color of the light for each state. src/ui/bit.tcl draws and moves it.
+#
+# Copyright (c) 2026 Jeremy Collins
+# SPDX-License-Identifier: CC-BY-NC-4.0
+
+art {
+    ......oaao......
+    ......oaao......
+    .......ss.......
+    ....oooooooo....
+    ...obbbbbbbbo...
+    ..obhhbbbbbbbo..
+    ..obhbbbbbbbbo..
+    ..obbeebbeebbo..
+    ..obbeebbeebbo..
+    ..obbbbbbbbbbo..
+    ..obbbmmmmbbbo..
+    ..obbbbbbbbbbo..
+    ...obbbbbbbbo...
+    ....oooooooo....
+    ................
+    .....dddddd.....
+}
+colors {
+    o #1d2238 b #5ad1e6 h #ffffff e #1d2238 m #1d2238 s #1d2238
+    r #e0505a
+}
+lights {idle #b9a66a listening #4cd964 thinking #f3bd2c speaking #ff6b9d sorry #8a8fa3}

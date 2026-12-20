@@ -1,0 +1,15 @@
+chip sid
+name Boom
+description {a deep explosion with a long tail}
+wave noise
+freq 900
+freq_end 200
+sweep_ms 600
+attack 0
+decay 11
+sustain 0
+release 10
+gate_ms 60
+filter low
+cutoff 350
+resonance 12

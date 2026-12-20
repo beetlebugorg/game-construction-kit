@@ -25,6 +25,7 @@ proc gk::grownups::build {corner} {
     .grownups add command -label "Type instead of talking" -accelerator Return -command gk::talk::type
     .grownups add command -label "Download the speech model" -command gk::grownups::fetch
     .grownups add separator
+    .grownups add command -label "C64 ROMs folder..." -command gk::grownups::roms
     .grownups add command -label "Restart the helper" -command gk::agent::stop
     ttk::label $corner -text "Grown-ups" -foreground [gk::theme::color dim] -cursor hand2
     bind $corner <ButtonPress-1> gk::grownups::press
@@ -118,4 +119,18 @@ proc gk::grownups::name {kind name} {
     }
     if {$name eq ""} {return "none works now"}
     return [dict get $names $kind,$name]
+}
+
+# Asks for the folder of the C64 ROMs (KERNAL, BASIC, character) and
+# keeps it in the settings; a folder without the three ROMs goes back to
+# the ROMs that ship with gamekit.
+proc gk::grownups::roms {} {
+    set dir [tk_chooseDirectory -title "The folder of the C64 ROMs" -mustexist 1]
+    if {$dir eq ""} return
+    if {[llength [gk::c64::roms $dir]] < 3} {
+        tk_messageBox -title "C64 ROMs" -message "That folder has no kernal, basic, and chargen files. gamekit keeps its own ROMs."
+        set dir ""
+    }
+    gk::voice::setting c64roms $dir
+    gk::voice::save
 }

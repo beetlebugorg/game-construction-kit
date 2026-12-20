@@ -1,0 +1,14 @@
+chip sid
+name Jump
+description {a short springy jump, rising}
+wave pulse
+freq 300
+freq_end 900
+sweep_ms 120
+pw 1200
+pw_end 3000
+attack 0
+decay 7
+sustain 0
+release 4
+gate_ms 90

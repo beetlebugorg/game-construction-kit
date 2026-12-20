@@ -1,0 +1,1 @@
+- **Play the C64 game in the window**: the Game tab builds the .prg file and plays it in VICE x64sc (release 3.10, built from source), with the picture, the sound of the SID, and the joystick of port 2 (the arrow keys, X to fire). The ROMs come from one folder, which a grown-up can pick in the Grown-ups menu.

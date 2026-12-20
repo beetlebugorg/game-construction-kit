@@ -26,7 +26,7 @@
 namespace eval gk::voice {
     variable order {stt {speech system cloud} tts {ours system cloud}}
     variable cloud {stt cloud tts cloud}
-    variable defaults {stt auto tts auto cloud 0 model cohere-transcribe-2.0-nano}
+    variable defaults {stt auto tts auto cloud 0 model cohere-transcribe-2.0-nano c64roms {}}
     variable settings {}
     variable file ""
 }

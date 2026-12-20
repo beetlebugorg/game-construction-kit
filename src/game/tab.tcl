@@ -3,8 +3,9 @@
 # C64: Build writes the .prg file of the game script with ztcl::c64, and
 # Run runs the script in the 6502 simulator of ztcl and shows the text of
 # `puts`, the count of the writes to the SID, and the cycles. Export
-# writes the sprites as `ztcl::board::data` lines. Play needs the C64
-# machine (VICE), which comes later (docs/dev/plan.md).
+# writes the sprites as `ztcl::board::data` lines. Play builds the .prg
+# file and plays it in the C64 machine (VICE x64sc, src/game/play.tcl),
+# with the ROMs of gk::c64::romdir.
 #
 # NES: Export writes a .nes file with the tiles and the sprites in its
 # CHR ROM and the preview program (src/target/nes/export.tcl). Play
@@ -104,7 +105,12 @@ proc gk::game::run {what} {
             return "Playing $rel in the NES machine (Nestopia UE). Click the picture for the keys.\n\n$text"
         }
         c64,play {
-            return "The C64 machine (VICE) is not in gamekit yet: Run uses the 6502 simulator. docs/dev/plan.md has the plan."
+            if {"c64" ni [gamekit::machine kinds]} {
+                return "This gamekit has no C64 machine: Run uses the 6502 simulator."
+            }
+            lassign [gk::c64::build] rel
+            gk::c64::play [gk::files::readBytes $rel]
+            return "Playing $rel in the C64 machine (VICE). Click the picture for the joystick: the arrow keys, and X to fire."
         }
         nes,build - nes,run {
             return "The NES target builds no game script yet. Export writes a .nes file with the tiles and the preview program, and Play plays it."

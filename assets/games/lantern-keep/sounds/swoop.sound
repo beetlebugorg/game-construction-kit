@@ -1,0 +1,13 @@
+chip apu
+name Swoop
+description {a swoop that falls}
+channel pulse2
+duty 2
+freq 600
+volume 12
+constant 1
+sweep 1
+sweep_period 1
+sweep_shift 3
+length_ms 350
+duration_ms 400

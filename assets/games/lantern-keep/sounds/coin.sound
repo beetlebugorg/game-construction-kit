@@ -1,0 +1,10 @@
+chip apu
+name Coin
+description {a bright coin pickup}
+channel pulse1
+duty 1
+freq 988
+volume 15
+constant 0
+envelope 3
+duration_ms 300

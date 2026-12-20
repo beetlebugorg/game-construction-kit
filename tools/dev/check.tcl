@@ -12,7 +12,7 @@ namespace eval dev::check {}
 namespace eval dev {
     # name area text
     variable checks {
-        copyright {*.zig *.tcl dev tools/* tests/*} "each source file has the copyright line and the SPDX line"
+        copyright {*.zig *.tcl dev tools/* tests/* assets/*} "each source file has the copyright line and the SPDX line"
         size {src/* tests/* tools/*} "each source file has at most 2,000 lines"
         layers {src/*} "the models and the formats use no Tk command"
         private {*} "no local path, user name, or session link in a tracked file"
@@ -32,7 +32,7 @@ proc dev::files {} {
 proc dev::sources {} {
     set out {}
     foreach f [files] {
-        if {[string match licenses/* $f]} continue
+        if {[string match licenses/* $f] || [string match assets/* $f]} continue
         if {[file extension $f] in {.zig .tcl .cpp} || $f eq "dev"} {lappend out $f}
     }
     return $out
@@ -50,6 +50,22 @@ proc dev::check::copyright {} {
         set head [join [lrange [split [dev::readFile $f] \n] 0 60] \n]
         if {![string match "*Copyright (c) 2026 Jeremy Collins*" $head]} {lappend out "$f: no copyright line"}
         if {![string match "*SPDX-License-Identifier: GPL-3.0-or-later*" $head]} {lappend out "$f: no SPDX line"}
+    }
+    # The assets are a separate work: each folder with files has the note
+    # LICENSE.txt with the line of CC BY-NC 4.0 (licenses/game-assets.txt).
+    set dirs {}
+    foreach f [dev::files] {
+        if {[string match assets/* $f]} {dict set dirs [file dirname $f] 1}
+    }
+    foreach d [dict keys $dirs] {
+        set top [lindex [file split $d] 0]/[lindex [file split $d] 1]
+        set note ""
+        foreach c [list $d [file dirname $d] $top] {
+            if {[file exists $c/LICENSE.txt]} {set note $c/LICENSE.txt; break}
+        }
+        if {$note eq "" || ![string match "*SPDX-License-Identifier: CC-BY-NC-4.0*" [dev::readFile $note]]} {
+            lappend out "$d: no LICENSE.txt with the SPDX line of CC-BY-NC-4.0"
+        }
     }
     return $out
 }
@@ -91,7 +107,7 @@ proc dev::check::private {} {
     set out {}
     set pats [list /Users/ /home/ claude.ai/code/session Co-Authored-By "Generated with"]
     foreach f [dev::files] {
-        if {[string match licenses/* $f] || [string match *.png $f] || $f eq "LICENSE" || $f eq "tools/dev/check.tcl"} continue
+        if {[string match licenses/* $f] || [string match *.png $f] || [string match *.bin $f] || $f eq "LICENSE" || $f eq "tools/dev/check.tcl"} continue
         set text [dev::readFile $f]
         foreach p $pats {
             if {[string first $p $text] >= 0} {lappend out "$f: has \"$p\""}

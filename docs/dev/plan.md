@@ -95,10 +95,10 @@ The Tcl command `gamekit::machine` wraps it. The Game tab shows the picture in a
 - VICE is a program, not a library. It has a headless UI (`--enable-headlessui`) with no window, which is the base of the embed. Its build needs autotools, and files that its scripts make (from `src/arch/headless` and the tables of `src/`). Steps:
   1. A research page `docs/dev/research/vice-embed.md`: the files of x64sc with the headless UI, the generated headers, the hooks of the video output (`video_canvas_refresh` of the headless arch), of the sound output (a sound device of `src/sound`), and of the input (`keyboard_key_pressed`, `joystick_set_value_absolute`).
   2. `build.zig` compiles that list of C files with the C compiler of Zig, and writes the generated headers itself, so the build needs no autotools.
-  3. `src/target/c64/vice.c` is the arch layer of gamekit: it keeps the last frame in a buffer, the samples in a ring, and runs the machine one frame at a time. `machine.zig` wraps it.
-  4. The ROMs of the C64 (KERNAL, BASIC, characters) come with VICE in `data/C64`. The program has them from the VICE source, under the same terms as the rest of the VICE release.
+  3. `src/target/c64/vice/arch.c` is the arch layer of gamekit: it keeps the last frame in a buffer, the samples in a ring, and runs the machine one frame at a time. `machine.zig` wraps it.
+  4. The ROMs of the C64 (KERNAL, BASIC, characters) come from one folder, not from the program (`docs/dev/research/vice-embed.md`).
 - Risk: VICE keeps state in globals, so the program can run one C64 at a time. The tab runs one game at a time, so this is fine.
-- The license: `licenses/vice-GPL-2.0.txt`, and a line in `docs/references/README.md`.
+- The license: `licenses/vice-COPYING.txt`, and a line in `docs/references/README.md`.
 
 ### Order and state
 
@@ -106,7 +106,7 @@ The Tcl command `gamekit::machine` wraps it. The Game tab shows the picture in a
 |---|---|
 | 1. The `Machine` API (`src/game/machine.zig`) and the fake machine, with the Game tab, its picture, keys, and sound, and the tests on the headless backend | Done. |
 | 2. Nestopia UE | Done: the core of the release 2.0.0 of jgemu/nestopia (the maintained core; the GitHub repository of Nestopia UE keeps only the old win32 program), built from source. The NES export writes a preview program, so Play shows the first screen of the level and moves the first sprite. |
-| 3. VICE | The research page `docs/dev/research/vice-embed.md` comes first. |
+| 3. VICE | Done: x64sc of the release 3.10, built from source with no autotools (`src/target/c64/vice/`). Play builds the .prg file and runs it, with the joystick of port 2 and the sound of the SID. The ROMs come from one folder (`docs/dev/research/vice-embed.md`). |
 | 4. MCP | Done: the tool `game` (`play`, `pause`, `reset`, `stop`, `press` with a PNG of the screen, `peek`). |
 | Sound on Linux and Windows | The output of `src/game/audio.zig` has a device on macOS only (AudioToolbox). ALSA through `dlopen`, and WASAPI, are next. |
 

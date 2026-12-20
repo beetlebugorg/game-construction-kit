@@ -1,0 +1,21 @@
+The assets of gamekit: the demo games (assets/games/), the art of Bit,
+the helper of gamekit (assets/bit/), and the other starter files of a
+new project that ship with gamekit.
+
+Copyright (c) 2026 Jeremy Collins.
+
+These files are licensed under the Creative Commons
+Attribution-NonCommercial 4.0 International License (CC BY-NC 4.0):
+https://creativecommons.org/licenses/by-nc/4.0/
+SPDX-License-Identifier: CC-BY-NC-4.0
+
+They are a separate work shipped beside gamekit (an aggregate), not
+under the GPL of gamekit. The code of gamekit, which reads, copies,
+draws, and plays them, is under GPL-3.0-or-later (LICENSE).
+
+A new project of gamekit starts with a copy of the files of a demo game.
+These copies keep CC BY-NC 4.0 until the person replaces them. What a
+person makes with gamekit is theirs.
+
+TODO(owner): confirm the exact license of these files before the first
+release of gamekit.

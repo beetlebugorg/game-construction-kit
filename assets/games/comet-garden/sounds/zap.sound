@@ -1,0 +1,15 @@
+chip sid
+name Zap
+description {a laser zap that falls fast}
+wave saw
+freq 2200
+freq_end 120
+sweep_ms 180
+attack 0
+decay 8
+sustain 0
+release 3
+gate_ms 160
+filter low
+cutoff 1400
+resonance 9

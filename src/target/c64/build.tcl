@@ -92,3 +92,41 @@ proc gk::c64::export {} {
     gk::files::write build/sprites-c64.tcl [exportText]
     return build/sprites-c64.tcl
 }
+
+# The folder of the ROMs of the C64 machine: the setting `c64roms` of
+# the grown-ups' menu, else the folder `roms/c64` of the assets that ship
+# with gamekit (gk::files::asset). Gives "" when no folder has the ROMs.
+proc gk::c64::romdir {} {
+    set dirs {}
+    set own [gk::voice::setting c64roms]
+    if {$own ne ""} {lappend dirs $own}
+    set shipped [gk::files::asset roms/c64]
+    if {$shipped ne ""} {lappend dirs $shipped}
+    foreach d $dirs {
+        if {[llength [roms $d]] == 3} {return [file normalize $d]}
+    }
+    return ""
+}
+
+# The paths of the KERNAL, BASIC, and character ROMs of folder DIR: for
+# each, the first file by name that starts with kernal, basic, or
+# chargen. Gives fewer than 3 paths when one is missing.
+proc gk::c64::roms {dir} {
+    set out {}
+    foreach word {kernal basic chargen} {
+        set files [lsort [glob -nocomplain -directory $dir -types f -- $word*]]
+        if {[llength $files] == 0} break
+        lappend out [lindex $files 0]
+    }
+    return $out
+}
+
+# Opens the C64 machine with the ROMs of romdir, loads the .prg BYTES,
+# and plays them (src/game/play.tcl).
+proc gk::c64::play {bytes} {
+    set dir [romdir]
+    if {$dir eq ""} {
+        error "I can't find the C64 ROMs. A grown-up can pick their folder in the Grown-ups menu."
+    }
+    gk::play::start [list c64 {*}[roms $dir]] $bytes
+}

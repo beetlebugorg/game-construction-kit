@@ -251,4 +251,5 @@ test {
     _ = @import("game/machine.zig");
     _ = @import("game/fake.zig");
     _ = @import("game/audio.zig");
+    _ = @import("target/c64/machine.zig");
 }

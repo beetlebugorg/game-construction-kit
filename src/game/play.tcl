@@ -56,14 +56,15 @@ proc gk::play::key {sym down} {
     return 1
 }
 
-# Loads BYTES in a machine of KIND and runs it.
+# Loads BYTES in a machine of KIND and runs it. KIND is the list of the
+# arguments of `gamekit::machine open`: the kind, then the ROMs of a C64.
 proc gk::play::start {kind bytes} {
     variable running
     variable bits 0
     stop
-    gamekit::machine open $kind
+    gamekit::machine open {*}$kind
     gamekit::machine load $bytes
-    set ::gk::play::kind $kind
+    set ::gk::play::kind [lindex $kind 0]
     resume
 }
 

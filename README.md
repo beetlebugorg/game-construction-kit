@@ -39,4 +39,6 @@ gamekit is built on [ztk](https://github.com/beetlebugorg/ztk) and [ztcl](https:
 
 GPL-3.0-or-later ([LICENSE](LICENSE)). The licenses of the code that the build includes are in [licenses/](licenses/).
 
+The assets in `assets/` (the demo games and the art of Bit) are a separate work under CC BY-NC 4.0, not the GPL ([licenses/game-assets.txt](licenses/game-assets.txt)). What you make with gamekit is yours ([docs/faq.md](docs/faq.md#who-owns-what-i-make)).
+
 To contribute, read [AGENTS.md](AGENTS.md) and [ISSUES.md](ISSUES.md).

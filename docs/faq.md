@@ -18,7 +18,13 @@ Nothing. The bridge between the MCP server and the window listens only on the lo
 
 ## Does the game run in the window?
 
-Not yet. For the C64, Run uses the 6502 simulator of ztcl, which has no screen. Milestone 2 plans VICE for the C64 and Nestopia UE for the NES in the Game tab ([docs/dev/plan.md](dev/plan.md)).
+Yes. Play in the Game tab runs the game in the C64 machine (VICE x64sc) or the NES machine (Nestopia UE), with its picture, its sound, and the keys of the pad or the joystick. Run of the C64 still uses the 6502 simulator of ztcl, which has no screen.
+
+## Who owns what I make?
+
+You do. The games, sprites, levels, and sounds that you make with gamekit are yours, under the license that you pick.
+
+A new project starts with a copy of the files of a demo game (Comet Garden or Lantern Keep). These starter files are a separate work under CC BY-NC 4.0 ([licenses/game-assets.txt](../licenses/game-assets.txt)): you can change and share them, but not sell them. When you replace them with your own files, the CC BY-NC terms no longer apply to your game. The code of gamekit is GPL-3.0-or-later; it has no effect on what you make with it.
 
 ## Why Tcl dicts and not JSON?
 

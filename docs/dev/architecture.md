@@ -26,7 +26,7 @@ The rule "Zig first" puts each computation of bytes or of samples in layer 1, so
 | `src/level/` | Levels | `model.tcl` (layers, rooms, objects, hit tests), `editor.tcl`. |
 | `src/sound/` | Sounds | `sid.zig`, `apu.zig`, `wav.zig`, `sound.zig` (parse and dispatch), `model.tcl` (parameter tables, play), `editor.tcl`. |
 | `src/game/` | The Game tab | `machine.zig` (the API of a machine), `fake.zig` (a machine with no emulator, for the tests), `audio.zig` (the ring and the sound output), `api.zig` (the command `gamekit::machine`), `play.tcl` (the loop, the keys, the sound), `tab.tcl`. |
-| `src/target/c64/` | The C64 | `build.tcl`: the build and the run through `ztcl c64`, and the export of sprites. Milestone 2 adds the VICE wrapper here. |
+| `src/target/c64/` | The C64 | `build.tcl`: the build and the run through `ztcl c64`, the export of sprites, and the folder of the ROMs. `machine.zig`: the C64 machine of the Game tab over `vice/arch.c`, the arch layer of gamekit for VICE x64sc (`vice/sources.txt`: the files of VICE that the build compiles; `vice/config.h`: the facts of `configure`). |
 | `src/target/nes/` | The NES | `ines.zig`, `preview.zig` (the preview program), `export.tcl`, `machine.zig` and `nestopia.cpp` (Nestopia UE behind the API of a machine). |
 | `src/mcp/` | MCP | `bridge.tcl`, `server.tcl`, `tools.tcl`. |
 | `src/ui/` | The window | `app.tcl` (the tabs, the bar of Bit, the status bar), `bit.tcl` (Bit and its bubble), `drawer.tcl` (the log of the turns), `grownups.tcl` (the menu and the voice settings), `theme.tcl`. |

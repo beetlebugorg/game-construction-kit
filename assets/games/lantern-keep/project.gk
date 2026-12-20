@@ -1,0 +1,3 @@
+name {Lantern Keep}
+target nes
+main game.tcl

@@ -8,7 +8,9 @@
 #   sorry      the eyes look down (a request that did not work).
 #
 # The picture is a grid of 16 x 16 cells, one canvas rectangle each, at
-# 6 pixels a cell. A state recolors the cells; a timer of 150 ms moves
+# 6 pixels a cell. The art (the grid and its colors) is a separate work
+# under CC BY-NC 4.0 in assets/bit/bit.txt (licenses/game-assets.txt);
+# this file reads it at the build of Bit. A state recolors the cells; a timer of 150 ms moves
 # the eyes, the mouth, and the bars. Under Bit, a bar shows the download
 # of the speech model.
 #
@@ -29,34 +31,35 @@ namespace eval gk::bit {
     variable cell 6
     variable progress -1
     variable since 0
-    variable art {
-        ......oaao......
-        ......oaao......
-        .......ss.......
-        ....oooooooo....
-        ...obbbbbbbbo...
-        ..obhhbbbbbbbo..
-        ..obhbbbbbbbbo..
-        ..obbeebbeebbo..
-        ..obbeebbeebbo..
-        ..obbbbbbbbbbo..
-        ..obbbmmmmbbbo..
-        ..obbbbbbbbbbo..
-        ...obbbbbbbbo...
-        ....oooooooo....
-        ................
-        .....dddddd.....
+    variable art {}
+    variable colors {}
+    variable lights {}
+}
+
+# Reads the art of assets/bit/bit.txt. With no file, Bit is an empty
+# grid.
+proc gk::bit::loadArt {} {
+    variable art
+    variable colors
+    variable lights
+    set file [gk::files::asset bit/bit.txt]
+    if {$file eq ""} {
+        set art [lrepeat 16 [string repeat . 16]]
+        return
     }
-    variable colors {
-        o #1d2238 b #5ad1e6 h #ffffff e #1d2238 m #1d2238 s #1d2238
-        r #e0505a
-    }
-    variable lights {idle #b9a66a listening #4cd964 thinking #f3bd2c speaking #ff6b9d sorry #8a8fa3}
+    set ch [open $file r]
+    set d [read $ch]
+    close $ch
+    regsub -all -line {^#.*$} $d {} d
+    set art [dict get $d art]
+    set colors [dict get $d colors]
+    set lights [dict get $d lights]
 }
 
 proc gk::bit::build {w bubble} {
     variable cell
     variable art
+    loadArt
     set ::gk::bit::w $w
     set ::gk::bit::bubble $bubble
     set size [expr {16 * $cell}]

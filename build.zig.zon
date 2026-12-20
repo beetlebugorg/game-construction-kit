@@ -5,12 +5,16 @@
     .minimum_zig_version = "0.17.0",
     .dependencies = .{
         .ztk = .{
-            .url = "git+https://github.com/beetlebugorg/ztk#49a41fe80787d7d2e9ba46aad96a8d8796df04a7",
-            .hash = "ztk-1.0.0-beta.13-pPTF2JIdqADBSjZSQQHzYOa5R-AaKNYMLuirEukefHNG",
+            .url = "git+https://github.com/beetlebugorg/ztk#67a0828f27f3cab01c11e6e4e05e4d8cf857ce69",
+            .hash = "ztk-1.0.0-beta.25-pPTF2OO-KAG_hTUjQDUNMvAsm03q0sH-w2LhYNwnSrHL",
         },
         .nestopia = .{
             .url = "https://gitlab.com/jgemu/nestopia/-/archive/2.0.0/nestopia-2.0.0.tar.gz",
             .hash = "N-V-__8AAGCSPwAIaltw_F4DVPw55U_-1R7HayVyvcz-yq4B",
+        },
+        .vice = .{
+            .url = "https://downloads.sourceforge.net/project/vice-emu/releases/vice-3.10.tar.gz",
+            .hash = "N-V-__8AAHiL7AKfrrS_Bwe0AWlSw2oS6iJIivV-wdEOGiyv",
         },
     },
     .paths = .{ "build.zig", "build.zig.zon", "src" },

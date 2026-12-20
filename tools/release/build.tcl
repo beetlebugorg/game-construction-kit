@@ -40,6 +40,9 @@ proc release::build {version targets notes} {
         file copy -force $prefix/bin/$exe $dir/$exe
         file copy -force README.md LICENSE $dir
         foreach f [glob licenses/*] {file copy -force $f $dir/licenses}
+        # The assets (share/gamekit): gk::files::asset finds them beside the program.
+        file mkdir $dir/share
+        file copy -force $prefix/share/gamekit $dir/share/gamekit
         gk::files::write [file join [pwd] $dir NOTES.md] $notes
         if {[string match *windows $t]} {
             exec sh -c "cd [list $dist] && zip -qr $name.zip $name"

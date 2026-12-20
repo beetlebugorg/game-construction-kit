@@ -1,0 +1,9 @@
+chip apu
+name Hit
+description {a short crunchy hit}
+channel noise
+noise_period 6
+volume 15
+constant 0
+envelope 1
+duration_ms 250

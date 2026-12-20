@@ -199,3 +199,16 @@ proc gk::log {text} {
     append logtext "$text\n"
     if {[string length $logtext] > 100000} {set logtext [string range $logtext end-80000 end]}
 }
+
+# The path of REL in the assets of gamekit (the folder assets/ of the
+# source tree, installed as share/gamekit/): beside the program, in
+# ../share/gamekit/ of its bin folder, or in ../../assets/ of zig-out/bin.
+# Gives "" when no folder has REL.
+proc gk::files::asset {rel} {
+    set bin [file dirname $::gk::exe]
+    foreach dir [list [file join $bin share gamekit] [file join $bin .. share gamekit] [file join $bin .. .. assets]] {
+        set p [file join $dir $rel]
+        if {[file exists $p]} {return [file normalize $p]}
+    }
+    return ""
+}

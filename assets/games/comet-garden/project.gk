@@ -1,0 +1,3 @@
+name {Comet Garden}
+target c64
+main game.tcl
