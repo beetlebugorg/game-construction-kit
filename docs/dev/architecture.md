@@ -9,7 +9,7 @@ From the bottom to the top. A layer uses only the layers under it.
 | Layer | What it is | Rules |
 |---|---|---|
 | 1. Formats and synthesis (Zig) | The bytes of a sprite of each target, the palettes, the SID and APU models, WAV, iNES. | Pure functions with unit tests. No Tcl, no ztk, no file, no clock. |
-| 2. The Zig API | `src/api.zig`: the commands `gamekit::sprite`, `gamekit::palette`, `gamekit::sound`, and `gamekit::nes`, which wrap layer 1 for Tcl. | Only conversions of values and errors. |
+| 2. The Zig API | `src/api.zig`: the commands `gamekit::sprite`, `gamekit::palette`, `gamekit::sound` (also `mix`, the notes of a tune), and `gamekit::nes`, which wrap layer 1 for Tcl. | Only conversions of values and errors. |
 | 3. Models (Tcl) | `src/project/`, `src/*/model.tcl`, `src/target/*/*.tcl`: the files of a project, the dicts of each asset, the checks, the queries ("what is at this cell"), the text of a selection, the build and the export. | No Tk: the check `layers` finds a Tk command. The MCP server and the tests use the models with no window. |
 | 4. Editors (Tcl and Tk) | `src/*/editor.tcl`, `src/game/tab.tcl`, `src/ui/`: the tabs, the canvases, and the window. | An editor reads and writes assets only through its model, and sets the selection through `gk::sel::put`. |
 | 5. MCP | `src/mcp/`: the bridge in the window (`bridge.tcl`), and the server of `gamekit --mcp` (`server.tcl`, `tools.tcl`). | The tools call the models and the editors. The server process has the models only, and asks the window for each tool. |
@@ -25,6 +25,7 @@ The rule "Zig first" puts each computation of bytes or of samples in layer 1, so
 | `src/sprite/` | Sprites and tile sets | `codec.zig`, `palette.zig`, `model.tcl`, `editor.tcl`. |
 | `src/level/` | Levels | `model.tcl` (layers, rooms, objects, hit tests), `editor.tcl`. |
 | `src/sound/` | Sounds | `sid.zig`, `apu.zig`, `wav.zig`, `sound.zig` (parse and dispatch), `model.tcl` (parameter tables, play), `editor.tcl`. |
+| `src/music/` | Tunes | `model.tcl` (the notes, the moods, the mix with `gamekit::sound mix`, the export to the C64 and the NES), `editor.tcl` (the Music tab). |
 | `src/game/` | The Game tab | `machine.zig` (the API of a machine), `fake.zig` (a machine with no emulator, for the tests), `audio.zig` (the ring and the sound output), `api.zig` (the command `gamekit::machine`), `play.tcl` (the loop, the keys, the sound), `tab.tcl`. |
 | `src/target/c64/` | The C64 | `build.tcl`: the build and the run through `ztcl c64`, the export of sprites, and the folder of the ROMs. `machine.zig`: the C64 machine of the Game tab over `vice/arch.c`, the arch layer of gamekit for VICE x64sc (`vice/sources.txt`: the files of VICE that the build compiles; `vice/config.h`: the facts of `configure`). |
 | `src/target/nes/` | The NES | `ines.zig`, `preview.zig` (the preview program), `export.tcl`, `machine.zig` and `nestopia.cpp` (Nestopia UE behind the API of a machine). |

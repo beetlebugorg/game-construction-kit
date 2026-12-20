@@ -107,3 +107,26 @@ gate_ms 90
 ```
 
 `chip` is `sid` or `apu`. `name`, `description`, and `notes` are text. The other keys are the parameters of the chip ([Sound](sound.md)). A key that the chip does not have is an error, and a missing key has its default.
+
+## Tunes
+
+A tune is `music/NAME.tune` ([Music](music.md)):
+
+```tcl
+chip sid
+name {Happy song}
+description {a happy song}
+bpm 140
+steps 32
+tracks {
+    {
+        name Tune
+        sound {wave pulse pw 1024 attack 0 decay 6 sustain 9 release 4}
+        notes {
+            0 C5 2  2 E5 2  4 G5 2
+        }
+    }
+}
+```
+
+`bpm` is the speed in beats a minute, 40 to 300, and a beat is 4 steps. `steps` is the length, 1 to 256. A SID tune has at most 3 tracks, and an APU tune at most 4: the `channel` of the sound of each track (pulse1, pulse2, triangle, noise). `sound` has the parameters of a sound of the chip, with no `freq`: the note gives it. `notes` is a list of STEP NOTE LENGTH. A note is a letter A to G, maybe `#`, and an octave 0 to 7: A4 is 440 Hz. A track plays one note at a time.

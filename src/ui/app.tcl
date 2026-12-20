@@ -15,7 +15,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 
 namespace eval gk::app {
-    variable tabs {sprites Sprites levels Levels sound Sound game Game}
+    variable tabs {sprites Sprites levels Levels sound Sound music Music game Game}
     variable status ""
     variable hint "Click a thing, then hold the space bar and talk to Bit."
 }
@@ -38,6 +38,7 @@ proc gk::app::start {{demo c64}} {
             sprites {gk::sprited::build .main.tabs.sprites}
             levels {gk::leveled::build .main.tabs.levels}
             sound {gk::sounded::build .main.tabs.sound}
+            music {gk::tuned::build .main.tabs.music}
             game {gk::game::build .main.tabs.game}
         }
         .main.tabs add .main.tabs.$key -text $label
@@ -110,6 +111,8 @@ proc gk::app::openFirst {} {
     if {[llength $l]} {catch {gk::leveled::open [lindex $l 0]}}
     set n [gk::files::assets sound]
     if {[llength $n]} {catch {gk::sounded::open [lindex $n 0]}}
+    set m [gk::files::assets tune]
+    if {[llength $m]} {catch {gk::tuned::open [lindex $m 0]}}
 }
 
 # Sends a request to the agent, as if the child said it.
@@ -133,13 +136,14 @@ proc gk::app::fileChanged {rel} {
         }
         level {gk::leveled::reload $rel}
         sound {gk::sounded::reload $rel}
+        tune {gk::tuned::reload $rel}
         default {
             if {$rel eq "project.gk"} {gk::game::refresh}
         }
     }
 }
 
-# Shows a tab: sprites, levels, sound, game, or window. Gives the
+# Shows a tab: sprites, levels, sound, music, game, or window. Gives the
 # widget of the tab, or `.` for the window.
 proc gk::app::show {which} {
     variable tabs
@@ -161,6 +165,7 @@ proc gk::app::openFile {rel} {
         sprite - tiles {gk::sprited::open $rel; show sprites}
         level {gk::leveled::open $rel; show levels}
         sound {gk::sounded::open $rel; show sound}
+        tune {gk::tuned::open $rel; show music}
         default {error "no editor for $rel"}
     }
 }

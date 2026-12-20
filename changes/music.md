@@ -1,0 +1,1 @@
+- **Music**: the new Music tab makes tunes for the SID and the APU on a grid of notes. A big button or Bit ("play a happy song") makes a song for a mood, Play plays it, and the export writes a player for the C64 game script.

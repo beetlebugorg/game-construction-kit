@@ -43,16 +43,7 @@ proc gk::lipsync::wav {bytes} {
 # The levels of the WAV BYTES, one for each step of 1/FPS s.
 proc gk::lipsync::envelope {bytes {fps 60}} {
     set w [wav $bytes]
-    binary scan [dict get $w data] s* samples
-    set ch [dict get $w channels]
-    set step [expr {max(1, int([dict get $w rate] / $fps)) * $ch}]
-    set levels {}
-    set n [llength $samples]
-    for {set i 0} {$i < $n} {incr i $step} {
-        set sum 0
-        foreach v [lrange $samples $i [expr {$i + $step - 1}]] {incr sum [expr {abs($v)}]}
-        lappend levels [expr {$sum / double($step)}]
-    }
+    set levels [gamekit::sound levels [dict get $w data] [dict get $w channels] [dict get $w rate] $fps]
     set top [tcl::mathfunc::max 1.0 {*}$levels]
     return [lmap v $levels {expr {$v / $top}}]
 }

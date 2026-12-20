@@ -26,6 +26,11 @@ namespace eval docs {
             gk::sounded::selectParam cutoff
             docs::say "Here is a laser zap that falls fast. Press Play to hear it!"
         }
+        music c64 {
+            gk::tune::save music/happy.tune [gk::tune::make sid happy]
+            gk::app::openFile music/happy.tune
+            docs::say "Here is a happy song. Press Play to hear it!"
+        }
         rooms nes {
             gk::app::openFile levels/keep.level
             set lv [gk::level::load levels/keep.level]

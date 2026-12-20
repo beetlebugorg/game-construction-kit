@@ -27,7 +27,7 @@ zig-out/bin/gamekit ~/games/comet-garden
 
 An empty folder gets a small demo game: a C64 side scroller, or an NES dungeon with `--demo nes`. The app also writes a `CLAUDE.md` and a `.mcp.json` into the folder, so Claude Code knows the file formats and finds the tools.
 
-Start with the [guide](docs/guide.md). Then read about the [sprites](docs/sprites.md), [levels](docs/levels.md), [sound](docs/sound.md), and [game](docs/game.md) tabs, the [file formats](docs/formats.md), and the [FAQ](docs/faq.md).
+Start with the [guide](docs/guide.md). Then read about the [sprites](docs/sprites.md), [levels](docs/levels.md), [sound](docs/sound.md), [music](docs/music.md), and [game](docs/game.md) tabs, the [file formats](docs/formats.md), and the [FAQ](docs/faq.md).
 
 ## Status
 

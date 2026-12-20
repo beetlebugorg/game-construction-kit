@@ -1,0 +1,133 @@
+# Tests of the tunes: the model, the WAV of the mix in Zig, the songs of
+# the moods, the export to the C64, the MCP tool, and the clicks of the
+# Music tab.
+#
+# Copyright (c) 2026 Jeremy Collins
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+test tune-notes {
+    list [gk::tune::number C4] [gk::tune::number A4] [gk::tune::name 61] [format %.1f [gk::tune::hz A4]] \
+        [catch {gk::tune::number H2} m] $m
+} {60 69 C#4 440.0 1 {bad note "H2": a note is a letter A to G, maybe #, and an octave 0 to 7, as C4 or F#3}}
+
+test tune-put-take {
+    set d [gk::tune::new sid]
+    set d [gk::tune::putNote $d 0 0 C4 4]
+    set d [gk::tune::putNote $d 0 2 E4 2]
+    set a [dict get [lindex [dict get $d tracks] 0] notes]
+    set d [gk::tune::takeNote $d 0 3]
+    list $a [dict get [lindex [dict get $d tracks] 0] notes] [gk::tune::noteAt $d 0 0]
+} {{2 E4 2} {} {}}
+
+test tune-check {
+    set d [gk::tune::new sid]
+    dict set d bpm 999
+    set t [lindex [dict get $d tracks] 0]
+    dict set t notes {0 C4 4 2 E4 1 40 G4 1 5 Q4 1}
+    dict set d tracks [lreplace [dict get $d tracks] 0 0 $t]
+    gk::tune::check $d
+} {{the speed (bpm) must be 40 to 300} {track 1: two notes at once at step 2} {track 1: bad note "Q4": a note is a letter A to G, maybe #, and an octave 0 to 7, as C4 or F#3} {track 1: step 40 is outside the tune}}
+
+# Each mood gives a good song on both chips, and the WAV is as long as
+# the song.
+test tune-moods {
+    set r {}
+    foreach chip {sid apu} {
+        foreach mood $gk::tune::moods {
+            set d [gk::tune::make $chip $mood]
+            set probs [gk::tune::check $d]
+            set bytes [gk::tune::wav $d 8000]
+            set ms [expr {([string length $bytes] - 44) / 2 / 8.0}]
+            lappend r [expr {![llength $probs] && $ms >= [gk::tune::duration $d] - 1 && $ms < [gk::tune::duration $d] + 2500}]
+        }
+    }
+    lappend r [catch {gk::tune::make sid grumpy} m] $m
+} {1 1 1 1 1 1 1 1 1 1 1 {bad mood "grumpy": must be happy, sad, spooky, fast, calm; or write the notes}}
+
+test tune-round-trip {
+    set d [gk::tune::make sid happy]
+    gk::tune::save music/rt.tune $d
+    set e [gk::tune::load music/rt.tune]
+    file delete [gk::files::abs music/rt.tune]
+    list [expr {[dict get $e tracks] eq [dict get $d tracks]}] [dict get $e bpm] [dict get $e name]
+} {1 140 {Happy song}}
+
+# The mix plays a note of a SID tune at its pitch: the WAV has sound in
+# the time of the note, and none after its release.
+test tune-wav-quiet-after {
+    set d [gk::tune::new sid]
+    dict set d steps 8
+    dict set d bpm 120
+    set d [gk::tune::putNote $d 0 0 A4 1]
+    set bytes [gk::tune::wav $d 8000]
+    binary scan $bytes x44s* s
+    set peak0 0
+    foreach x [lrange $s 0 400] {set peak0 [expr {max($peak0, abs($x))}]}
+    list [expr {$peak0 > 1000}] [expr {[llength $s] < 8000}]
+} {1 1}
+
+# The export to the C64 runs in the 6502 simulator and starts the
+# notes: the frequency register of A4 (low byte) and the gate of the
+# pulse wave. Each write of the SID is {CYCLE REGISTER VALUE}.
+test tune-c64-export {
+    set d [gk::tune::new sid]
+    dict set d steps 4
+    dict set d bpm 300
+    set d [gk::tune::putNote $d 0 0 A4 2]
+    set d [gk::tune::putNote $d 1 2 C3 1]
+    lassign [gk::tune::exportC64 $d t] text n
+    if {![gk::c64::available]} {
+        set r [list $n skipped]
+    } else {
+        set out [ztcl::c64::run "namespace import ztcl::board::*\n$text\ntune_t_setup\ntune_t_play\nputs done" -board c64 -max-cycles 3000000]
+        set sid [dict get $out sid]
+        set r [list $n [string trim [dict get $out out]] [expr {[llength [lsearch -all -glob $sid "* 4 65"]] > 0}] [expr {[llength [lsearch -all -glob $sid "* 0 [expr {int(440 * 16777216.0 / 985248) & 255}]"]] > 0}]]
+    }
+} [expr {[gk::c64::available] ? {24 done 1 1} : {24 skipped}}]
+
+test tune-export-files {
+    gk::tune::save music/ex.tune [gk::tune::make sid calm]
+    gk::tune::save music/exn.tune [gk::tune::make apu calm]
+    set files [gk::tune::export]
+    set c64 [gk::files::read build/music-c64.tcl]
+    set nes [gk::files::read build/music-nes.txt]
+    file delete [gk::files::abs music/ex.tune] [gk::files::abs music/exn.tune]
+    list $files [regexp -all {proc tune_ex_play} $c64] [string match "*set tune_ex \{*" $c64] [regexp -all {\ntriangle } $nes]
+} {{build/music-c64.tcl build/music-nes.txt} 1 1 16}
+
+# "Play a happy song": the MCP tool makes the file, opens the Music tab,
+# and undo takes the file away.
+test tune-tool-make {
+    set r [lindex [lindex [gk::tools::tune {path music/happy.tune action make mood happy}] 0] 1]
+    set tab [gk::app::currentTab]
+    set exists [file exists [gk::files::abs music/happy.tune]]
+    gk::tuned::stop
+    gk::undo::oops
+    list [string match "playing music/happy.tune: Happy song,*" $r] $tab $exists [file exists [gk::files::abs music/happy.tune]]
+} {1 music 1 0}
+
+# A click on an empty cell puts a note of the track, a drag makes it
+# longer, and a click on the note takes it away. Play moves the line.
+test tune-editor-clicks {
+    gk::tune::save music/ed.tune [gk::tune::new sid]
+    gk::app::openFile music/ed.tune
+    set gk::tuned::track 0
+    set gk::tuned::low 60
+    set c $gk::tuned::w.main.view.c
+    $c xview moveto 0
+    # The row of C5 is 12 rows from the top of 25 (C6 at the top).
+    set y [expr {12 * $gk::tuned::ch + 5}]
+    set x [expr {$gk::tuned::left + 2 * $gk::tuned::cw + 5}]
+    gk::tuned::press $x $y
+    gk::tuned::motion [expr {$x + 2 * $gk::tuned::cw}] $y
+    gk::tuned::release
+    set a [dict get [lindex [dict get [gk::tune::load music/ed.tune] tracks] 0] notes]
+    gk::tuned::togglePlay
+    set p $gk::tuned::at
+    gk::tuned::press $x $y
+    gk::tuned::release
+    set b [dict get [lindex [dict get [gk::tune::load music/ed.tune] tracks] 0] notes]
+    gk::tuned::stop
+    file delete [gk::files::abs music/ed.tune]
+    list $a $b [expr {$p >= 1}] $gk::tuned::at
+} {{2 C5 3} {} 1 -1}

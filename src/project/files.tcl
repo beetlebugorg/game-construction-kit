@@ -5,7 +5,8 @@
 # and each asset is a text file in a folder of its kind:
 #
 #   sprites/NAME.sprite    tilesets/NAME.tiles    levels/NAME.level
-#   sounds/NAME.sound      game.tcl (the game script of the C64)
+#   sounds/NAME.sound      music/NAME.tune
+#   game.tcl (the game script of the C64)
 #
 # Each asset file is a Tcl dict, so the agent program edits it as text.
 # The poll compares the modification time and the size of each asset
@@ -17,7 +18,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 
 namespace eval gk::files {
-    variable kinds {sprite sprites .sprite tiles tilesets .tiles level levels .level sound sounds .sound}
+    variable kinds {sprite sprites .sprite tiles tilesets .tiles level levels .level sound sounds .sound tune music .tune}
     variable stamps {}
     variable listeners {}
 }

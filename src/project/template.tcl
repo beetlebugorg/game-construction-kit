@@ -21,6 +21,7 @@ Each asset is a Tcl dict in a text file. Lines that start with `#` are comments.
 | `tilesets/NAME.tiles` | tile set | `target` (c64 or nes), `palette` (4 colors of the target), `tiles` (a list of dicts: `key` one character, `name`, `solid` 0 or 1, `rows` 8 rows of 8 characters 0 to 3) |
 | `levels/NAME.level` | level | `name`, `kind` (side or topdown), `tileset`, `width`, `height`, `room` (topdown: `w h` of a room), `layers` (name and rows of tile keys; `.` is empty; the first layer is at the back), `objects` (dicts: `id kind x y` and `w h type props`), `links` (topdown: `from {RX RY} side north/south/east/west to {RX RY}`) |
 | `sounds/NAME.sound` | sound | `chip` (sid or apu), `name`, `description` (the words of the person), and the parameters of the chip: the Sound tab lists each one with its range |
+| `music/NAME.tune` | tune | `chip`, `name`, `description`, `bpm` (a beat is 4 steps), `steps`, `tracks` (at most 3 for sid, 4 for apu: dicts of `name`, `sound` (sound parameters with no freq), `notes` (a flat list STEP NOTE LENGTH, as `0 C4 2`; one note at a time on a track))) |
 | `game.tcl` | game script | C64: the 6502 subset of Tcl of ztcl::c64 |
 
 In a C64 multicolor sprite the index is the bit pair: 1 is mc1 ($D025), 2 the sprite color, 3 mc2 ($D026).

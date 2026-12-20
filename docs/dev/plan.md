@@ -149,7 +149,7 @@ Until then, the NES export of gamekit writes the CHR, and the game code comes fr
 | C64 character tiles | Tile sets of 4 x 8 multicolor characters, with the color RAM, for C64 levels. |
 | NES attribute tables | The palette of each 16 x 16 area of a level, and its limit. |
 | Metasprite palettes | A palette for each tile of an NES metasprite. |
-| SID music | Three voices, a pattern editor, and the export to the player of the game. |
+| SID music | Done: the Music tab, with tunes of 3 SID voices or 4 APU channels, songs for a mood by voice, and the export of the player for game.tcl. The NES game cannot play a tune until ztcl has an NES board. |
 | Object types | A file of the kinds of objects of a game, with their props and their sprites. |
 | Level tools | Done: Fill, Line, Box, Copy, and Paste in the Levels tab, and the tool `level` for "put 3 coins here". The size of a level is still to do. |
 | Selection of several parts | Shift and click, for "these three enemies". |

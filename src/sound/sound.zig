@@ -87,6 +87,40 @@ pub const Sound = union(enum) {
     }
 };
 
+/// One note of a tune: a sound that starts at `at_ms` and stops at the
+/// latest after `len_ms`, when the next note of its voice starts.
+pub const Event = struct { at_ms: f64, len_ms: f64, sound: Sound };
+
+/// The samples of a tune: the sum of each event times `gain`. A tune is
+/// at most 5 minutes long.
+pub fn mix(a: std.mem.Allocator, events: []const Event, gain: f32, rate: f64) ![]f32 {
+    var end_ms: f64 = 0;
+    for (events) |e| end_ms = @max(end_ms, e.at_ms + @min(e.len_ms, e.sound.durationMs()));
+    const total: usize = @intFromFloat(@min(end_ms, 300_000) * rate / 1000);
+    const out = try a.alloc(f32, total);
+    @memset(out, 0);
+    for (events) |e| {
+        const start: usize = @intFromFloat(@max(e.at_ms, 0) * rate / 1000);
+        if (start >= total) continue;
+        const n: usize = @min(@as(usize, @intFromFloat(@min(e.len_ms, e.sound.durationMs()) * rate / 1000)), total - start);
+        const buf = try a.alloc(f32, n);
+        defer a.free(buf);
+        e.sound.render(rate, buf);
+        for (buf, out[start..][0..n]) |x, *o| o.* += x * gain;
+    }
+    return out;
+}
+
+test "mix" {
+    const s = try parse(&.{ "chip", "sid", "gate_ms", "50", "attack", "0", "sustain", "15" });
+    const out = try mix(std.testing.allocator, &.{ .{ .at_ms = 0, .len_ms = 100, .sound = s }, .{ .at_ms = 100, .len_ms = 20, .sound = s } }, 0.5, 1000);
+    defer std.testing.allocator.free(out);
+    try std.testing.expectEqual(@as(usize, 120), out.len);
+    var peak: f32 = 0;
+    for (out) |x| peak = @max(peak, @abs(x));
+    try std.testing.expect(peak > 0 and peak <= 0.5001);
+}
+
 pub const ParseError = error{ UnknownKey, BadValue, BadChip, OddList };
 
 /// The text of the last error of `parse`.

@@ -41,6 +41,7 @@ You can also edit in the editors yourself: paint pixels, paint tiles, and change
 - [Sprites](sprites.md): C64 sprites, NES tiles, and tile sets.
 - [Levels](levels.md): side scrollers, and top-down rooms.
 - [Sound](sound.md): SID and APU sounds, described in words, with each parameter plotted.
+- [Music](music.md): tunes on a grid of notes, and songs for a mood.
 - [Game](game.md): the build and the run of the game.
 
 The [formats](formats.md) page has the keys of each file, and the [MCP tools](mcp.md) page has each tool.

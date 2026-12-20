@@ -11,6 +11,8 @@
 //! | `gamekit::sound render DICT ?RATE?` | The bytes of a WAV file. |
 //! | `gamekit::sound plot DICT KIND N` | N numbers: `cycle`, `envelope`, `pitch`, `filter`, or `output` (the peak of each of N slices). |
 //! | `gamekit::sound duration DICT` | The length in milliseconds. |
+//! | `gamekit::sound levels PCM CHANNELS RATE FPS` | The mean of the absolute value of the 16-bit samples of PCM, FPS times a second, for the lip sync (`avatar/lipsync.tcl`). |
+//! | `gamekit::sound mix GAIN EVENTS ?RATE?` | The bytes of a WAV file of a tune: EVENTS is a list of `{AT_MS LEN_MS DICT}`, each a sound at a time, cut after LEN_MS (`sound.mix`). |
 //! | `gamekit::nes stubrom CHR` | The bytes of a .nes file with CHR as its CHR ROM (`target/nes/ines.zig`). |
 //! | `gamekit::nes preview CHR NAMES PALETTE SPRITE X Y` | The bytes of the preview ROM (`target/nes/preview.zig`): NAMES is 960 tile numbers, PALETTE 32 colors, SPRITE 4 tile numbers. |
 //!
@@ -150,6 +152,8 @@ fn soundOf(it: *Interp, v: Value) Error!sound.Sound {
 fn cmdSound(it: *Interp, args: []const Value, _: ?*Cmd) Error!Value {
     if (args.len < 3) return it.fail("wrong # args: should be \"gamekit::sound check|duration|plot|render dict ...\"", .{});
     const sub = try it.str(args[1]);
+    if (eq(sub, "mix")) return mixTune(it, args);
+    if (eq(sub, "levels")) return levels(it, args);
     const s = try soundOf(it, args[2]);
     if (eq(sub, "check")) return .{ .str = "" };
     if (eq(sub, "duration")) return .{ .double = s.durationMs() };
@@ -194,6 +198,44 @@ fn cmdSound(it: *Interp, args: []const Value, _: ?*Cmd) Error!Value {
         return ztcl.value.newList(it.alloc(), vals);
     }
     return it.fail("bad subcommand \"{s}\": must be check, duration, plot, or render", .{sub});
+}
+
+fn levels(it: *Interp, args: []const Value) Error!Value {
+    if (args.len != 6) return it.fail("wrong # args: should be \"gamekit::sound levels pcm channels rate fps\"", .{});
+    const pcm = try bytesOf(it, args[2]);
+    const ch: usize = @intCast(std.math.clamp(try it.int(args[3]), 1, 8));
+    const rate: usize = @intCast(std.math.clamp(try it.int(args[4]), 1000, 192000));
+    const fps: usize = @intCast(std.math.clamp(try it.int(args[5]), 1, 1000));
+    const n = pcm.len / 2;
+    const step = @max(1, rate / fps) * ch;
+    const count = (n + step - 1) / step;
+    const vals = try it.alloc().alloc(Value, count);
+    for (vals, 0..) |*v, k| {
+        const a = k * step;
+        const b = @min(a + step, n);
+        var sum: f64 = 0;
+        for (a..b) |i| sum += @abs(@as(f64, @floatFromInt(std.mem.readInt(i16, pcm[i * 2 ..][0..2], .little))));
+        v.* = .{ .double = sum / @as(f64, @floatFromInt(step)) };
+    }
+    return ztcl.value.newList(it.alloc(), vals);
+}
+
+fn mixTune(it: *Interp, args: []const Value) Error!Value {
+    if (args.len < 4 or args.len > 5) return it.fail("wrong # args: should be \"gamekit::sound mix gain events ?rate?\"", .{});
+    const gain: f32 = @floatCast(std.math.clamp(try it.real(args[2]), 0, 1));
+    const rate: u32 = if (args.len > 4) @intCast(std.math.clamp(try it.int(args[4]), 8000, 96000)) else 44100;
+    const items = try it.list(args[3]);
+    if (items.len > 4096) return it.fail("a tune has at most 4096 notes", .{});
+    const events = try it.alloc().alloc(sound.Event, items.len);
+    for (items, 0..) |item, i| {
+        const e = try it.list(item);
+        if (e.len != 3) return it.fail("bad event: must be {{AT_MS LEN_MS DICT}}", .{});
+        events[i] = .{ .at_ms = std.math.clamp(try it.real(e[0]), 0, 300_000), .len_ms = std.math.clamp(try it.real(e[1]), 0, 10_000), .sound = try soundOf(it, e[2]) };
+    }
+    const samples = sound.mix(it.alloc(), events, gain, @floatFromInt(rate)) catch return error.OutOfMemory;
+    defer it.alloc().free(samples);
+    const bytes = sound.wav.encode(it.alloc(), samples, rate) catch return error.OutOfMemory;
+    return ztcl.value.newBytes(it.alloc(), bytes);
 }
 
 fn cmdNes(it: *Interp, args: []const Value, _: ?*Cmd) Error!Value {

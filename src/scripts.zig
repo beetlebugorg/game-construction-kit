@@ -12,6 +12,7 @@ pub const models =
     @embedFile("sprite/model.tcl") ++
     @embedFile("level/model.tcl") ++
     @embedFile("sound/model.tcl") ++
+    @embedFile("music/model.tcl") ++
     @embedFile("target/c64/build.tcl") ++
     @embedFile("target/nes/export.tcl") ++
     @embedFile("project/sample.tcl") ++
@@ -34,6 +35,7 @@ pub const editors =
     @embedFile("sprite/editor.tcl") ++
     @embedFile("level/editor.tcl") ++
     @embedFile("sound/editor.tcl") ++
+    @embedFile("music/editor.tcl") ++
     @embedFile("game/play.tcl") ++
     @embedFile("game/tab.tcl") ++
     @embedFile("mcp/bridge.tcl") ++

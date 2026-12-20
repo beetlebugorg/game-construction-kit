@@ -24,6 +24,7 @@ proc gk::sel::describe {d} {
         level {set text [gk::level::describe $d]}
         sprite {set text [gk::sprite::describeSel $d]}
         sound {set text [gk::sound::describe $d]}
+        tune {set text [gk::tune::describe $d]}
         default {set text [dict get $d editor]}
     }
     return "$file: $text"

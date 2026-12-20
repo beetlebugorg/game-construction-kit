@@ -14,6 +14,7 @@
 | `build` | | Builds the game: for the C64 the .prg file and a run in the simulator, for the NES the export. |
 | `game` | `action`: `play`, `pause`, `reset`, `stop`, `press`, or `peek`; `buttons` and `frames` for `press`; `address` for `peek` | Drives the game in the Game tab. `press` holds the buttons for the frames, with the game one frame at a time, and gives a PNG of the screen of the machine. `peek` gives a byte of the work RAM. |
 | `level` | `path`, `action` (`fill`, `line`, `box`, `paste`, or `place`), `args` | A change of the tiles or the objects of a level, at the cell the person clicked unless `args` has `x` and `y`. `place` puts `n` objects of a `kind` and `type`: "put 3 coins here" ([levels.md](levels.md)). |
+| `tune` | `path`, `action` (`make`, `play`, or `export`), `mood`, `chip` | A tune of the Music tab: `make` writes a song for a mood (happy, sad, spooky, fast, or calm) and plays it ([music.md](music.md)). |
 | `avatar` | `action`: `get`, `set`, or `reset`; `fields` for `set` | Bit's own look, when the child asks Bit to change itself ([avatars.md](avatars.md)). |
 | `voice` | `action`: `get`, `set`, or `reset`; `fields` for `set` | Bit's own voice: the base voice, pitch, speed, and character. |
 | `preview` | `text` | Bit says the text in its look and voice now, and gives a PNG of Bit. |

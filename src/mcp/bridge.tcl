@@ -106,7 +106,7 @@ proc gk::tools::selection {a} {
 proc gk::tools::project {a} {
     set p [gk::files::project]
     set text "name: [dict get $p name]\ntarget: [dict get $p target]\ngame script: [dict get $p main]\nopen tab: [gk::app::currentTab]\n"
-    foreach kind {sprite tiles level sound} {
+    foreach kind {sprite tiles level sound tune} {
         append text "\n$kind files:\n"
         foreach rel [gk::files::assets $kind] {
             set probs [gk::tools::problems $rel]
@@ -121,8 +121,9 @@ proc gk::tools::problems {rel} {
         sprite - tiles {return [gk::sprite::check [gk::sprite::load $rel]]}
         level {return [gk::level::check [gk::level::load $rel]]}
         sound {return [gk::sound::check [gk::sound::load $rel]]}
+        tune {return [gk::tune::check [gk::tune::load $rel]]}
     }
-    error "$rel is no asset: the kinds are .sprite, .tiles, .level, and .sound"
+    error "$rel is no asset: the kinds are .sprite, .tiles, .level, .sound, and .tune"
 }
 
 proc gk::tools::check {a} {
@@ -252,6 +253,39 @@ proc gk::tools::level {a} {
     gk::undo::checkpoint
     set problems [gk::level::check $d]
     return [list [list text "[arg $a action] in $rel at $x,$y[expr {[llength $problems] ? "; problems: [join $problems {; }]" : ""}]"]]
+}
+
+proc gk::tools::tune {a} {
+    set rel [gk::files::rel [arg $a path]]
+    if {![string match music/*.tune $rel]} {error "a tune is a file music/NAME.tune"}
+    set action [arg $a action]
+    set exists [file exists [gk::files::abs $rel]]
+    switch $action {
+        make {
+            set chip [arg $a chip [expr {[dict get [gk::files::project] target] eq "nes" ? "apu" : "sid"}]]
+            set d [gk::tune::make $chip [arg $a mood]]
+        }
+        play - export {
+            if {!$exists} {error "no tune $rel"}
+            set d [gk::tune::load $rel]
+        }
+        default {error "bad action \"$action\": must be make, play, or export"}
+    }
+    if {$action eq "make"} {
+        gk::undo::checkpoint
+        gk::tune::save $rel $d
+        gk::undo::checkpoint
+    }
+    set probs [gk::tune::check $d]
+    if {[llength $probs]} {return [list [list text "$rel: [join $probs {; }]"]]}
+    switch $action {
+        export {return [list [list text "wrote [join [gk::tune::export] { and }]"]]}
+        default {
+            catch {gk::app::openFile $rel}
+            catch {gk::tuned::stop; gk::tuned::togglePlay}
+            return [list [list text "playing $rel: [dict get $d name], [format %.1f [expr {[gk::tune::duration $d] / 1000.0}]] s"]]
+        }
+    }
 }
 
 proc gk::tools::avatar {a} {

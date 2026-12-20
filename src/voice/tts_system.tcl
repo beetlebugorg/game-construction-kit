@@ -175,7 +175,13 @@ proc gk::voice::tts::system::play {file} {
     catch {set bytes [gk::voice::bit::effect $bytes [gk::voice::bit::get]]}
     set levels [gk::lipsync::envelope $bytes 20]
     set chan playing
-    ztcl::audio play -data $bytes -command gk::voice::tts::system::played
+    if {$::gk::headless} {
+        # No sound from a headless app (the tests): the mouth moves for
+        # the time of the words.
+        after [expr {50 * max(1, [llength $levels])}] gk::voice::tts::system::played
+    } else {
+        ztcl::audio play -data $bytes -command gk::voice::tts::system::played
+    }
     set lip [list [clock milliseconds] $levels]
     lipStep
 }
