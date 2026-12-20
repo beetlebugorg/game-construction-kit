@@ -190,6 +190,6 @@ The PPU draws from name tables of 8 x 8 tiles, and only in the vertical blank ca
 | SID music | Done: the Music tab, with tunes of 3 SID voices or 4 APU channels, songs for a mood by voice, and the export of the player for game.tcl. The NES game cannot play a tune until ztcl has an NES board. |
 | Object types | Done: enemies, coins, doors, and moving platforms with plain settings, a row of buttons under the map, the level tool action `set` for "make the enemy faster", the trip of a moving thing on the map, and the table of the objects in the C64 export. |
 | Level tools | Done: Fill, Line, Box, Copy, and Paste in the Levels tab, and the tool `level` for "put 3 coins here". The size of a level: Done, by a drag of the edge or by voice (`level` action resize). |
-| Selection of several parts | Shift and click, for "these three enemies". |
+| Selection of several parts | Done: a drag box of the Select tool, shift and a click, or words ("all the coins"); the row under the map moves and deletes the group and changes its settings, and the level tool has the actions `select`, `move`, and `delete`. |
 | Sound from a picture | The agent draws an envelope; gamekit fits the ADSR values. |
 | Windows and Linux | Test the window and the terminal pane on each platform. |

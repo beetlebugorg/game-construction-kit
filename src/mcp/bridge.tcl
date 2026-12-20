@@ -243,18 +243,48 @@ proc gk::tools::resizeLevel {rel d f} {
     return [list [list text $text]]
 }
 
+# The ids of the objects that `which` of F names, or else the objects
+# that the person picked.
+proc gk::tools::which {d f sel rel} {
+    if {[dict exists $f which]} {return [gk::things::pick $d [dict get $f which]]}
+    set ids [gk::group::ids $sel $rel]
+    if {![llength $ids]} {error "say which: click an object first, or give which (an id, a kind like coins, or all)"}
+    return $ids
+}
+
+# The level actions select, move, and delete of a group of objects.
+proc gk::tools::group {rel d f sel action} {
+    set ids [which $d $f $sel $rel]
+    switch $action {
+        select {
+            set text [gk::sel::put [gk::group::selection $d $rel $ids]]
+            catch {gk::leveled::markSelection; gk::leveled::showInfo}
+            return [list [list text $text]]
+        }
+        move {
+            set g {{k} {upvar 1 f f; expr {[dict exists $f $k] ? [dict get $f $k] : 0}}}
+            set d [gk::group::move $d $ids [apply $g dx] [apply $g dy]]
+        }
+        delete {set d [gk::group::delete $d $ids]}
+    }
+    gk::undo::checkpoint
+    gk::level::save $rel $d
+    gk::undo::checkpoint
+    if {$action eq "move"} {
+        gk::sel::put [gk::group::selection $d $rel $ids]
+        set where [lmap o [dict get $d objects] {if {[dict get $o id] in $ids} {list [dict get $o kind] #[dict get $o id] at [dict get $o x],[dict get $o y]} else continue}]
+        return [list [list text "moved [join [lmap x $where {join $x { }}] {; }]"]]
+    }
+    gk::sel::clear
+    return [list [list text "took away [llength $ids] objects from $rel: #[join $ids {, #}]"]]
+}
+
 # The level action set: one setting of the objects that `which` names
 # (an id, ids, a kind, or all; the default is the object that the
 # person clicked), to `value`, or the change that `words` name, like
 # "faster".
 proc gk::tools::setThing {rel d f sel} {
-    if {[dict exists $f which]} {
-        set which [dict get $f which]
-    } elseif {[dict exists $sel file] && [dict get $sel file] eq $rel && [dict get $sel what] eq "object"} {
-        set which [dict get $sel object id]
-    } else {
-        error "say which: click an object first, or give which (an id, a kind like coins, or all)"
-    }
+    set which [which $d $f $sel $rel]
     if {[dict exists $f words] && ![dict exists $f setting]} {
         set kv [gk::things::word [dict get $f words]]
         if {![llength $kv]} {error "I know these words for a change: faster, slower, farther, closer, locked, unlocked, walk, fly, stay, still, sideways, up"}
@@ -282,6 +312,7 @@ proc gk::tools::level {a} {
     set sel [gk::sel::get]
     if {[arg $a action] eq "resize"} {return [resizeLevel $rel $d $f]}
     if {[arg $a action] eq "set"} {return [setThing $rel $d $f $sel]}
+    if {[arg $a action] in {select move delete}} {return [group $rel $d $f $sel [arg $a action]]}
     set here [expr {[dict exists $sel file] && [dict get $sel file] eq $rel && [dict exists $sel x]}]
     foreach k {x y} {
         if {![dict exists $f $k]} {
@@ -324,7 +355,7 @@ proc gk::tools::level {a} {
                 }
             }
         }
-        default {error "bad action \"[arg $a action]\": must be fill, line, box, paste, place, colors, maze, replace, resize, or set"}
+        default {error "bad action \"[arg $a action]\": must be fill, line, box, paste, place, colors, maze, replace, resize, set, select, move, or delete"}
     }
     gk::undo::checkpoint
     gk::level::save $rel $d

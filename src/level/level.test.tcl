@@ -341,14 +341,15 @@ test level-editor-things {
     gk::leveled::selectCell 9 10
     update
     set w $gk::leveled::w.main.things
-    set kids [lmap c [winfo children $w] {winfo class $c}]
-    $w.more0 invoke
+    set kids [lmap c [winfo children $w.set] {winfo class $c}]
+    $w.set.more0 invoke
     update
     set o [lindex [dict get [gk::level::load levels/garden-1.level] objects] 1]
     set paths [llength [$gk::leveled::w.main.view.c find withtag path]]
+    set label [$w.set.l0 cget -text]
     gk::level::save levels/garden-1.level $d0
     gk::leveled::reload levels/garden-1.level
-    list [lsort -unique $kids] [$w.l0 cget -text] [gk::things::settings $o] $paths
+    list [lsort -unique $kids] $label [gk::things::settings $o] $paths
 } {{TButton TLabel} {Speed: 3} {speed 3 moves walk range 4} 3}
 
 test things-c64-export {
@@ -437,3 +438,65 @@ test fp-tool-maze {
     file delete [gk::files::abs levels/fp.level]
     list [lindex $a 0 1] [lindex $b 0 1] [lindex $rows 0] [regexp {B} [join $rows ""]] $c $m
 } {{maze in levels/fp.level at 0,0; problems: a first person level needs one start (spawn): it has 0} {replace in levels/fp.level at 0,0; problems: a first person level needs one start (spawn): it has 0} DDDDDDDDD 0 1 {a maze is for a first person level}}
+
+# A group: the objects in a box, a move that stays in the map, a delete.
+test group-model {
+    set d [gk::level::load levels/garden-1.level]
+    set ids [gk::group::inBox $d 10 11 0 9]
+    set m [gk::group::move $d {1 2} -3 0]
+    set sel [gk::group::selection $d levels/garden-1.level {5 4}]
+    list $ids [lmap o [lrange [dict get $m objects] 0 1] {list [dict get $o x] [dict get $o y]}] \
+        [llength [dict get [gk::group::delete $d {1 2 3}] objects]] [dict get $sel what] [dict get $sel ids] \
+        [gk::sel::describe $sel] [gk::group::ids $sel levels/garden-1.level] [gk::group::ids $sel levels/other.level] \
+        [dict get [gk::group::selection $d levels/garden-1.level 2] what]
+} {{1 2} {{0 10} {8 10}} 3 objects {4 5} {levels/garden-1.level: 2 objects: enemy #4 moth, coin #5 comet} {4 5} {} object}
+
+proc ::gk::test::cellPixel {cx cy} {
+    for {set y 0} {$y < 1200} {incr y 2} {
+        for {set x 0} {$x < 3000} {incr x 2} {
+            if {[gk::leveled::cellAt $x $y] eq [list $cx $cy]} {return [list $x $y]}
+            if {[lindex [gk::leveled::cellAt $x $y] 0] > $cx} break
+        }
+        if {[lindex [gk::leveled::cellAt 0 $y] 1] > $cy} break
+    }
+    error "no pixel for $cx $cy"
+}
+
+# The Select tool: a drag box picks the objects in it, shift and a click
+# adds or takes one, and the row moves and deletes the group.
+test group-editor {
+    gk::app::show levels
+    gk::leveled::open levels/garden-1.level
+    set d0 [gk::level::load levels/garden-1.level]
+    set gk::leveled::tool select
+    update
+    gk::leveled::press {*}[gk::test::cellPixel 0 9]
+    gk::leveled::motion {*}[gk::test::cellPixel 10 11]
+    set marks [llength [$gk::leveled::w.main.view.c find withtag drag]]
+    gk::leveled::release {*}[gk::test::cellPixel 10 11]
+    set r [list $marks [dict get [gk::sel::get] ids]]
+    gk::leveled::shiftClick {*}[gk::test::cellPixel 31 5]
+    lappend r [dict get [gk::sel::get] ids]
+    gk::leveled::shiftClick {*}[gk::test::cellPixel 1 10]
+    lappend r [dict get [gk::sel::get] ids] [$gk::leveled::w.main.things.acts.what cget -text]
+    $gk::leveled::w.main.things.acts.right invoke
+    set d [gk::level::load levels/garden-1.level]
+    lappend r [lmap o [dict get $d objects] {dict get $o x}] [dict get [gk::sel::get] ids]
+    $gk::leveled::w.main.things.acts.delete invoke
+    lappend r [lmap o [dict get [gk::level::load levels/garden-1.level] objects] {dict get $o id}] [dict size [gk::sel::get]]
+    gk::level::save levels/garden-1.level $d0
+    gk::leveled::reload levels/garden-1.level
+    set r
+} {2 {1 2} {1 2 5} {2 5} {2 picked} {1 10 18 28 32 46} {2 5} {1 3 4 6} 0}
+
+# By voice: "all the coins" picks them, then a move and a delete.
+test group-tool {
+    gk::level::save levels/g.level [gk::level::place [gk::level::load levels/garden-1.level] coin "" 3 2 2]
+    set a [gk::tools::level {path levels/g.level action select args {which {all the coins}}}]
+    set b [gk::tools::level {path levels/g.level action move args {dx 1 dy -5}}]
+    set c [gk::tools::level {path levels/g.level action set args {setting points value 20}}]
+    set d [gk::tools::level {path levels/g.level action delete args {which coins}}]
+    set objs [dict get [gk::level::load levels/g.level] objects]
+    file delete [gk::files::abs levels/g.level]
+    list [lindex $a 0 1] [lindex $b 0 1] [lindex $c 0 1] [lindex $d 0 1] [lmap o $objs {dict get $o kind}]
+} {{levels/g.level: 4 objects: coin #5 comet, coin #7, coin #8, coin #9} {moved coin #5 at 32,3; coin #7 at 3,0; coin #8 at 5,0; coin #9 at 7,0} {points in levels/g.level: coin #5: 20 points; coin #7: 20 points; coin #8: 20 points; coin #9: 20 points} {took away 4 objects from levels/g.level: #5, #7, #8, #9} {spawn enemy platform enemy door}}

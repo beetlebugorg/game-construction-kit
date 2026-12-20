@@ -31,6 +31,11 @@ namespace eval docs {
             gk::thingsui::change speed more
             docs::say "OK, the beetle is faster now!"
         }
+        group c64 {
+            gk::app::openFile levels/garden-1.level
+            gk::leveled::pick {2 4}
+            docs::say "I picked the beetle and the moth. Faster?"
+        }
         maze maze {
             gk::app::openFile levels/maze.level
             gk::view3d::walk 0.5

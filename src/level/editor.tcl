@@ -118,6 +118,7 @@ proc gk::leveled::build {w} {
     bind $c <ButtonPress-1> {gk::leveled::press %x %y}
     bind $c <B1-Motion> {gk::leveled::motion %x %y}
     bind $c <ButtonRelease-1> {gk::leveled::release %x %y}
+    bind $c <Shift-ButtonPress-1> {gk::leveled::shiftClick %x %y}
     bind $c <MouseWheel> {gk::leveled::wheel %D %s}
     bind $w.main.tiles <ButtonPress-1> {gk::leveled::tileClick %x %y}
     refreshList
@@ -542,6 +543,13 @@ proc gk::leveled::motion {x y} {
         paintCell $cx $cy
     } elseif {$tool eq "colors"} {
         colorCell $cx $cy
+    } elseif {$tool eq "select" && [llength $start] && [list $cx $cy] ne $start} {
+        # The box of a drag that picks a group, black and white.
+        set c $w.main.view.c
+        $c delete drag
+        set s [expr {8 * $zoom}]
+        lassign $start sx sy
+        gk::theme::mark $c [expr {min($sx, $cx) * $s}] [expr {min($sy, $cy) * $s}] [expr {(max($sx, $cx) + 1) * $s}] [expr {(max($sy, $cy) + 1) * $s}] drag {4 4}
     } elseif {$tool in {line box copy} && [llength $start]} {
         # The box of the drag, black and white.
         set c $w.main.view.c
@@ -605,6 +613,10 @@ proc gk::leveled::release {{x ""} {y ""}} {
         showInfo
     }
     set resizing ""
+    if {$tool eq "select" && [llength $start] && $x ne "" && [cellAt $x $y] ne $start} {
+        $w.main.view.c delete drag
+        pickBox {*}$start {*}[cellAt $x $y]
+    }
     if {$tool in {line box copy} && [llength $start] && $x ne ""} {
         $w.main.view.c delete drag
         useTool $tool {*}[cellAt $x $y]
@@ -659,6 +671,13 @@ proc gk::leveled::markSelection {} {
     set s [expr {8 * $zoom}]
     set col [gk::theme::color select]
     switch [dict get $sel what] {
+        objects {
+            foreach o [dict get $sel objects] {
+                set ow [expr {[dict exists $o w] ? [dict get $o w] : 1}]
+                set oh [expr {[dict exists $o h] ? [dict get $o h] : 1}]
+                gk::theme::mark $c [expr {[dict get $o x] * $s - 3}] [expr {[dict get $o y] * $s - 3}] [expr {([dict get $o x] + $ow) * $s + 3}] [expr {([dict get $o y] + $oh) * $s + 3}] sel
+            }
+        }
         object {
             set o [dict get $sel object]
             set ow [expr {[dict exists $o w] ? [dict get $o w] : 1}]
@@ -833,3 +852,41 @@ proc gk::leveled::colorCell {cx cy} {
     makeTiles
     draw
 }
+
+# The objects in the box of a drag of the Select tool become the
+# selection; with none in the box, the selection stays.
+proc gk::leveled::pickBox {x0 y0 x1 y1} {
+    variable d
+    variable path
+    set ids [gk::group::inBox $d $x0 $y0 $x1 $y1]
+    if {![llength $ids]} {return {}}
+    pick $ids
+    return $ids
+}
+
+# Makes the objects IDS the selection.
+proc gk::leveled::pick {ids} {
+    variable d
+    variable path
+    gk::sel::put [gk::group::selection $d $path $ids]
+    markSelection
+    showInfo
+}
+
+# Shift and a click: the object at the cell joins the group, or leaves it.
+proc gk::leveled::shiftClick {x y} {
+    variable d
+    variable path
+    lassign [cellAt $x $y] cx cy
+    set here [gk::level::objectsAt $d $cx $cy]
+    if {![llength $here]} return
+    set id [dict get [lindex $here end] id]
+    set ids [gk::group::ids [gk::sel::get] $path]
+    if {$id in $ids} {
+        set ids [lsearch -all -inline -exact -not $ids $id]
+    } else {
+        lappend ids $id
+    }
+    if {[llength $ids]} {pick $ids} else {gk::sel::clear; markSelection; showInfo}
+}
+

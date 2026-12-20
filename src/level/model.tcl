@@ -248,6 +248,7 @@ proc gk::level::check {d} {
 
 # A one-line text of a selection of a level, for the status bar.
 proc gk::level::describe {sel} {
+    if {[dict exists $sel what] && [dict get $sel what] eq "objects"} {return [gk::group::describe $sel]}
     set where "([dict get $sel x],[dict get $sel y])"
     if {[dict exists $sel room]} {append where " in room [join [dict get $sel room] ,]"}
     switch [dict get $sel what] {

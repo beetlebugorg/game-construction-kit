@@ -41,6 +41,14 @@ An enemy or a platform that moves shows its trip on the map: a dashed line with 
 
 ![The settings of an enemy under the map](images/things-light.png)
 
+## Several objects at once
+
+With the Select tool, drag a box over the map: the objects in the box are the selection, each with a black and white mark. Shift and a click adds an object to the group, or takes it away. Bit picks a group by words: "all the coins", "the enemies".
+
+The row under the map has big buttons for the selection, one object or a group: Left, Right, Up, and Down move it a cell, and Delete takes it away. A group of one kind also shows its settings; a setting whose values differ says "mixed". Bit does the same by voice: "move them up", "take away all the coins", "make the enemies faster". A group stays inside the map: when one object reaches the edge, the whole group stops.
+
+![Two objects picked with a drag box](images/group-light.png)
+
 ## Paint
 
 Click a tile of the strip under the canvas, then click or drag on the map. The tile goes into the layer of the layer buttons, or the front layer with "All layers". The editor writes the file at the end of each drag.

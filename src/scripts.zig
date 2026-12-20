@@ -13,6 +13,7 @@ pub const models =
     @embedFile("level/model.tcl") ++
     @embedFile("level/things.tcl") ++
     @embedFile("level/firstperson.tcl") ++
+    @embedFile("level/group.tcl") ++
     @embedFile("sound/model.tcl") ++
     @embedFile("music/model.tcl") ++
     @embedFile("target/c64/build.tcl") ++

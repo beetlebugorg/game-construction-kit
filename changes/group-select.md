@@ -1,0 +1,1 @@
+- **Several objects at once**: a drag box of the Select tool, shift and a click, or words ("all the coins") pick a group. Big buttons under the map move it, delete it, and change its settings, and Bit does the same by voice.
