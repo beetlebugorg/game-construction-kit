@@ -151,3 +151,70 @@ test sprite-preview {
     gk::sprited::setFps
     list $a0 $a1 $p $fps $gk::sprited::fps [image width gk_sprite_preview]
 } {0 1 1 12 12 96}
+
+# A C64 character set: 4 x 8 multicolor characters, 3 shared colors,
+# and the color RAM of each character (0 to 7).
+proc ::gk::test::charset {} {
+    dict create target c64 mode chars palette {0 11 12} tiles [list \
+        [dict create key A name brick solid 1 color 2 rows {3333 3113 3113 3333 1331 1221 1331 3333}] \
+        [dict create key B name sky solid 0 color 6 rows [lrepeat 8 0000]]]
+}
+
+test chars-codec {
+    set b [gamekit::sprite encode c64char {0123 3210 0000 1111 2222 3333 0303 1212}]
+    binary scan $b cu* bytes
+    list $bytes [gamekit::sprite decode c64char $b]
+} {{27 228 0 85 170 255 51 102} {0123 3210 0000 1111 2222 3333 0303 1212}}
+
+test chars-check {
+    set d [::gk::test::charset]
+    set good [gk::sprite::check $d]
+    set bad [dict replace $d palette {0 11 12 1}]
+    set t [lindex [dict get $bad tiles] 0]
+    dict set t color 9
+    dict set t rows {33333333 3113}
+    dict set bad tiles [lreplace [dict get $bad tiles] 0 0 $t]
+    list $good [gk::sprite::check $bad]
+} {{} {{frame 0 row 0 col 0: wrong row count} {frame 0 row 0 col 0: wrong row width} {the palette of a character set has 4 colors: it must have 3 (bg, mc1, mc2)} {tile 0: the color RAM of a multicolor character is 0 to 7, because bit 3 turns on multicolor}}}
+
+test chars-colors {
+    set d [::gk::test::charset]
+    set pal [gamekit::palette c64]
+    list [expr {[gk::sprite::colors $d 0] eq [list [lindex $pal 0] [lindex $pal 11] [lindex $pal 12] [lindex $pal 2]]}] \
+        [expr {[lindex [gk::sprite::colors $d 1] 3] eq [lindex $pal 6]}] [gk::sprite::wide $d] [gk::sprite::indexNames $d]
+} {1 1 2 {bg mc1 mc2 {color RAM}}}
+
+# The editor: a new character set, and the color RAM of a character
+# from the palette grid, where only the first 8 colors are allowed.
+test chars-editor {
+    gk::sprited::create chars
+    set rel $gk::sprited::path
+    set gk::sprited::index 3
+    # The palette grid of the C64 has 8 columns of 24 pixels.
+    gk::sprited::paletteClick [expr {2 + 5 * 24 + 4}] 6
+    set c1 [dict get [lindex [dict get [gk::sprite::load $rel] tiles] 0] color]
+    gk::sprited::paletteClick [expr {2 + 1 * 24 + 4}] [expr {2 + 24 + 4}]
+    set c2 [dict get [lindex [dict get [gk::sprite::load $rel] tiles] 0] color]
+    set msg [$gk::sprited::w.main.body.tools.problems cget -text]
+    file delete [gk::files::abs $rel]
+    list [string match tilesets/new-*.tiles $rel] $c1 $c2 $msg
+} {1 5 5 {A multicolor character can use only the first 8 colors (0 to 7) for its own color.}}
+
+# A level drawn from a character set exports the characters, the
+# screen codes, and the color RAM of each character with bit 3 set.
+test chars-level-export {
+    gk::sprite::save tilesets/chars.tiles [::gk::test::charset]
+    set d [gk::level::new side 40 25]
+    dict set d tileset chars
+    dict set d layers ground [lrepeat 25 [string repeat B 40]]
+    set d [gk::level::box $d ground 0 24 39 24 A 1]
+    gk::level::save levels/charlvl.level $d
+    set text [gk::c64::exportLevel levels/charlvl.level]
+    set files [gk::c64::export]
+    file delete [gk::files::abs tilesets/chars.tiles] [gk::files::abs levels/charlvl.level]
+    regexp {ztcl::board::data 0xC400 \{([^\}]*)\}} $text -> screen
+    regexp {set level_charlvl_colors \{([^\}]*)\}} $text -> colors
+    list [llength $screen] [lindex $screen 0] [lindex $screen end] $colors \
+        [string match "*ztcl::board::data 0xC800 \{255 215 *" $text] [lsearch -inline $files *charlvl*] \
+        [catch {gk::c64::exportLevel levels/garden-1.level} m] $m
+} {1000 1 0 {10 14 9 9} 1 build/level-charlvl-c64.tcl 1 {the level garden-1 has no C64 character set: its tile set needs mode chars}}

@@ -55,6 +55,7 @@ tiles {
 | `target` | `c64` or `nes`. |
 | `palette` | The four colors of the indexes: C64 colors 0 to 15, or NES numbers. |
 | `tiles` | A list of tiles. Each tile has `key` (one character other than `.`, used in the rows of a level), `name`, `solid` (0 or 1), and `rows` (8 rows of 8 indexes). |
+| `mode` | `chars` for a C64 character set: each tile has 8 rows of 4 indexes (the pixels are 2 wide), `palette` has 3 colors (bg $D021, mc1 $D022, mc2 $D023), and each tile has `color`, 0 to 7, the color RAM for index 3. At most 256 characters. |
 
 ## Level: levels/NAME.level
 

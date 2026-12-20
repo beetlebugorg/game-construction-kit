@@ -6,7 +6,7 @@ The Game tab builds the game of the target and runs it.
 
 - **Build** compiles the game script (`game.tcl`, in the 6502 subset of Tcl of ztcl) to `build/NAME.prg`. Load it on a C64 with `LOAD "NAME",8` and `RUN`.
 - **Run** runs the script in the 6502 simulator of ztcl, and shows the text of the screen, the count of the writes to the SID, and the cycles. The simulator has no picture of the screen yet.
-- **Export assets** writes `build/sprites-c64.tcl`: one `ztcl::board::data` line for each frame of each C64 sprite, 64 bytes apart from $C000, with the sprite pointer of each frame for bank 3 of the VIC-II.
+- **Export assets** writes `build/sprites-c64.tcl`: one `ztcl::board::data` line for each frame of each C64 sprite, 64 bytes apart from $C000, with the sprite pointer of each frame for bank 3 of the VIC-II. For each level drawn from a C64 character set, it also writes `build/level-NAME-c64.tcl`: the characters at $C800, the first screen (40 x 25 cells) at $C400, and the proc `level_NAME_show`, which turns on the multicolor characters and fills the color RAM. The sprites then have $C000 to $C3FF, 16 frames.
 
 The build and the run use the module `ztcl::c64` of the ztcl in gamekit. `ztcl::board::poke` and the other commands of memory need a ztcl from 2026-12-20 or later; the ztcl that ztk pins now rejects them with "not a command of the 6502" until ztk moves its pin.
 

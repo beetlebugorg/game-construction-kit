@@ -8,12 +8,17 @@
 //! |---|---|---|---|
 //! | `c64hires` | 24 x 21 | 0, 1 | 63, and a pad byte: 64 |
 //! | `c64multi` | 12 x 21 (each pixel is 2 wide on the screen) | 0 to 3 | 64 |
+//! | `c64char` | 4 x 8 (each pixel is 2 wide on the screen) | 0 to 3 | 8 |
 //! | `nes` | W x H, each a multiple of 8 | 0 to 3 | 16 for each 8 x 8 tile |
 //!
 //! A C64 sprite has 3 bytes for each row, the left pixel in the high
 //! bit. In multicolor, a pair of bits is one wide pixel: 00 is the
 //! background, 01 the color of $D025, 10 the color of the sprite, and 11
 //! the color of $D026. The index of a file is the value of the pair.
+//!
+//! A C64 multicolor character has 1 byte for each row, the left pixel in
+//! the high bits: 00 is the background ($D021), 01 the color of $D022,
+//! 10 the color of $D023, and 11 the color of the color RAM of its cell.
 //!
 //! An NES tile has two planes of 8 bytes: plane 0 has bit 0 of each
 //! index, plane 1 has bit 1, and the left pixel is the high bit. The
@@ -28,6 +33,7 @@ const std = @import("std");
 pub const Format = enum {
     c64hires,
     c64multi,
+    c64char,
     nes,
 
     pub fn parse(text: []const u8) ?Format {
@@ -69,10 +75,12 @@ pub fn check(f: Format, frame: Frame, faults: []Fault) usize {
     const want_w: ?usize = switch (f) {
         .c64hires => 24,
         .c64multi => 12,
+        .c64char => 4,
         .nes => null,
     };
     const want_h: ?usize = switch (f) {
         .c64hires, .c64multi => 21,
+        .c64char => 8,
         .nes => null,
     };
     if (want_h) |h| if (frame.rows.len != h) {
@@ -115,6 +123,7 @@ fn pixel(frame: Frame, r: usize, c: usize) u8 {
 pub fn size(f: Format, frame: Frame) usize {
     return switch (f) {
         .c64hires, .c64multi => 64,
+        .c64char => 8,
         .nes => (frame.width / 8) * (frame.rows.len / 8) * 16,
     };
 }
@@ -130,6 +139,9 @@ pub fn encode(f: Format, frame: Frame, out: []u8) void {
             const v = pixel(frame, r, c) & 3;
             const shift: u3 = @intCast(6 - 2 * (c % 4));
             out[r * 3 + c / 4] |= v << shift;
+        },
+        .c64char => for (0..8) |r| for (0..4) |c| {
+            out[r] |= (pixel(frame, r, c) & 3) << @intCast(6 - 2 * c);
         },
         .nes => {
             const tw = frame.width / 8;
@@ -166,6 +178,14 @@ pub fn decode(f: Format, bytes: []const u8, width: usize, buf: []u8, rows: [][]c
                 rows[r] = row;
             }
             return 21;
+        },
+        .c64char => {
+            for (0..8) |r| {
+                const row = buf[r * 4 ..][0..4];
+                for (0..4) |c| row[c] = '0' + ((bytes[r] >> @intCast(6 - 2 * c)) & 3);
+                rows[r] = row;
+            }
+            return 8;
         },
         .nes => {
             const tw = width / 8;
@@ -232,4 +252,18 @@ test "faults" {
     var faults: [8]Fault = undefined;
     const n = check(.nes, .{ .width = 4, .rows = &rows }, &faults);
     try std.testing.expect(n >= 3);
+}
+
+test "c64 character round trip" {
+    const rows = [8][]const u8{ "0123", "3210", "0000", "1111", "2222", "3333", "0303", "1212" };
+    const frame: Frame = .{ .width = 4, .rows = &rows };
+    var faults: [4]Fault = undefined;
+    try std.testing.expectEqual(@as(usize, 0), check(.c64char, frame, &faults));
+    var out: [8]u8 = undefined;
+    encode(.c64char, frame, &out);
+    try std.testing.expectEqual(@as(u8, 0b00011011), out[0]);
+    var buf: [32]u8 = undefined;
+    var back: [8][]const u8 = undefined;
+    try std.testing.expectEqual(@as(usize, 8), decode(.c64char, &out, 4, &buf, &back));
+    for (rows, back) |a, b| try std.testing.expectEqualStrings(a, b);
 }

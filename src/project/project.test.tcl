@@ -54,7 +54,7 @@ test nes-export {
 } [list NES\x1a 1 1 24592 1]
 
 test c64-export {
-    set rel [gk::c64::export]
+    set rel [lindex [gk::c64::export] 0]
     set text [gk::files::read $rel]
     list $rel [regexp -all {ztcl::board::data 0x} $text] [string match "*ztcl::board::data 0xC000 \{*" $text]
 } {build/sprites-c64.tcl 3 1}

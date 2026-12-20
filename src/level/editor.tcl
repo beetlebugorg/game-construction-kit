@@ -180,10 +180,12 @@ proc gk::leveled::makeTiles {} {
     foreach img $images {catch {image delete $img}}
     set images {}
     set tileimg {}
-    set colors [gk::sprite::colors $ts]
+    set wide [gk::sprite::wide $ts]
+    set i 0
     foreach t [dict get $ts tiles] {
         set img [image create photo -width [expr {8 * $zoom}] -height [expr {8 * $zoom}]]
-        $img put [gk::sprited::scaled [dict get $t rows] $colors $zoom]
+        $img put [gk::sprited::scaled [dict get $t rows] [gk::sprite::colors $ts $i] $zoom $wide]
+        incr i
         lappend images $img
         dict set tileimg [dict get $t key] $img
     }

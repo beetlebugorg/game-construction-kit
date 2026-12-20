@@ -14,6 +14,14 @@
 # for the rows of a level), `name`, `solid` (0 or 1), and `rows` (8
 # rows of 8 indexes).
 #
+# A C64 character set is a tile set with `mode chars`: each tile is a
+# multicolor character of the VIC-II, 4 wide pixels by 8 rows. Its
+# `palette` has 3 colors that each character shares: the background
+# ($D021), mc1 ($D022), and mc2 ($D023). Each tile has its own `color`,
+# 0 to 7: the color RAM of the cells that show it, for the index 3. The
+# hardware allows only 0 to 7 there, because bit 3 of the color RAM
+# turns on the multicolor mode of the cell.
+#
 # The editor works on an "image set": the frames of a sprite, or the
 # tiles of a tile set as frames. `frames` and `withFrames` give and set
 # them for each kind. The checks of the sizes and the indexes are in Zig
@@ -93,7 +101,19 @@ proc gk::sprite::save {rel d} {
 }
 
 # The format of the Zig codec for the frames of an image set.
+# 1 for a C64 character set.
+proc gk::sprite::chars {d} {
+    expr {[dict exists $d tiles] && [dict exists $d mode] && [dict get $d mode] eq "chars"}
+}
+
+# How many screen pixels wide a pixel of the file is: 2 for C64
+# multicolor.
+proc gk::sprite::wide {d} {
+    expr {[chars $d] || ([dict exists $d format] && [dict get $d format] eq "c64multi") ? 2 : 1}
+}
+
 proc gk::sprite::codecFormat {d} {
+    if {[chars $d]} {return c64char}
     if {[dict exists $d tiles]} {return nes}
     return [dict get $d format]
 }
@@ -122,6 +142,7 @@ proc gk::sprite::withFrames {d frames} {
                 set t [lindex $old $i]
             } else {
                 set t [dict create key [nextKey $tiles] name tile$i solid 0]
+                if {[chars $d]} {dict set t color 1}
             }
             dict set t rows $f
             lappend tiles $t
@@ -151,9 +172,20 @@ proc gk::sprite::num {v} {
     return [expr {$v}]
 }
 
-# The four colors (#rrggbb) of the indexes 0 to 3.
-proc gk::sprite::colors {d} {
+# The four colors (#rrggbb) of the indexes 0 to 3. In a C64 character
+# set, index 3 is the color of the tile FRAME.
+proc gk::sprite::colors {d {frame 0}} {
     set target [target $d]
+    if {[chars $d]} {
+        set pal [gamekit::palette c64]
+        set out {}
+        foreach n [lrange [dict get $d palette] 0 2] {lappend out [lindex $pal [expr {[num $n] & 15}]]}
+        while {[llength $out] < 3} {lappend out #000000}
+        set t [lindex [dict get $d tiles] $frame]
+        set c [expr {[dict exists $t color] ? [num [dict get $t color]] & 7 : 1}]
+        lappend out [lindex $pal $c]
+        return $out
+    }
     if {$target eq "nes"} {
         set pal [gamekit::palette nes]
         set out {}
@@ -180,6 +212,7 @@ proc gk::sprite::colors {d} {
 
 # The names of the four indexes for the editor and the selection.
 proc gk::sprite::indexNames {d} {
+    if {[chars $d]} {return {bg mc1 mc2 {color RAM}}}
     if {[dict exists $d tiles] || [dict get $d format] eq "nes"} {
         return {{0 (transparent)} 1 2 3}
     }
@@ -198,12 +231,27 @@ proc gk::sprite::check {d} {
             lassign $fault r c msg
             lappend out "frame $i row $r col $c: $msg"
         }
-        if {[dict exists $d tiles] && ([llength $f] != 8 || [string length [lindex $f 0]] != 8)} {
+        if {[dict exists $d tiles] && ![chars $d] && ([llength $f] != 8 || [string length [lindex $f 0]] != 8)} {
             lappend out "tile $i: a tile is 8 x 8"
         }
         incr i
     }
-    if {[target $d] eq "nes" || [dict exists $d tiles]} {
+    if {[chars $d]} {
+        if {[dict get $d target] ne "c64"} {lappend out "a character set is for the C64: target must be c64"}
+        set pal [dict get $d palette]
+        if {[llength $pal] != 3} {lappend out "the palette of a character set has [llength $pal] colors: it must have 3 (bg, mc1, mc2)"}
+        foreach n $pal {
+            if {[catch {num $n} v] || $v < 0 || $v > 15} {lappend out "color $n is not 0 to 15"}
+        }
+        set i 0
+        foreach t [dict get $d tiles] {
+            if {[dict exists $t color] && ([catch {num [dict get $t color]} v] || $v < 0 || $v > 7)} {
+                lappend out "tile $i: the color RAM of a multicolor character is 0 to 7, because bit 3 turns on multicolor"
+            }
+            incr i
+        }
+        if {[llength [dict get $d tiles]] > 256} {lappend out "a character set has at most 256 characters"}
+    } elseif {[target $d] eq "nes" || [dict exists $d tiles]} {
         set pal [dict get $d palette]
         if {[llength $pal] != 4} {lappend out "the palette has [llength $pal] colors: it must have 4"}
         set max [expr {[target $d] eq "nes" ? 63 : 15}]

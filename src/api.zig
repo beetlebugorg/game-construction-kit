@@ -75,7 +75,7 @@ fn rowsOf(it: *Interp, v: Value) Error!codec.Frame {
 
 fn formatOf(it: *Interp, v: Value) Error!codec.Format {
     const s = try it.str(v);
-    return codec.Format.parse(s) orelse return it.fail("bad format \"{s}\": must be c64hires, c64multi, or nes", .{s});
+    return codec.Format.parse(s) orelse return it.fail("bad format \"{s}\": must be c64char, c64hires, c64multi, or nes", .{s});
 }
 
 fn strList(it: *Interp, items: []const []const u8) Error!Value {
@@ -112,15 +112,17 @@ fn cmdSprite(it: *Interp, args: []const Value, _: ?*Cmd) Error!Value {
         if (args.len < 4 or args.len > 5) return it.fail("wrong # args: should be \"gamekit::sprite decode format bytes ?width?\"", .{});
         const f = try formatOf(it, args[2]);
         const bytes = try bytesOf(it, args[3]);
-        const width: usize = if (args.len == 5) @intCast(try it.int(args[4])) else if (f == .c64hires) 24 else if (f == .c64multi) 12 else 8;
+        const width: usize = if (args.len == 5) @intCast(try it.int(args[4])) else if (f == .c64hires) 24 else if (f == .c64multi) 12 else if (f == .c64char) 4 else 8;
         const need: usize = switch (f) {
             .c64hires, .c64multi => 63,
+            .c64char => 8,
             .nes => 16 * (width / 8),
         };
         if (width == 0 or width % 8 != 0 and f == .nes) return it.fail("the width must be a multiple of 8", .{});
         if (bytes.len < need or (f == .nes and bytes.len % need != 0)) return it.fail("wrong byte count {d}", .{bytes.len});
-        const h: usize = if (f == .nes) bytes.len / 16 / (width / 8) * 8 else 21;
-        const buf = try it.alloc().alloc(u8, h * width);
+        const h: usize = if (f == .nes) bytes.len / 16 / (width / 8) * 8 else if (f == .c64char) 8 else 21;
+        const min_w: usize = if (f == .c64char) 4 else 0;
+        const buf = try it.alloc().alloc(u8, h * @max(width, min_w));
         const rows = try it.alloc().alloc([]const u8, h);
         _ = codec.decode(f, bytes, width, buf, rows);
         return strList(it, rows);

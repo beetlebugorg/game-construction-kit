@@ -48,7 +48,7 @@ proc gk::sprited::build {w} {
     bind $w.side.list <<ListboxSelect>> gk::sprited::pick
     ttk::menubutton $w.side.new -text "New" -menu $w.side.new.m
     menu $w.side.new.m -tearoff 0
-    foreach {label fmt} {"C64 multicolor sprite" c64multi "C64 hires sprite" c64hires "NES sprite" nes "Tile set" tiles} {
+    foreach {label fmt} {"C64 multicolor sprite" c64multi "C64 hires sprite" c64hires "NES sprite" nes "Tile set" tiles "C64 character set" chars} {
         $w.side.new.m add command -label $label -command [list gk::sprited::create $fmt]
     }
     pack $w.side.new -side bottom -fill x -padx 4 -pady 4
@@ -175,11 +175,13 @@ proc gk::sprited::reload {rel} {
 }
 
 proc gk::sprited::create {fmt} {
-    set dir [expr {$fmt eq "tiles" ? "tilesets" : "sprites"}]
-    set ext [expr {$fmt eq "tiles" ? ".tiles" : ".sprite"}]
+    set dir [expr {$fmt in {tiles chars} ? "tilesets" : "sprites"}]
+    set ext [expr {$fmt in {tiles chars} ? ".tiles" : ".sprite"}]
     set n 1
     while {[file exists [gk::files::abs $dir/new-$n$ext]]} {incr n}
-    if {$fmt eq "tiles"} {
+    if {$fmt eq "chars"} {
+        set d [dict create target c64 mode chars palette {0 11 12} tiles [list [dict create key A name char0 solid 0 color 1 rows [lrepeat 8 0000]]]]
+    } elseif {$fmt eq "tiles"} {
         set target [dict get [gk::files::project] target]
         set pal [expr {$target eq "nes" ? {0x0f 0x00 0x10 0x30} : {0 11 12 1}}]
         set d [dict create target $target palette $pal tiles [list [dict create key A name tile0 solid 0 rows [lrepeat 8 00000000]]]]
@@ -194,7 +196,7 @@ proc gk::sprited::create {fmt} {
 proc gk::sprited::cell {} {
     variable d
     variable zoom
-    if {[dict exists $d format] && [dict get $d format] eq "c64multi"} {return [list [expr {$zoom * 2}] $zoom]}
+    if {[gk::sprite::wide $d] == 2} {return [list [expr {$zoom * 2}] $zoom]}
     return [list $zoom $zoom]
 }
 
@@ -204,7 +206,7 @@ proc gk::sprited::fitZoom {} {
     set f [lindex [gk::sprite::frames $d] 0]
     set h [llength $f]
     set wpx [string length [lindex $f 0]]
-    if {[dict exists $d format] && [dict get $d format] eq "c64multi"} {set wpx [expr {$wpx * 2}]}
+    set wpx [expr {$wpx * [gk::sprite::wide $d]}]
     # Fit the frame in the canvas, with the origin margin of 8 on each side.
     variable w
     set cw 420
@@ -243,7 +245,7 @@ proc gk::sprited::draw {} {
     set c $w.main.body.c
     $c delete all
     lassign [cell] cw ch
-    set colors [gk::sprite::colors $d]
+    set colors [gk::sprite::colors $d $frame]
     set f [current]
     set grid [gk::theme::color grid]
     set y 0
@@ -299,7 +301,7 @@ proc gk::sprited::drawSwatches {} {
     variable index
     set c $w.main.body.tools.sw
     $c delete all
-    set colors [gk::sprite::colors $d]
+    set colors [gk::sprite::colors $d $::gk::sprited::frame]
     set names [gk::sprite::indexNames $d]
     for {set i 0} {$i < [llength $names]} {incr i} {
         set x [expr {4 + $i * 48}]
@@ -344,14 +346,14 @@ proc gk::sprited::drawStrip {} {
     set colors [gk::sprite::colors $d]
     set x 8
     set i 0
-    set wide [expr {[dict exists $d format] && [dict get $d format] eq "c64multi" ? 2 : 1}]
+    set wide [gk::sprite::wide $d]
     foreach f [gk::sprite::frames $d] {
         set fh [llength $f]
         set fw [expr {[string length [lindex $f 0]] * $wide}]
         set s [expr {max(1, min(3, 72 / max($fh, $fw, 1)))}]
         set img [image create photo -width [expr {$fw * $s}] -height [expr {$fh * $s}]]
         lappend images $img
-        $img put [scaled $f $colors $s $wide]
+        $img put [scaled $f [gk::sprite::colors $d $i] $s $wide]
         $c create image $x 8 -image $img -anchor nw -tags [list frame f$i]
         if {$i == $frame} {
             $c create rectangle [expr {$x - 3}] 5 [expr {$x + $fw * $s + 2}] [expr {11 + $fh * $s}] -outline [gk::theme::color select] -width 2
@@ -442,7 +444,7 @@ proc gk::sprited::paintAt {px py} {
     lset frames $frame [gk::sprite::setPixel $f $px $py $index]
     set d [gk::sprite::withFrames $d $frames]
     set dirty 1
-    $w.main.body.c itemconfigure p$px,$py -fill [lindex [gk::sprite::colors $d] $index]
+    $w.main.body.c itemconfigure p$px,$py -fill [lindex [gk::sprite::colors $d $::gk::sprited::frame] $index]
 }
 
 proc gk::sprited::eyedrop {x y} {
@@ -541,7 +543,19 @@ proc gk::sprited::paletteClick {x y} {
     set size [expr {$cols == 8 ? 24 : 12}]
     set n [expr {int(($y - 2) / $size) * $cols + int(($x - 2) / $size)}]
     if {$n < 0 || $n >= [llength $colors]} return
-    if {[dict exists $d colors]} {
+    variable problems
+    if {[gk::sprite::chars $d] && $index == 3} {
+        # The color RAM of a multicolor character: 0 to 7 only.
+        if {$n > 7} {
+            variable w
+            $w.main.body.tools.problems configure -text "A multicolor character can use only the first 8 colors (0 to 7) for its own color."
+            return
+        }
+        variable frame
+        set tiles [dict get $d tiles]
+        lset tiles $frame [dict replace [lindex $tiles $frame] color $n]
+        dict set d tiles $tiles
+    } elseif {[dict exists $d colors]} {
         set key [lindex [gk::sprite::indexNames $d] $index]
         dict set d colors $key $n
     } else {
@@ -599,12 +613,12 @@ proc gk::sprited::showPreview {} {
     if {![dict exists $d frames]} {gk_sprite_preview blank; return}
     set frames [gk::sprite::frames $d]
     set f [lindex $frames [expr {$anim % max(1, [llength $frames])}]]
-    set wide [expr {[dict get $d format] eq "c64multi" ? 2 : 1}]
+    set wide [gk::sprite::wide $d]
     set fw [expr {[string length [lindex $f 0]] * $wide}]
     set s [expr {max(1, 96 / max([llength $f], $fw, 1))}]
     gk_sprite_preview blank
     gk_sprite_preview configure -width [expr {$fw * $s}] -height [expr {[llength $f] * $s}]
-    gk_sprite_preview put [scaled $f [gk::sprite::colors $d] $s $wide]
+    gk_sprite_preview put [scaled $f [gk::sprite::colors $d [expr {$anim % max(1, [llength $frames])}]] $s $wide]
 }
 
 # The speed of the Speed box goes in the file.

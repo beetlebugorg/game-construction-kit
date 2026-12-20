@@ -7,6 +7,15 @@
 # writes to the SID, and the cycles of the simulator; it has no picture
 # of the screen.
 #
+# The export of a level drawn from a C64 character set writes
+# `build/level-NAME-c64.tcl`: the characters at $C800, the screen codes
+# of the first screen (40 x 25 cells from the top left) at $C400, and
+# the proc `level_NAME_show`. The proc selects bank 3 ($DD00), the
+# screen and the characters ($D018 = $14), the multicolor mode ($D016),
+# the 3 shared colors ($D021 to $D023), and fills the color RAM from the
+# color of the character of each cell, plus 8 (the multicolor bit). The
+# sprites of build/sprites-c64.tcl then have $C000 to $C3FF: 16 frames.
+#
 # The export writes `build/sprites-c64.tcl`: one `ztcl::board::data`
 # command for each frame of each C64 sprite, 64 bytes apart from $C000,
 # with a comment that names the sprite and the frame. A game script
@@ -88,9 +97,72 @@ proc gk::c64::exportText {} {
     return $out
 }
 
+# The text of the export of a level from a character set. Gives an
+# error in plain words when the level has no character set.
+proc gk::c64::exportLevel {rel} {
+    set d [gk::level::load $rel]
+    set ts [gk::level::tileset $d]
+    if {![gk::sprite::chars $ts]} {error "the level [file rootname [file tail $rel]] has no C64 character set: its tile set needs mode chars"}
+    set id [string map {- _} [file rootname [file tail $rel]]]
+    regsub -all {[^A-Za-z0-9_]} $id _ id
+    set codes {}
+    set i 0
+    foreach t [dict get $ts tiles] {
+        dict set codes [dict get $t key] $i
+        incr i
+    }
+    set charbytes {}
+    foreach t [dict get $ts tiles] {
+        binary scan [gamekit::sprite encode c64char [dict get $t rows]] cu* b
+        lappend charbytes {*}$b
+    }
+    # The screen: the top layer with a tile wins; an empty cell is
+    # character 0 with the background around it.
+    set names [gk::level::layerNames $d]
+    set screen {}
+    for {set y 0} {$y < 25} {incr y} {
+        for {set x 0} {$x < 40} {incr x} {
+            set code 0
+            foreach l $names {
+                set k [gk::level::tileAt $d $l $x $y]
+                if {$k ne "." && [dict exists $codes $k]} {set code [dict get $codes $k]}
+            }
+            lappend screen $code
+        }
+    }
+    set colors {}
+    foreach t [dict get $ts tiles] {
+        lappend colors [expr {([dict exists $t color] ? [gk::sprite::num [dict get $t color]] : 1) & 7 | 8}]
+    }
+    while {[llength $colors] < 4} {lappend colors 9}
+    lassign [lmap n [dict get $ts palette] {gk::sprite::num $n}] bg mc1 mc2
+    set out "# The level \"[dict get $d name]\" from gamekit: [llength [dict get $ts tiles]] characters at \$C800, the screen at \$C400.\n"
+    append out "# Call level_${id}_show to show it.\n"
+    append out "ztcl::board::data 0xC800 {$charbytes}\n"
+    append out "ztcl::board::data 0xC400 {$screen}\n"
+    append out "set level_${id}_colors {$colors}\n"
+    append out "proc level_${id}_show {} {\n"
+    append out "    global level_${id}_colors\n"
+    append out "    ztcl::board::poke 0xDD00 \[expr {(\[ztcl::board::peek 0xDD00\] & 252)}\]\n"
+    append out "    ztcl::board::poke 0xD018 20\n"
+    append out "    ztcl::board::poke 0xD016 \[expr {\[ztcl::board::peek 0xD016\] | 16}\]\n"
+    append out "    ztcl::board::poke 0xD021 $bg\n    ztcl::board::poke 0xD022 $mc1\n    ztcl::board::poke 0xD023 $mc2\n"
+    append out "    for {set i 0} {\$i < 1000} {incr i} {\n"
+    append out "        ztcl::board::poke \[expr {-10240 + \$i}\] \[lindex \$level_${id}_colors \[ztcl::board::peek \[expr {-15360 + \$i}\]\]\]\n"
+    append out "    }\n}\n"
+    return $out
+}
+
 proc gk::c64::export {} {
     gk::files::write build/sprites-c64.tcl [exportText]
-    return build/sprites-c64.tcl
+    set out build/sprites-c64.tcl
+    foreach rel [gk::files::assets level] {
+        if {[catch {gk::sprite::chars [gk::level::tileset [gk::level::load $rel]]} c] || !$c} continue
+        set name build/level-[file rootname [file tail $rel]]-c64.tcl
+        gk::files::write $name [exportLevel $rel]
+        lappend out $name
+    }
+    return $out
 }
 
 # The folder of the ROMs of the C64 machine: the setting `c64roms` of

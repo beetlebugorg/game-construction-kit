@@ -93,7 +93,7 @@ proc gk::game::run {what} {
             return $text
         }
         c64,export {
-            return "Wrote [gk::c64::export]."
+            return "Wrote [join [gk::c64::export] {, }]."
         }
         nes,export {
             return [gk::nes::export]
