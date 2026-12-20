@@ -27,9 +27,35 @@
 
 namespace eval gk::c64 {}
 
-# The ztcl of gamekit has the module `ztcl::c64`.
+# The backend: `program PATH` when the variable GAMEKIT_ZTCL names a
+# ztcl program (a newer ztcl than the one inside gamekit, for a test of
+# its ztcl::c64), else `module` when the ztcl of gamekit has the module
+# ztcl::c64, else "".
 proc gk::c64::backend {} {
+    if {[info exists ::env(GAMEKIT_ZTCL)] && [file executable $::env(GAMEKIT_ZTCL)]} {
+        return [list program $::env(GAMEKIT_ZTCL)]
+    }
     expr {[catch {package require ztcl::c64}] ? "" : "module"}
+}
+
+# Runs ztcl::c64::run on SCRIPT in the program Z: gives its dict.
+proc gk::c64::runProgram {z script args} {
+    set dir [gk::files::abs build]
+    file mkdir $dir
+    set src [file join $dir .c64-script.tcl]
+    set runner [file join $dir .c64-run.tcl]
+    gk::files::write build/.c64-script.tcl $script
+    gk::files::write build/.c64-run.tcl {package require ztcl::c64
+set ch [open [lindex $argv 0]]
+set s [read $ch]
+close $ch
+puts [ztcl::c64::run $s {*}[lrange $argv 1 end]]
+}
+    try {
+        return [exec $z --allow file,channels,package $runner $src {*}$args]
+    } finally {
+        file delete $src $runner
+    }
 }
 
 proc gk::c64::available {} {
@@ -60,6 +86,14 @@ proc gk::c64::build {} {
             set bytes [ztcl::c64::build [script] -board c64]
             gk::files::writeBytes $rel $bytes
         }
+        program {
+            gk::files::write build/.c64-script.tcl [script]
+            try {
+                exec [lindex $b 1] c64 build [gk::files::abs build/.c64-script.tcl] -o [gk::files::abs $rel]
+            } finally {
+                file delete [gk::files::abs build/.c64-script.tcl]
+            }
+        }
         default noBackend
     }
     return [list $rel [file size [gk::files::abs $rel]]]
@@ -68,11 +102,15 @@ proc gk::c64::build {} {
 # Runs the game script in the simulator. Gives a dict: `out` (the text
 # of the screen), `sid` (the writes: cycle register value), `status`,
 # and `cycles` when the backend gives them.
-proc gk::c64::run {{max_cycles 2000000}} {
+proc gk::c64::run {{max_cycles 2000000} {text ""}} {
+    if {$text eq ""} {set text [script]}
     set b [backend]
     switch [lindex $b 0] {
         module {
-            return [ztcl::c64::run [script] -board c64 -max-cycles $max_cycles]
+            return [ztcl::c64::run $text -board c64 -max-cycles $max_cycles]
+        }
+        program {
+            return [runProgram [lindex $b 1] $text -board c64 -max-cycles $max_cycles]
         }
     }
     noBackend
@@ -144,7 +182,7 @@ proc gk::c64::exportLevel {rel} {
     append out "proc level_${id}_show {} {\n"
     append out "    global level_${id}_colors\n"
     append out "    ztcl::board::poke 0xDD00 \[expr {(\[ztcl::board::peek 0xDD00\] & 252)}\]\n"
-    append out "    ztcl::board::poke 0xD018 20\n"
+    append out "    ztcl::board::poke 0xD018 18\n"
     append out "    ztcl::board::poke 0xD016 \[expr {\[ztcl::board::peek 0xD016\] | 16}\]\n"
     append out "    ztcl::board::poke 0xD021 $bg\n    ztcl::board::poke 0xD022 $mc1\n    ztcl::board::poke 0xD023 $mc2\n"
     append out "    for {set i 0} {\$i < 1000} {incr i} {\n"
@@ -209,7 +247,11 @@ proc gk::c64::export {} {
     foreach rel [gk::files::assets level] {
         if {[catch {gk::sprite::chars [gk::level::tileset [gk::level::load $rel]]} c] || !$c} continue
         set name build/level-[file rootname [file tail $rel]]-c64.tcl
-        gk::files::write $name [exportLevel $rel]
+        if {[dict get [gk::level::load $rel] kind] eq "firstperson"} {
+            gk::files::write $name [exportMaze $rel]
+        } else {
+            gk::files::write $name [exportLevel $rel]
+        }
         lappend out $name
     }
     return $out

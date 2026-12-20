@@ -163,19 +163,29 @@ Done: the level kind, the check, the maze, `gamekit::ray`, the 3D view with the 
 | The demo | A C64 starter with a small maze, 4 textures, a key, a locked door, and a coin. |
 | Tests | The model and the check, the maze with a seed, the raycaster (a known map, the distance and the cell of the middle column, the hit under a pixel), the editor (walk with the keys, a click in 3D selects the cell), the level tool actions, and the first run with 3 choices. |
 
-### Part 2: the C64 export
+### Part 2: the C64 export (done)
 
-First a research page, `docs/dev/research/c64-raycast.md`, with the cycles that the 6502 simulator of ztcl counts for each way, before the choice:
+The research page [c64-raycast.md](research/c64-raycast.md) has the cycles of the 3 ways in the simulator of `ztcl::c64`. The choice: a raycaster in character mode with 20 columns of 2 characters, 11 frames a second on a turn. Way 1 (turns of 90 degrees) runs at 21 frames a second but turns only by 90 degrees; way 3 (a bitmap) runs at 0.18.
 
-1. Turns of 90 degrees and steps of one cell, with the walls drawn from a few sizes of character blocks for each depth, as the dungeon games of the C64 did. The cheapest; a frame for each step.
-2. A raycaster of 40 columns in character mode, with 32 or 64 angles, tables of sines and of the step of each ray, and the wall height drawn as a column of characters of 8 heights in a character set.
-3. The same at 80 columns with a low-resolution bitmap, 2 pixels to a column.
+**Export assets** writes `build/level-NAME-c64.tcl` for a first person level (`gk::c64::exportMaze`, `src/target/c64/maze.tcl`): the map, the tables of the rays, the heights, the products, and the characters of the tile set, and the procs `level_NAME_show`, `level_NAME_frame`, `level_NAME_step` (the joystick of port 2), and `level_NAME_play`. On the Star Maze demo a frame of a turn takes 91,263 cycles: 10.8 frames a second. The map has at most 16 x 16 cells. The objects do not show yet: next, as sprites of the VIC-II.
 
-The choice is the best one that keeps 10 frames a second or more, with the frame counts of the simulator on the page. The export writes the map, the textures, and the tables for the game script, as the level export does now.
+The ztcl inside gamekit is older than the `ztcl::board::data` of the export. With `GAMEKIT_ZTCL` set to a newer `ztcl` program, the Game tab and the tests build and run the C64 game with it; the test `fp-c64-export` then runs the view in the simulator and checks the frames a second.
 
-### Part 3: the NES (plan only)
+### Part 3: the NES (plan)
 
-The PPU draws from name tables of 8 x 8 tiles, and only in the vertical blank can the game write to them: about 2,270 cycles, or some 150 to 200 bytes with unrolled copies. The ways: 32 columns of tiles with a set of tiles for the heights of the top and the bottom of a wall (CHR ROM), and the columns written over 2 or 3 frames; or CHR RAM (UxROM) and the columns drawn into the pattern tables. The colors come in areas of 16 x 16 pixels, so a texture has one color set of 3 colors and the background. This part waits for the NES game build of ztcl in gamekit.
+The same raycaster runs on the NES: the 6502 subset of `ztcl::c64` has the board `nes`, and the NES has 1,789,773 cycles a second, 1.8 times the C64. The work of the CPU for a frame of the C64 (91,000 cycles) is about 3 frames of the NES (29,780 cycles each): 20 views a second for the CPU. The limit is the PPU.
+
+| Piece | Plan |
+|---|---|
+| The board | `nes` (NROM): 32 KB of PRG ROM for the code and the tables, 8 KB of CHR ROM for the tiles. The tables of the C64 export (the map, the rays, the products, the heights) go in the PRG ROM with `ztcl::board::data`; the map goes to the RAM when doors open. |
+| The tiles | CHR ROM: the ceiling, the floor, 8 tiles for the top of a wall in 1 to 8 pixels, 8 for its bottom, and the wall tiles of the tile set of the level (`ztcl::board::chr`). |
+| The draw | The PPU takes writes only in the vblank: about 2,270 cycles, and about 100 bytes of the update list of the NMI handler. A column of the view is 2 tiles wide. A changed column is 2 entries of the update list in the column mode (bit 7 of the count: the address goes up by 32): the rows of the top that changed and their mirror at the bottom, 4 bytes of header each. A turn changes about 100 to 200 bytes: the view takes 1 or 2 vblanks, 15 to 30 views a second. The frame waits for the list to empty before the next view. |
+| The colors | An attribute byte gives a color set to an area of 32 x 32 pixels: 2 columns of the view and 4 rows. A view column of 2 tiles shares each attribute byte with its neighbor, so a color set for a wall comes from the nearer of the 2 columns. 4 color sets: color 0 the ceiling for all, then the floor and 2 colors of a wall. A level gets at most 4 wall colors. The attribute bytes of a column change only when its wall changes, through the update list. |
+| The size | The map at most 16 x 16, as on the C64. |
+| Input | The pad: left and right turn, up and down walk. |
+| Tests | The export, then the view in the simulator of the NES (`ztcl::c64::run -board nes -frames N -shots`): the tiles of the middle row, and `work_max` under 2 frames of 29,780 cycles for a turn. |
+
+This part waits for the NES game build of ztcl in gamekit, as the other NES games do.
 
 ## Next items
 

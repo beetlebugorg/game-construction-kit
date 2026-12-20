@@ -500,3 +500,39 @@ test group-tool {
     file delete [gk::files::abs levels/g.level]
     list [lindex $a 0 1] [lindex $b 0 1] [lindex $c 0 1] [lindex $d 0 1] [lmap o $objs {dict get $o kind}]
 } {{levels/g.level: 4 objects: coin #5 comet, coin #7, coin #8, coin #9} {moved coin #5 at 32,3; coin #7 at 3,0; coin #8 at 5,0; coin #9 at 7,0} {points in levels/g.level: coin #5: 20 points; coin #7: 20 points; coin #8: 20 points; coin #9: 20 points} {took away 4 objects from levels/g.level: #5, #7, #8, #9} {spawn enemy platform enemy door}}
+
+# The C64 export of a first person level: the tables and the procs, a
+# map of 16 x 16 at most, and, with a ztcl::c64 that has data (a newer
+# ztcl through GAMEKIT_ZTCL), the view in the 6502 simulator: a wall in
+# the middle row of each column, and 10 frames a second or more on a
+# turn (985,248 cycles a second on a PAL C64).
+test fp-c64-export {
+    set dir [gk::test::project maze]
+    gk::test::in $dir {
+        set text [gk::c64::exportMaze levels/maze.level]
+        set files [gk::c64::export]
+        set big [gk::level::load levels/maze.level]
+        dict set big width 20
+        gk::level::save levels/big.level $big
+        set c [catch {gk::c64::exportMaze levels/big.level} m]
+        file delete [gk::files::abs levels/big.level]
+        set r [list [string match "*proc level_maze_play*" $text] [expr {"build/level-maze-c64.tcl" in $files}] $c $m]
+        if {[catch {gk::c64::run 100000 "ztcl::board::data 0xC000 {1 2 3 4}\nputs ok"}]} {
+            lappend r skipped
+        } else {
+            set show "$text\nlevel_maze_show\nfor {set c 0} {\$c < 40} {incr c} {puts -nonewline \"\[ztcl::board::peek \[expr {-15360 + 480 + \$c}\]\] \"}\nputs {}\n"
+            set out [dict get [gk::c64::run 20000000 $show] out]
+            set row [lrange [string trim $out] 0 39]
+            set walls [llength [lmap x $row {expr {$x >= 32 ? 1 : [continue]}}]]
+            set cycles {}
+            foreach n {0 8} {
+                set s "$text\nlevel_maze_show\nfor {set i 0} {\$i < $n} {incr i} {\n    set l_maze_pa \[expr {(\$l_maze_pa + 4) & 255}\]\n    level_maze_frame\n}\nputs done\n"
+                lappend cycles [dict get [gk::c64::run 50000000 $s] cycles]
+            }
+            set per [expr {([lindex $cycles 1] - [lindex $cycles 0]) / 8}]
+            lappend r $walls [expr {$per < 98524 ? "fast" : "slow: $per cycles a frame"}]
+            puts stderr "fp-c64-export: $per cycles a frame on a turn"
+        }
+    }
+    set r
+} [expr {[info exists ::env(GAMEKIT_ZTCL)] ? {1 1 1 {the level big is 20 x 15 cells: the C64 first person view takes at most 16 x 16} 40 fast} : {1 1 1 {the level big is 20 x 15 cells: the C64 first person view takes at most 16 x 16} skipped}}]

@@ -1,0 +1,3 @@
+- **First person on the C64**: Export assets writes a raycaster for a first person level: the view in character mode, 20 columns of 2 characters, about 11 frames a second, with the joystick to turn and walk. docs/dev/research/c64-raycast.md has the cycle counts of the 3 ways that were tried.
+- **GAMEKIT_ZTCL**: the C64 build and run can use a newer `ztcl` program.
+- **Fix**: the C64 export of a level shows its own characters: the VIC-II now reads them at $C800.
