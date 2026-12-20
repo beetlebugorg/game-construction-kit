@@ -1,0 +1,16 @@
+# References
+
+The sources of the facts in the code of gamekit. gamekit copies no code of these sources.
+
+| Source | Used in | For |
+|---|---|---|
+| MOS 6581 SID data sheet (MOS Technology, 1982) | `src/sound/sid.zig` | The attack, decay, and release times, the waveforms, the pulse width, the filter modes, and the registers. |
+| The NESdev wiki, "APU", "APU Pulse", "APU Triangle", "APU Noise", "APU Envelope", "APU Sweep", "APU Frame Counter" (https://www.nesdev.org/wiki/) | `src/sound/apu.zig` | The duty sequences, the timer and its frequency, the noise periods of NTSC, the envelope, the sweep, and the frame counter. |
+| The NESdev wiki, "NTSC video" and "PPU palettes" | `src/sprite/palette.zig` | The voltage levels of the PPU and the phases of the hues. The code decodes the signal with its own YIQ math. |
+| The NESdev wiki, "PPU pattern tables" and "iNES" | `src/sprite/codec.zig`, `src/target/nes/ines.zig` | The two planes of a tile, and the header of a .nes file. |
+| Philip Timmermann, "Calculating the color palette of the VIC II" (pepto.de) | `src/sprite/palette.zig` | The RGB values of the 16 colors of the C64. |
+| Commodore 64 Programmer's Reference Guide (Commodore, 1982), chapter 3, "Sprite graphics" | `src/sprite/codec.zig` | The bytes of a sprite, the multicolor bit pairs, and the registers $D025 to $D027. |
+| ztcl, `docs/modules/c64.md` | `src/target/c64/build.tcl` | The 6502 subset of Tcl, `ztcl c64`, and `ztcl::board::data`. |
+| dockyard | `src/main.zig`, `src/mcp/` | The design of a ztk app with a terminal pane and an MCP bridge. Same author. |
+
+The licenses of the code that the build compiles are in `licenses/`: ztk and ztcl (BSD-2-Clause), and the notices of the code that ztcl and ztk include.

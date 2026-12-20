@@ -1,0 +1,50 @@
+# The fields of a bug of ISSUES.md.
+name: Bug
+description: A fault of gamekit, with the steps to see it again.
+labels: [bug, needs-triage]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Give one bug. Search the issues first. Paste text as text. Leave out private data: names, user names, host names, home folder paths, tokens, and keys. The format is in ISSUES.md.
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: The line of `gamekit --version`.
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: System
+      description: The OS, its version, and the CPU, such as `macOS 15, arm64`.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps
+      description: The steps from the start of the app, with a demo project or the smallest asset file that shows the fault.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected
+    validations:
+      required: true
+  - type: textarea
+    id: got
+    attributes:
+      label: Got
+      description: The message, and the output of the `log` tool or of the terminal.
+      render: text
+    validations:
+      required: true
+  - type: input
+    id: how-often
+    attributes:
+      label: How often
+    validations:
+      required: true

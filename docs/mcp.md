@@ -1,0 +1,40 @@
+# MCP tools
+
+`gamekit --mcp FOLDER` is an MCP server on stdin and stdout. The `.mcp.json` of a project starts it for the agent program. The server sends each tool call to the window of the project through the bridge: a loopback TCP port and a token in `.gamekit/bridge`. The window must be open.
+
+| Tool | Arguments | Result |
+|---|---|---|
+| `selection` | | What the person clicked last: a line of text and a dict with the file, the cell, the layer, the tile, the object, the frame, the pixels, or the plot and the parameter. |
+| `project` | | The name, the target, the files of each kind with their count of problems, and the open tab. |
+| `check` | `path` | The problems of one asset file, from the checks of the editors. |
+| `screenshot` | `editor` | A PNG of the window (the default) or of the tab `sprites`, `levels`, `sound`, or `game`. |
+| `open` | `path` | Shows a file in its editor. |
+| `select` | `path`, `x`, `y`, and `x1` `y1` `frame` for a sprite, or `param` for a sound | Points at a part for the person, as a click does. |
+| `play` | `path` | Plays a sound file. |
+| `build` | | Builds the game: for the C64 the .prg file and a run in the simulator, for the NES the export. |
+| `log` | | The messages of the window since the last call. |
+| `eval` | `script` | Runs Tcl in the window. |
+
+## An example
+
+The person clicks the platform at (19, 8) of `levels/garden-1.level` and types "make this longer". The agent calls `selection`:
+
+```text
+levels/garden-1.level: platform #3 3x1 at (19,8)
+
+editor level
+x 19
+y 8
+what object
+object {id 3 kind platform x 18 y 8 w 3 h 1 props {moves up-down range 3 speed 1}}
+file levels/garden-1.level
+level {Garden 1}
+kind side
+n 1
+```
+
+It changes `w 3` to `w 5` in the file, calls `check`, and calls `screenshot` with `editor levels` to see the result.
+
+## The bridge
+
+A request is a line `TOKEN LENGTH` and LENGTH bytes of UTF-8: a Tcl list of the tool name and a dict of the arguments. The answer is a line `ok LENGTH` or `error LENGTH`, then the bytes: a list of parts, each `text TEXT` or `image BASE64`. The token is 32 hex digits from `/dev/urandom`, made at each start of the window.

@@ -1,0 +1,30 @@
+# The fields of an idea of ISSUES.md.
+name: Idea
+description: A new feature or a change of gamekit.
+labels: [idea, needs-triage]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: The problem
+      description: Who needs it, and what they do today in its place.
+    validations:
+      required: true
+  - type: input
+    id: editor
+    attributes:
+      label: The editor
+      description: The tab, the asset kind, or the MCP tool that it changes.
+    validations:
+      required: true
+  - type: dropdown
+    id: target
+    attributes:
+      label: The target
+      options: [C64, NES, Both, Neither]
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives

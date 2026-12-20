@@ -1,0 +1,6 @@
+- **The first window**: a terminal pane for the agent program, and the tabs Sprites, Levels, Sound, and Game. The editors reload a file after each change on the disk.
+- **Point at it**: a click on a level tile or object, a sprite rectangle, or a sound plot sets the selection, and the MCP tool `selection` gives it to the agent with the file, the layer, the tile, the object, and its props.
+- **Sprites**: C64 multicolor and hires sprites and NES tiles, with the palette limits of each target, frames, and the bytes of each format.
+- **Levels**: side scrollers with layers and objects, and top-down grids of rooms with their exits.
+- **Sound**: SID and APU sounds from a file, with the waveform, the envelope, the pitch, the filter, and the output plotted, and Play.
+- **Game**: the C64 build and a run in the 6502 simulator of ztcl, and a .nes export of the tiles.

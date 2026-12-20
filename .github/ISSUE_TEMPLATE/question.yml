@@ -1,0 +1,17 @@
+# The fields of a question of ISSUES.md.
+name: Question
+description: A question about gamekit.
+labels: [question, needs-triage]
+body:
+  - type: input
+    id: read
+    attributes:
+      label: What you read first
+    validations:
+      required: true
+  - type: textarea
+    id: question
+    attributes:
+      label: The question
+    validations:
+      required: true

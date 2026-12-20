@@ -1,0 +1,64 @@
+# Architecture
+
+gamekit is one Zig program, `gamekit`. It embeds ztk (the windows and widgets of Tk) and ztcl (the Tcl interpreter), and runs Tcl scripts that are compiled into the program. Each kind of asset has a feature folder in `src/`, and each folder keeps its code in layers.
+
+## The layers
+
+From the bottom to the top. A layer uses only the layers under it.
+
+| Layer | What it is | Rules |
+|---|---|---|
+| 1. Formats and synthesis (Zig) | The bytes of a sprite of each target, the palettes, the SID and APU models, WAV, iNES. | Pure functions with unit tests. No Tcl, no ztk, no file, no clock. |
+| 2. The Zig API | `src/api.zig`: the commands `gamekit::sprite`, `gamekit::palette`, `gamekit::sound`, and `gamekit::nes`, which wrap layer 1 for Tcl. | Only conversions of values and errors. |
+| 3. Models (Tcl) | `src/project/`, `src/*/model.tcl`, `src/target/*/*.tcl`: the files of a project, the dicts of each asset, the checks, the queries ("what is at this cell"), the text of a selection, the build and the export. | No Tk: the check `layers` finds a Tk command. The MCP server and the tests use the models with no window. |
+| 4. Editors (Tcl and Tk) | `src/*/editor.tcl`, `src/game/tab.tcl`, `src/ui/`: the tabs, the canvases, and the window. | An editor reads and writes assets only through its model, and sets the selection through `gk::sel::put`. |
+| 5. MCP | `src/mcp/`: the bridge in the window (`bridge.tcl`), and the server of `gamekit --mcp` (`server.tcl`, `tools.tcl`). | The tools call the models and the editors. The server process has the models only, and asks the window for each tool. |
+
+The rule "Zig first" puts each computation of bytes or of samples in layer 1, so the plots, Play, the export, and the tests use one code path. Tcl holds the parts that the person and the agent edit as text: the asset dicts, the checks, and the UI.
+
+## The folders
+
+| Folder | Concern | Files |
+|---|---|---|
+| `src/` | The program | `main.zig` (flags, the interpreter, the app), `host.zig` (the capabilities, clocks, and sound output of the host), `api.zig` (layer 2), `scripts.zig` (the order of the scripts in the program). |
+| `src/project/` | A project | `files.tcl` (paths, reads and writes, the watcher), `selection.tcl` (the selection), `sample.tcl` (the demo projects), `template.tcl` (`CLAUDE.md` and `.mcp.json` of a new project). |
+| `src/sprite/` | Sprites and tile sets | `codec.zig`, `palette.zig`, `model.tcl`, `editor.tcl`. |
+| `src/level/` | Levels | `model.tcl` (layers, rooms, objects, hit tests), `editor.tcl`. |
+| `src/sound/` | Sounds | `sid.zig`, `apu.zig`, `wav.zig`, `sound.zig` (parse and dispatch), `model.tcl` (parameter tables, play), `editor.tcl`. |
+| `src/game/` | The Game tab | `tab.tcl`. |
+| `src/target/c64/` | The C64 | `build.tcl`: the build and the run through `ztcl c64`, and the export of sprites. Milestone 2 adds the VICE wrapper here. |
+| `src/target/nes/` | The NES | `ines.zig`, `export.tcl`. Milestone 2 adds the Nestopia wrapper here. |
+| `src/mcp/` | MCP | `bridge.tcl`, `server.tcl`, `tools.tcl`. |
+| `src/ui/` | The window | `app.tcl` (the panes, the tabs, the status bar, the agent program), `theme.tcl`. |
+| `tests/` | The test harness | `run.tcl`. The tests of each area are next to its code: `src/AREA/AREA.test.tcl`. The unit tests of Zig are in each `.zig` file. |
+| `tools/dev/` | `./dev` | `main.tcl`, `check.tcl`, `land.tcl`, `release.tcl`. |
+| `tools/release/` | Release programs | `build.tcl`. |
+| `tools/docs/` | Screenshots | `shots.tcl`. |
+
+Each source file stays under 2,000 lines (the check `size`). A file that grows splits by concern, such as `editor.tcl` into `canvas.tcl` and `panel.tcl`.
+
+## The processes
+
+```text
++-------------------- gamekit (window) --------------------+
+| terminal pane: the agent program  | tabs: the editors     |
+|        |                          | models | Zig API       |
+|        | (stdio)                  | bridge: 127.0.0.1:PORT|
++--------|----------------------------------^---------------+
+         v                                  |
+   gamekit --mcp .   ---- TOKEN + request --+
+   (models, no window)
+```
+
+1. The window starts the bridge on a loopback port and writes `.gamekit/bridge` with the port and a random token.
+2. The agent program starts `gamekit --mcp .` from `.mcp.json`.
+3. The server reads the port and the token, and sends each tool call to the window.
+4. The window runs the tool on its models and editors, and answers with text and PNG images.
+
+## The selection
+
+A click in an editor makes a dict: the editor, the file, and the facts of the part (the cell, the layer, the tile, the object, the frame, the pixels, the plot, or the parameter). `gk::sel::put` adds a count, keeps the dict, shows its text in the status bar, writes `.gamekit/selection.txt`, and calls the listeners. The tool `selection` returns the text and the dict. The text comes from the model of the asset (`gk::level::describe`, `gk::sprite::describeSel`, `gk::sound::describe`), so the agent and the person read the same words.
+
+## The file watcher
+
+`gk::files::watch` reads the modification time and size of each asset file every 400 ms. A file that the window wrote itself has a known stamp and gives no event. For another change, each editor that shows the file loads it again, and keeps its frame, its zoom, and its view.
