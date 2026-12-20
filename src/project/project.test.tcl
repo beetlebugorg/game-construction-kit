@@ -1,0 +1,78 @@
+# Tests of the project files: the template for the agent program, the
+# poll of the changes, and the exports of the targets.
+#
+# Copyright (c) 2026 Jeremy Collins
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+test template-files {
+    list [file exists [gk::files::abs CLAUDE.md]] [file exists [gk::files::abs .mcp.json]] [file exists [gk::files::abs .gamekit/bridge]]
+} {1 1 1}
+
+test template-mcp-json {
+    package require ztcl::json
+    dict get [ztcl::json parse [gk::files::read .mcp.json]] mcpServers gamekit args
+} {--mcp .}
+
+test template-claude-md {
+    string match "*Commodore 64*selection*" [gk::files::read CLAUDE.md]
+} 1
+
+test project-dict {
+    dict get [gk::files::project] target
+} c64
+
+test files-assets {
+    list [gk::files::assets level] [gk::files::kindOf x/y.tiles] [gk::files::kindOf game.tcl]
+} {levels/garden-1.level tiles {}}
+
+test files-poll {
+    gk::files::snapshot
+    after 1100
+    set f [open [gk::files::abs sounds/zap.sound] a]
+    puts $f "notes {louder}"
+    close $f
+    set changed [gk::files::poll]
+    list $changed [gk::files::poll]
+} {sounds/zap.sound {}}
+
+test files-not-a-dict {
+    gk::files::write sounds/bad.sound "chip sid wave"
+    set r [catch {gk::sound::load sounds/bad.sound} msg]
+    file delete [gk::files::abs sounds/bad.sound]
+    list $r $msg
+} {1 {sounds/bad.sound is not a Tcl dict}}
+
+test nes-export {
+    gk::test::in $gk::test::nesdir {
+        set text [gk::nes::export]
+        set f [open [gk::files::abs build/lantern-keep.nes] rb]
+        set rom [read $f]
+        close $f
+        binary scan $rom a4cucu magic prg chr
+        list $magic $prg $chr [string length $rom] [string match "build/lantern-keep.nes: 12 tiles*" $text]
+    }
+} [list NES\x1a 1 1 24592 1]
+
+test c64-export {
+    set rel [gk::c64::export]
+    set text [gk::files::read $rel]
+    list $rel [regexp -all {ztcl::board::data 0x} $text] [string match "*ztcl::board::data 0xC000 \{*" $text]
+} {build/sprites-c64.tcl 3 1}
+
+test c64-build {
+    if {![gk::c64::available]} {
+        set r skipped
+    } else {
+        lassign [gk::c64::build] rel size
+        set r [list $rel [expr {$size > 100}]]
+    }
+} [expr {[gk::c64::available] ? {build/comet-garden.prg 1} : "skipped"}]
+
+test c64-run {
+    if {![gk::c64::available]} {
+        set r skipped
+    } else {
+        set out [gk::c64::run]
+        set r [list [string match "comet garden*press fire*" [string trim [dict get $out out]]] [expr {[llength [dict get $out sid]] > 4}]]
+    }
+} [expr {[gk::c64::available] ? {1 1} : "skipped"}]

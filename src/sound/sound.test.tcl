@@ -1,0 +1,86 @@
+# Tests of the sound model: the parser and the synthesis in Zig
+# (gamekit::sound), the files, and the clicks of the sound editor.
+#
+# Copyright (c) 2026 Jeremy Collins
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+test sound-check-good {
+    gk::sound::check [gk::sound::load sounds/jump.sound]
+} {}
+
+test sound-check-bad-key {
+    gk::sound::check {chip sid wave pulse colour 3}
+} {{unknown key "colour"}}
+
+test sound-check-range {
+    gk::sound::check {chip sid attack 16}
+} {{attack must be 0 to 15: "16"}}
+
+test sound-check-chip {
+    gk::sound::check {chip ay}
+} {{chip must be sid or apu: "ay"}}
+
+test sound-wav {
+    set wav [gamekit::sound render {chip sid wave saw gate_ms 50 release 0} 8000]
+    binary scan $wav a4ia4 riff size wave
+    list $riff $wave [expr {[string length $wav] - 8 == $size}]
+} {RIFF WAVE 1}
+
+test sound-duration {
+    gamekit::sound duration {chip apu duration_ms 250}
+} 250.0
+
+test sound-plot-lengths {
+    set d [gk::sound::load sounds/zap.sound]
+    lmap k {cycle envelope pitch filter output} {llength [gamekit::sound plot $d $k 50]}
+} {50 50 50 50 50}
+
+test sound-pitch-sweep {
+    set p [gamekit::sound plot {chip sid freq 1000 freq_end 250 sweep_ms 100 gate_ms 100} pitch 10]
+    list [expr {round([lindex $p 0])}] [expr {[lindex $p end] < 300}]
+} {1000 1}
+
+test sound-apu-quantized {
+    # The APU plays the frequency of the nearest timer value.
+    expr {round([lindex [gamekit::sound plot {chip apu channel pulse1 freq 440} pitch 4] 0])}
+} 440
+
+test sound-render-deterministic {
+    set d [gk::sound::load sounds/boom.sound]
+    expr {[gamekit::sound render $d 11025] eq [gamekit::sound render $d 11025]}
+} 1
+
+test sounded-envelope-click {
+    gk::app::show sound
+    gk::sounded::open sounds/jump.sound
+    update
+    lassign [lsearch -inline -index 0 [gk::sounded::layout] envelope] name x0 y0 x1 y1
+    # The start of the envelope is the attack.
+    gk::sounded::plotClick [expr {$x0 + 7}] [expr {($y0 + $y1) / 2}]
+    set s [gk::sel::get]
+    list [dict get $s plot] [dict get $s phase] [dict get $s param]
+} {envelope attack attack}
+
+test sounded-param-select {
+    gk::sounded::selectParam cutoff
+    gk::sel::describe [gk::sel::get]
+} {sounds/jump.sound: parameters plot, parameter cutoff = 1024 (the filter cutoff, about 30 Hz to 12 kHz, range 0 to 2047)}
+
+test sounded-set-param {
+    gk::sounded::open sounds/jump.sound
+    set ::gk::sounded::vals(decay) 3
+    gk::sounded::setParam decay
+    dict get [gk::sound::load sounds/jump.sound] decay
+} 3
+
+test sounded-set-param-bad {
+    set ::gk::sounded::vals(decay) 99
+    gk::sounded::setParam decay
+    list [dict get [gk::sound::load sounds/jump.sound] decay] $::gk::sounded::problems
+} {3 {{decay must be 0 to 15: "99"}}}
+
+test sounded-ask {
+    set ::gk::sounded::ask "a softer jump"
+    gk::sounded::askAgent
+    string match "*Sound editor, sounds/jump.sound: a softer jump*" [.pw.left.term get 0 5]
+} 1

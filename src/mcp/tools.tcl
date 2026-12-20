@@ -1,0 +1,38 @@
+# The list of the MCP tools of gamekit, as the JSON of `tools/list`.
+# Each tool is a proc of `gk::tools` in `bridge.tcl`.
+#
+# Copyright (c) 2026 Jeremy Collins
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+namespace eval gk::mcp {
+    # name description properties required
+    variable tools {
+        selection "What the person clicked last in an editor: a level tile or object, a sprite pixel rectangle, or a point of a sound plot. Gives a line of text and a dict with the file, the cell, the layer, the tile key and name, the object and its props, or the frame and the pixels. Call it when the person says this, that, here, or it." {} {}
+        project "The project: its name, its target (c64 or nes), the asset files of each kind with their count of problems, and the open tab." {} {}
+        check "The problems of one asset file, from the checks that the editors run: sizes, color indexes, palette limits of the target, tile keys, objects outside the map, and the parameters of a sound." {path {type string description "The path of the file in the project, for example levels/garden-1.level."}} {path}
+        screenshot "A PNG of the window or of one editor tab." {editor {type string description "window (the default), sprites, levels, sound, or game. A tab other than window becomes the open tab."}} {}
+        open "Show an asset file in its editor." {path {type string}} {path}
+        select "Point at a part of an asset for the person, as a click does: a cell of a level, a rectangle of a sprite frame, or a parameter of a sound. Gives the text of the new selection." {path {type string} x {type integer} y {type integer} x1 {type integer description "Sprites: the right column of the rectangle."} y1 {type integer description "Sprites: the bottom row of the rectangle."} frame {type integer description "Sprites: the frame or the tile."} param {type string description "Sounds: the parameter."}} {path}
+        play "Render a sound file and play it on the speakers of the person." {path {type string}} {path}
+        build "Build the game of the target. C64: the .prg file, then a run in the 6502 simulator with the text of the screen and the SID writes. NES: the .nes export of the tiles." {} {}
+        log "The messages of the window since the last call: reload errors, builds, and tool errors." {} {}
+        eval "Run Tcl in the window, at the global level. Gives the result." {script {type string}} {script}
+    }
+}
+
+proc gk::mcp::toolsJson {} {
+    variable tools
+    set out {}
+    foreach {name desc props required} $tools {
+        set p {}
+        foreach {pname spec} $props {
+            set fields {}
+            foreach {k v} $spec {lappend fields "[str $k]:[str $v]"}
+            lappend p "[str $pname]:\{[join $fields ,]\}"
+        }
+        set req {}
+        foreach r $required {lappend req [str $r]}
+        lappend out "\{\"name\":[str $name],\"description\":[str $desc],\"inputSchema\":\{\"type\":\"object\",\"properties\":\{[join $p ,]\},\"required\":\[[join $req ,]\]\}\}"
+    }
+    return "\{\"tools\":\[[join $out ,]\]\}"
+}

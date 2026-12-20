@@ -1,0 +1,135 @@
+# Tests of the sprite model (src/sprite/model.tcl), the codec commands
+# (src/sprite/codec.zig through gamekit::sprite), and the sprite editor.
+#
+# Copyright (c) 2026 Jeremy Collins
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+test sprite-load {
+    set d [gk::sprite::load sprites/moth.sprite]
+    list [dict get $d format] [llength [gk::sprite::frames $d]] [llength [lindex [gk::sprite::frames $d] 0]]
+} {c64multi 2 21}
+
+test sprite-round-trip {
+    set d [gk::sprite::load sprites/moth.sprite]
+    gk::sprite::save sprites/copy.sprite $d
+    set e [gk::sprite::load sprites/copy.sprite]
+    file delete [gk::files::abs sprites/copy.sprite]
+    expr {[gk::sprite::frames $d] eq [gk::sprite::frames $e] && [dict get $d colors] eq [dict get $e colors]}
+} 1
+
+test sprite-no-problems {
+    gk::sprite::check [gk::sprite::load sprites/moth.sprite]
+} {}
+
+test sprite-bad-index {
+    set d [gk::sprite::new c64hires]
+    set f [lindex [dict get $d frames] 0]
+    lset f 0 [string replace [lindex $f 0] 3 3 2]
+    dict set d frames [list $f]
+    gk::sprite::check $d
+} {{frame 0 row 0 col 3: color index out of range}}
+
+test sprite-c64-color-limit {
+    set d [gk::sprite::new c64multi]
+    dict set d colors mc1 16
+    gk::sprite::check $d
+} {{color mc1 16 is not 0 to 15}}
+
+test sprite-nes-palette-limit {
+    set d [gk::sprite::new nes]
+    dict set d palette {0x0f 0x40 0x27}
+    lsort [gk::sprite::check $d]
+} {{color 0x40 is not 0 to 63} {the palette has 3 colors: it must have 4}}
+
+test sprite-nes-size {
+    set d [gk::sprite::new nes]
+    dict set d frames [list [lrepeat 12 [string repeat 0 16]]]
+    gk::sprite::check $d
+} {{frame 0 row 0 col 0: the height is not a multiple of 8}}
+
+test sprite-encode-sizes {
+    list [string length [gk::sprite::bytes [gk::sprite::load sprites/moth.sprite]]] \
+        [string length [gamekit::sprite encode nes [lrepeat 16 [string repeat 1 16]]]]
+} {128 64}
+
+test sprite-decode-round-trip {
+    set f [lindex [gk::sprite::frames [gk::sprite::load sprites/moth.sprite]] 0]
+    expr {[join [gamekit::sprite decode c64multi [gamekit::sprite encode c64multi $f]]] eq [join $f]}
+} 1
+
+test sprite-nes-decode {
+    set f [list 01230000 00000000 00000000 00000000 00000000 00000000 00000000 33333333]
+    gamekit::sprite decode nes [gamekit::sprite encode nes $f] 8
+} {01230000 00000000 00000000 00000000 00000000 00000000 00000000 33333333}
+
+test sprite-colors {
+    join [gk::sprite::colors [dict create format c64multi colors {bg 0 mc1 1 sprite 2 mc2 6}]]
+} {#000000 #ffffff #68372b #352879}
+
+test palette-sizes {
+    list [llength [gamekit::palette c64]] [llength [gamekit::palette nes]] [lindex [gamekit::palette names] 14]
+} {16 64 {light blue}}
+
+test tiles-keys {
+    set d [gk::sprite::load tilesets/garden.tiles]
+    set d [gk::sprite::withFrames $d [concat [gk::sprite::frames $d] [list [lrepeat 8 00000000]]]]
+    dict get [lindex [dict get $d tiles] end] key
+} A
+
+test tiles-duplicate-key {
+    set d [gk::sprite::load tilesets/garden.tiles]
+    set t [dict get $d tiles]
+    lset t 1 [dict replace [lindex $t 1] key G]
+    dict set d tiles $t
+    gk::sprite::check $d
+} {{tile key "G" is used twice}}
+
+# The editor: a stroke of paint writes the file, and a rectangle of the
+# Select tool is the selection.
+test sprited-paint {
+    gk::app::show sprites
+    gk::sprited::open sprites/moth.sprite
+    set ::gk::sprited::index 3
+    set ::gk::sprited::tool paint
+    gk::sprited::paintAt 0 0
+    gk::sprited::save
+    string index [lindex [gk::sprite::frames [gk::sprite::load sprites/moth.sprite]] 0 0] 0
+} 3
+
+test sprited-select-click {
+    gk::sprited::open sprites/moth.sprite
+    set ::gk::sprited::tool select
+    lassign [gk::sprited::cell] cw ch
+    # The canvas puts pixel 0 at 8 8.
+    gk::sprited::press [expr {8 + 2 * $cw + 1}] [expr {8 + 3 * $ch + 1}]
+    gk::sprited::release [expr {8 + 4 * $cw + 1}] [expr {8 + 5 * $ch + 1}]
+    set s [gk::sel::get]
+    list [dict get $s editor] [dict get $s file] [dict get $s rect] [dict get $s pixels]
+} {sprite sprites/moth.sprite {2 3 4 5} {000 300 330}}
+
+testMatch sprited-select-text {
+    gk::sel::describe [gk::sel::get]
+} {sprites/moth.sprite: frame 0, pixels (2,3) to (4,5), 9 pixels}
+
+test sprited-palette-click {
+    gk::sprited::open sprites/beetle.sprite
+    set ::gk::sprited::index 1
+    # Color 2 of the C64 is the third swatch of the first row of the grid.
+    gk::sprited::paletteClick [expr {2 + 2 * 24 + 5}] 5
+    dict get [gk::sprite::load sprites/beetle.sprite] colors mc1
+} 2
+
+test sprited-add-frame {
+    gk::sprited::open sprites/beetle.sprite
+    gk::sprited::addFrame 1
+    llength [gk::sprite::frames [gk::sprite::load sprites/beetle.sprite]]
+} 2
+
+test sprited-reload {
+    gk::sprited::open sprites/beetle.sprite
+    set d [gk::sprite::load sprites/beetle.sprite]
+    dict set d colors sprite 1
+    gk::sprite::save sprites/beetle.sprite $d
+    gk::sprited::reload sprites/beetle.sprite
+    lindex [gk::sprite::colors $::gk::sprited::d] 2
+} #ffffff

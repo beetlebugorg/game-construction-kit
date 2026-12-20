@@ -1,0 +1,515 @@
+# The Levels tab: the editor of the levels.
+#
+# The canvas shows the level as the game has it: the tiles of each
+# layer from the tile set, the objects with the first frame of the
+# sprite of their `type` when the project has one (else a box with the
+# kind), and for a topdown level the grid of the rooms and their exits.
+#
+# Select (the default tool): a click gives the selection of
+# `gk::level::hit` for the cell, marks it, and shows its text under the
+# canvas, so the person can click a part and name it to the agent with
+# "this". The layer buttons limit the click to one layer, and "Tiles
+# only" skips the objects. Paint: a click or a drag sets the cell of
+# the layer to the tile of the strip.
+#
+# Copyright (c) 2026 Jeremy Collins
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+namespace eval gk::leveled {
+    variable w ""
+    variable path ""
+    variable d {}
+    variable ts {}
+    variable zoom 3
+    variable layer ""
+    variable objects 1
+    variable tool select
+    variable paintkey ""
+    variable images {}
+    variable tileimg {}
+    variable files {}
+    variable problems {}
+    variable dirty 0
+}
+
+proc gk::leveled::build {w} {
+    set ::gk::leveled::w $w
+    ttk::frame $w
+    ttk::frame $w.side
+    listbox $w.side.list -width 22 -exportselection 0 -activestyle none
+    bind $w.side.list <<ListboxSelect>> gk::leveled::pick
+    ttk::menubutton $w.side.new -text "New" -menu $w.side.new.m
+    menu $w.side.new.m -tearoff 0
+    $w.side.new.m add command -label "Side scroller" -command {gk::leveled::create side}
+    $w.side.new.m add command -label "Top-down rooms" -command {gk::leveled::create topdown}
+    pack $w.side.new -side bottom -fill x -padx 4 -pady 4
+    pack $w.side.list -side top -fill both -expand 1 -padx 4 -pady 4
+
+    ttk::frame $w.main
+    ttk::frame $w.main.bar
+    ttk::label $w.main.bar.name -text "" -font [gk::theme::font bold]
+    ttk::frame $w.main.bar2
+    ttk::frame $w.main.bar2.layers
+    ttk::checkbutton $w.main.bar.objs -text "Objects" -variable gk::leveled::objects
+    ttk::radiobutton $w.main.bar.select -text Select -value select -variable gk::leveled::tool
+    ttk::radiobutton $w.main.bar.paint -text Paint -value paint -variable gk::leveled::tool
+    ttk::button $w.main.bar.zin -text "+" -width 2 -command {gk::leveled::zoomBy 1}
+    ttk::button $w.main.bar.zout -text "-" -width 2 -command {gk::leveled::zoomBy -1}
+    pack $w.main.bar.name -side left -padx {0 12}
+    pack $w.main.bar.zin $w.main.bar.zout -side right -padx 1
+    pack $w.main.bar.paint $w.main.bar.select $w.main.bar.objs -side right -padx 4
+    pack $w.main.bar2.layers -side left
+
+    ttk::frame $w.main.view
+    canvas $w.main.view.c -background [gk::theme::color canvas] -highlightthickness 0 \
+        -xscrollcommand [list $w.main.view.x set] -yscrollcommand [list $w.main.view.y set]
+    ttk::scrollbar $w.main.view.x -orient horizontal -command [list $w.main.view.c xview]
+    ttk::scrollbar $w.main.view.y -orient vertical -command [list $w.main.view.c yview]
+    grid $w.main.view.c -row 0 -column 0 -sticky nsew
+    grid $w.main.view.y -row 0 -column 1 -sticky ns
+    grid $w.main.view.x -row 1 -column 0 -sticky ew
+    grid rowconfigure $w.main.view 0 -weight 1
+    grid columnconfigure $w.main.view 0 -weight 1
+
+    canvas $w.main.tiles -height 44 -highlightthickness 0 -background [gk::theme::color panel]
+    ttk::label $w.main.info -text "Click a tile or an object to select it." -anchor w -justify left -wraplength 900
+    pack $w.main.bar -side top -fill x -padx 6 -pady {6 2}
+    pack $w.main.bar2 -side top -fill x -padx 6 -pady {0 6}
+    pack $w.main.info -side bottom -fill x -padx 8 -pady 6
+    pack $w.main.tiles -side bottom -fill x -padx 6
+    pack $w.main.view -side top -fill both -expand 1 -padx 6
+
+    pack $w.side -side left -fill y
+    pack $w.main -side left -fill both -expand 1
+
+    set c $w.main.view.c
+    bind $c <ButtonPress-1> {gk::leveled::press %x %y}
+    bind $c <B1-Motion> {gk::leveled::motion %x %y}
+    bind $c <ButtonRelease-1> {gk::leveled::release}
+    bind $c <MouseWheel> {gk::leveled::wheel %D %s}
+    bind $w.main.tiles <ButtonPress-1> {gk::leveled::tileClick %x %y}
+    refreshList
+    return $w
+}
+
+proc gk::leveled::refreshList {} {
+    variable w
+    variable files
+    variable path
+    set files [gk::files::assets level]
+    $w.side.list delete 0 end
+    foreach f $files {$w.side.list insert end $f}
+    set i [lsearch -exact $files $path]
+    if {$i >= 0} {$w.side.list selection set $i}
+}
+
+proc gk::leveled::pick {} {
+    variable w
+    variable files
+    set i [lindex [$w.side.list curselection] 0]
+    if {$i eq ""} return
+    open [lindex $files $i]
+}
+
+proc gk::leveled::create {kind} {
+    set n 1
+    while {[file exists [gk::files::abs levels/new-$n.level]]} {incr n}
+    set d [gk::level::new $kind [expr {$kind eq "topdown" ? 32 : 48}] [expr {$kind eq "topdown" ? 22 : 14}]]
+    set tilesets [gk::files::assets tiles]
+    if {[llength $tilesets]} {dict set d tileset [file rootname [file tail [lindex $tilesets 0]]]}
+    gk::level::save levels/new-$n.level $d
+    open levels/new-$n.level
+}
+
+proc gk::leveled::open {rel} {
+    variable path $rel
+    variable d
+    variable ts
+    variable layer
+    variable problems
+    variable paintkey
+    set d [gk::level::load $rel]
+    set ts [gk::level::tileset $d]
+    if {$layer ni [gk::level::layerNames $d]} {set layer ""}
+    set keys [dict keys [gk::level::tileIndex $ts]]
+    if {$paintkey ni $keys} {set paintkey [lindex $keys 0]}
+    set problems [gk::level::check $d]
+    refreshList
+    makeTiles
+    draw
+}
+
+proc gk::leveled::reload {rel} {
+    variable path
+    variable d
+    set kind [gk::files::kindOf $rel]
+    if {$rel eq $path && [file exists [gk::files::abs $rel]]} {
+        open $rel
+    } elseif {$path ne "" && $kind in {tiles sprite}} {
+        open $path
+    } elseif {$kind eq "level"} {
+        refreshList
+    }
+}
+
+# The photo of each tile key, at the zoom: {key image}.
+proc gk::leveled::makeTiles {} {
+    variable ts
+    variable zoom
+    variable tileimg
+    variable images
+    variable spritecache
+    set spritecache {}
+    foreach img $images {catch {image delete $img}}
+    set images {}
+    set tileimg {}
+    set colors [gk::sprite::colors $ts]
+    foreach t [dict get $ts tiles] {
+        set img [image create photo -width [expr {8 * $zoom}] -height [expr {8 * $zoom}]]
+        $img put [gk::sprited::scaled [dict get $t rows] $colors $zoom]
+        lappend images $img
+        dict set tileimg [dict get $t key] $img
+    }
+}
+
+# The photo of the first frame of the sprite of an object type, or "".
+proc gk::leveled::spriteImage {type} {
+    variable zoom
+    variable images
+    variable spritecache
+    if {![info exists spritecache]} {set spritecache {}}
+    if {[dict exists $spritecache $type,$zoom]} {return [dict get $spritecache $type,$zoom]}
+    set rel sprites/$type.sprite
+    set img ""
+    if {[file exists [gk::files::abs $rel]] && ![catch {gk::sprite::load $rel} sd]} {
+        set f [lindex [gk::sprite::frames $sd] 0]
+        set wide [expr {[dict get $sd format] eq "c64multi" ? 2 : 1}]
+        set colors [gk::sprite::colors $sd]
+        set img [image create photo -width [expr {[string length [lindex $f 0]] * $wide * $zoom}] -height [expr {[llength $f] * $zoom}]]
+        # Index 0 of a sprite is transparent: the pixels stay unset.
+        set y 0
+        foreach row $f {
+            set x 0
+            foreach ch [split $row ""] {
+                if {$ch ne "0" && $ch ne "."} {
+                    $img put [lindex $colors $ch] -to [expr {$x * $wide * $zoom}] [expr {$y * $zoom}] [expr {($x + 1) * $wide * $zoom}] [expr {($y + 1) * $zoom}]
+                }
+                incr x
+            }
+            incr y
+        }
+        lappend images $img
+    }
+    dict set spritecache $type,$zoom $img
+    return $img
+}
+
+proc gk::leveled::draw {} {
+    variable w
+    variable d
+    variable ts
+    variable zoom
+    variable tileimg
+    variable path
+    variable layer
+    variable problems
+    if {$w eq "" || ![dict size $d]} return
+    set c $w.main.view.c
+    $c delete all
+    set s [expr {8 * $zoom}]
+    set width [dict get $d width]
+    set height [dict get $d height]
+    set colors [gk::sprite::colors $ts]
+    $c create rectangle 0 0 [expr {$width * $s}] [expr {$height * $s}] -fill [lindex $colors 0] -outline "" -tags bg
+    # The layer of the editor goes on top.
+    set names [gk::level::layerNames $d]
+    if {$layer ne ""} {set names [concat [lsearch -all -inline -exact -not $names $layer] [list $layer]]}
+    foreach l $names {
+        set rows [dict get $d layers $l]
+        set y 0
+        foreach row $rows {
+            set x 0
+            foreach k [split $row ""] {
+                if {$k ne "." && [dict exists $tileimg $k]} {
+                    $c create image [expr {$x * $s}] [expr {$y * $s}] -image [dict get $tileimg $k] -anchor nw -tags [list tile L$l]
+                } elseif {$k ne "."} {
+                    $c create rectangle [expr {$x * $s}] [expr {$y * $s}] [expr {($x + 1) * $s}] [expr {($y + 1) * $s}] -fill #ff00ff -outline "" -tags [list tile L$l]
+                }
+                incr x
+            }
+            incr y
+        }
+    }
+    if {[dict get $d kind] eq "topdown"} drawRooms
+    drawObjects
+    $c configure -scrollregion [list -4 -4 [expr {$width * $s + 4}] [expr {$height * $s + 4}]]
+    set label "$path  [dict get $d name]  [dict get $d kind] [dict get $d width]x[dict get $d height]"
+    $w.main.bar.name configure -text $label
+    layerButtons
+    drawTileStrip
+    markSelection
+    showInfo
+}
+
+proc gk::leveled::drawRooms {} {
+    variable w
+    variable d
+    variable zoom
+    set c $w.main.view.c
+    set s [expr {8 * $zoom}]
+    set rw [dict get $d room w]
+    set rh [dict get $d room h]
+    set col [gk::theme::color hover]
+    for {set x 0} {$x <= [dict get $d width]} {incr x $rw} {
+        $c create line [expr {$x * $s}] 0 [expr {$x * $s}] [expr {[dict get $d height] * $s}] -fill $col -width 2 -dash {6 4} -tags room
+    }
+    for {set y 0} {$y <= [dict get $d height]} {incr y $rh} {
+        $c create line 0 [expr {$y * $s}] [expr {[dict get $d width] * $s}] [expr {$y * $s}] -fill $col -width 2 -dash {6 4} -tags room
+    }
+    for {set ry 0} {$ry * $rh < [dict get $d height]} {incr ry} {
+        for {set rx 0} {$rx * $rw < [dict get $d width]} {incr rx} {
+            set t [$c create text [expr {($rx * $rw + 1) * $s + 6}] [expr {($ry * $rh + 1) * $s + 4}] -text "room $rx,$ry" -anchor nw -fill $col -font [gk::theme::font bold] -tags room]
+            lassign [$c bbox $t] bx0 by0 bx1 by1
+            $c create rectangle [expr {$bx0 - 3}] [expr {$by0 - 1}] [expr {$bx1 + 3}] [expr {$by1 + 1}] -fill [gk::theme::color panel] -outline $col -tags room
+            $c raise $t
+        }
+    }
+    foreach l [dict get $d links] {
+        lassign [dict get $l from] fx fy
+        set cx [expr {($fx * $rw + $rw / 2.0) * $s}]
+        set cy [expr {($fy * $rh + $rh / 2.0) * $s}]
+        switch [dict get $l side] {
+            east {set tx [expr {($fx + 1) * $rw * $s - $s}]; set ty $cy}
+            west {set tx [expr {$fx * $rw * $s + $s}]; set ty $cy}
+            north {set tx $cx; set ty [expr {$fy * $rh * $s + $s}]}
+            south {set tx $cx; set ty [expr {($fy + 1) * $rh * $s - $s}]}
+            default continue
+        }
+        $c create line [expr {($cx + $tx) / 2}] [expr {($cy + $ty) / 2}] $tx $ty -arrow last -fill $col -width 2 -tags room
+    }
+}
+
+proc gk::leveled::drawObjects {} {
+    variable w
+    variable d
+    variable zoom
+    variable objects
+    set c $w.main.view.c
+    set s [expr {8 * $zoom}]
+    foreach o [dict get $d objects] {
+        set x [dict get $o x]
+        set y [dict get $o y]
+        set ow [expr {[dict exists $o w] ? [dict get $o w] : 1}]
+        set oh [expr {[dict exists $o h] ? [dict get $o h] : 1}]
+        set kind [dict get $o kind]
+        set col [gk::theme::color $kind]
+        set img ""
+        if {[dict exists $o type]} {set img [spriteImage [dict get $o type]]}
+        set tag [list obj o[dict get $o id]]
+        if {$img ne ""} {
+            # The sprite stands on the bottom of its cell.
+            $c create image [expr {($x + $ow / 2.0) * $s}] [expr {($y + $oh) * $s}] -image $img -anchor s -tags $tag
+        }
+        $c create rectangle [expr {$x * $s}] [expr {$y * $s}] [expr {($x + $ow) * $s}] [expr {($y + $oh) * $s}] \
+            -outline $col -width 2 -dash [expr {$img eq "" ? "" : "3 3"}] -tags $tag
+        set label $kind
+        if {[dict exists $o type]} {set label [dict get $o type]}
+        set t [$c create text [expr {$x * $s + 3}] [expr {$y * $s - 3}] -text "$label #[dict get $o id]" -anchor sw -fill $col -font [gk::theme::font small] -tags $tag]
+        lassign [$c bbox $t] bx0 by0 bx1 by1
+        $c create rectangle [expr {$bx0 - 2}] $by0 [expr {$bx1 + 2}] $by1 -fill [gk::theme::color panel] -outline "" -tags $tag
+        $c raise $t
+    }
+    if {!$objects} {$c itemconfigure obj -state disabled}
+}
+
+proc gk::leveled::layerButtons {} {
+    variable w
+    variable d
+    set f $w.main.bar2.layers
+    foreach child [winfo children $f] {destroy $child}
+    ttk::radiobutton $f.all -text "All layers" -value "" -variable gk::leveled::layer -command gk::leveled::draw
+    pack $f.all -side left -padx 2
+    set i 0
+    foreach l [gk::level::layerNames $d] {
+        ttk::radiobutton $f.l$i -text $l -value $l -variable gk::leveled::layer -command gk::leveled::draw
+        pack $f.l$i -side left -padx 2
+        incr i
+    }
+}
+
+proc gk::leveled::drawTileStrip {} {
+    variable w
+    variable ts
+    variable tileimg
+    variable paintkey
+    set c $w.main.tiles
+    $c delete all
+    set x 6
+    foreach t [dict get $ts tiles] {
+        set k [dict get $t key]
+        if {![dict exists $tileimg $k]} continue
+        set img [dict get $tileimg $k]
+        set size [image width $img]
+        set scale [expr {min(1.0, 32.0 / $size)}]
+        $c create image $x 6 -image $img -anchor nw -tags [list t t$k]
+        if {$k eq $paintkey} {
+            $c create rectangle [expr {$x - 2}] 4 [expr {$x + $size + 1}] [expr {7 + $size}] -outline [gk::theme::color select] -width 2
+        }
+        $c create text [expr {$x + $size + 4}] 8 -text "$k [dict get $t name]" -anchor nw -fill [gk::theme::color text] -font [gk::theme::font small] -tags [list t t$k]
+        incr x [expr {$size + 80}]
+    }
+    $c configure -height [expr {max(30, [llength [dict get $ts tiles]] ? 14 + 8 * $::gk::leveled::zoom : 30)}]
+}
+
+proc gk::leveled::cellAt {x y} {
+    variable w
+    variable zoom
+    set c $w.main.view.c
+    set s [expr {8 * $zoom}]
+    list [expr {int(floor([$c canvasx $x] / $s))}] [expr {int(floor([$c canvasy $y] / $s))}]
+}
+
+proc gk::leveled::press {x y} {
+    variable tool
+    lassign [cellAt $x $y] cx cy
+    if {$tool eq "paint"} {
+        paintCell $cx $cy
+    } else {
+        selectCell $cx $cy
+    }
+}
+
+proc gk::leveled::motion {x y} {
+    variable tool
+    if {$tool ne "paint"} return
+    paintCell {*}[cellAt $x $y]
+}
+
+proc gk::leveled::release {} {
+    variable dirty
+    variable path
+    variable d
+    variable problems
+    if {$dirty} {
+        gk::level::save $path $d
+        set dirty 0
+        set problems [gk::level::check $d]
+        showInfo
+    }
+}
+
+proc gk::leveled::paintCell {cx cy} {
+    variable d
+    variable layer
+    variable paintkey
+    variable dirty
+    if {$paintkey eq ""} return
+    set l [expr {$layer eq "" ? [lindex [gk::level::layerNames $d] end] : $layer}]
+    if {[gk::level::tileAt $d $l $cx $cy] eq $paintkey} return
+    set d [gk::level::setTile $d $l $cx $cy $paintkey]
+    set dirty 1
+    draw
+}
+
+# Selects the cell cx cy: the selection of `gk::level::hit`.
+proc gk::leveled::selectCell {cx cy} {
+    variable d
+    variable path
+    variable layer
+    variable objects
+    set sel [gk::level::hit $d $cx $cy $layer $objects]
+    dict set sel file $path
+    dict set sel level [dict get $d name]
+    dict set sel kind [dict get $d kind]
+    gk::sel::put $sel
+    markSelection
+    showInfo
+    return $sel
+}
+
+proc gk::leveled::markSelection {} {
+    variable w
+    variable path
+    variable zoom
+    variable d
+    set c $w.main.view.c
+    $c delete sel
+    set sel [gk::sel::get]
+    if {![dict size $sel] || [dict get $sel editor] ne "level" || [dict get $sel file] ne $path} return
+    set s [expr {8 * $zoom}]
+    set col [gk::theme::color select]
+    switch [dict get $sel what] {
+        object {
+            set o [dict get $sel object]
+            set ow [expr {[dict exists $o w] ? [dict get $o w] : 1}]
+            set oh [expr {[dict exists $o h] ? [dict get $o h] : 1}]
+            $c create rectangle [expr {[dict get $o x] * $s - 3}] [expr {[dict get $o y] * $s - 3}] [expr {([dict get $o x] + $ow) * $s + 3}] [expr {([dict get $o y] + $oh) * $s + 3}] -outline $col -width 3 -tags sel
+        }
+        tile {
+            lassign [dict get $sel run] a b
+            set y [dict get $sel y]
+            $c create rectangle [expr {$a * $s}] [expr {$y * $s}] [expr {($b + 1) * $s}] [expr {($y + 1) * $s}] -outline $col -width 1 -dash {4 3} -tags sel
+            set x [dict get $sel x]
+            $c create rectangle [expr {$x * $s - 1}] [expr {$y * $s - 1}] [expr {($x + 1) * $s + 1}] [expr {($y + 1) * $s + 1}] -outline $col -width 3 -tags sel
+        }
+    }
+}
+
+proc gk::leveled::showInfo {} {
+    variable w
+    variable path
+    variable problems
+    set sel [gk::sel::get]
+    set text "Click a tile or an object to select it, then name it to the agent: \"make this longer\"."
+    if {[dict size $sel] && [dict get $sel editor] eq "level" && [dict get $sel file] eq $path} {
+        set text "Selected: [gk::level::describe $sel]"
+        if {[dict get $sel what] eq "object" && [dict exists $sel object props]} {
+            append text "\nprops: [dict get $sel object props]"
+        }
+    }
+    if {[llength $problems]} {append text "\nProblems: [join [lrange $problems 0 3] {; }]"}
+    $w.main.info configure -text $text
+}
+
+proc gk::leveled::tileClick {x y} {
+    variable w
+    variable paintkey
+    variable tool
+    set item [$w.main.tiles find closest $x $y]
+    foreach t [$w.main.tiles gettags $item] {
+        if {[string match t?* $t] && $t ne "t"} {
+            set paintkey [string range $t 1 end]
+            set tool paint
+            drawTileStrip
+            return
+        }
+    }
+}
+
+proc gk::leveled::zoomBy {k} {
+    variable zoom
+    variable spritecache
+    set zoom [expr {max(1, min(8, $zoom + $k))}]
+    makeTiles
+    set spritecache {}
+    draw
+}
+
+proc gk::leveled::wheel {delta state} {
+    variable w
+    set units [expr {$delta > 0 ? -3 : 3}]
+    if {$state & 1} {
+        $w.main.view.c xview scroll $units units
+    } else {
+        $w.main.view.c yview scroll $units units
+    }
+}
+
+# Scrolls the view so the cell x y is in view.
+proc gk::leveled::see {x y} {
+    variable w
+    variable d
+    if {![dict size $d]} return
+    set fx [expr {max(0.0, ($x - 8.0) / [dict get $d width])}]
+    $w.main.view.c xview moveto $fx
+}

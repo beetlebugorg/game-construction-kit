@@ -1,0 +1,541 @@
+# The Sprites tab: the editor of the sprites and the tile sets.
+#
+# The list at the left has each sprite and each tile set. The canvas has
+# the pixels of one frame (or one tile), at the zoom of the editor; a
+# pixel of a C64 multicolor sprite is two wide, as on the screen. The
+# four swatches are the color indexes, and the grid under them is the
+# palette of the target: click an index, then a color of the grid, to
+# set the color of that index. The strip at the bottom has each frame.
+#
+# Paint: button 1 sets pixels to the index of the swatch, and button 3
+# picks the index of a pixel. Select: a drag of button 1 makes a
+# rectangle, and the selection gets the frame, the rectangle, and its
+# pixels. The editor writes the file at the end of each stroke.
+#
+# Copyright (c) 2026 Jeremy Collins
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+namespace eval gk::sprited {
+    variable w ""
+    variable path ""
+    variable d {}
+    variable frame 0
+    variable index 1
+    variable tool paint
+    variable zoom 16
+    variable start {}
+    variable dirty 0
+    variable problems ""
+    variable files {}
+    variable images {}
+}
+
+proc gk::sprited::build {w} {
+    set ::gk::sprited::w $w
+    ttk::frame $w
+    ttk::frame $w.side
+    listbox $w.side.list -width 22 -exportselection 0 -activestyle none
+    bind $w.side.list <<ListboxSelect>> gk::sprited::pick
+    ttk::menubutton $w.side.new -text "New" -menu $w.side.new.m
+    menu $w.side.new.m -tearoff 0
+    foreach {label fmt} {"C64 multicolor sprite" c64multi "C64 hires sprite" c64hires "NES sprite" nes "Tile set" tiles} {
+        $w.side.new.m add command -label $label -command [list gk::sprited::create $fmt]
+    }
+    pack $w.side.new -side bottom -fill x -padx 4 -pady 4
+    pack $w.side.list -side top -fill both -expand 1 -padx 4 -pady 4
+
+    ttk::frame $w.main
+    ttk::frame $w.main.bar
+    ttk::label $w.main.bar.name -text "" -font [gk::theme::font bold]
+    ttk::button $w.main.bar.prev -text "<" -width 2 -command {gk::sprited::step -1}
+    ttk::label $w.main.bar.frame -text "" -width 10 -anchor center
+    ttk::button $w.main.bar.next -text ">" -width 2 -command {gk::sprited::step 1}
+    ttk::button $w.main.bar.add -text "Add" -command gk::sprited::addFrame
+    ttk::button $w.main.bar.dup -text "Copy" -command {gk::sprited::addFrame 1}
+    ttk::button $w.main.bar.del -text "Delete" -command gk::sprited::deleteFrame
+    pack $w.main.bar.name -side left -padx {0 12}
+    foreach b {prev frame next add dup del} {pack $w.main.bar.$b -side left -padx 1}
+
+    ttk::frame $w.main.body
+    canvas $w.main.body.c -background [gk::theme::color canvas] -highlightthickness 0
+    ttk::frame $w.main.body.tools
+    ttk::frame $w.main.body.tools.mode
+    ttk::radiobutton $w.main.body.tools.mode.paint -text Paint -value paint -variable gk::sprited::tool
+    ttk::radiobutton $w.main.body.tools.mode.select -text Select -value select -variable gk::sprited::tool
+    pack $w.main.body.tools.mode.paint $w.main.body.tools.mode.select -side left -padx 4
+    ttk::label $w.main.body.tools.mode.zl -text "Zoom"
+    ttk::button $w.main.body.tools.mode.zin -text "+" -width 2 -command {gk::sprited::zoomBy 2}
+    ttk::button $w.main.body.tools.mode.zout -text "-" -width 2 -command {gk::sprited::zoomBy 0.5}
+    pack $w.main.body.tools.mode.zin $w.main.body.tools.mode.zout -side right -padx 1
+    pack $w.main.body.tools.mode.zl -side right -padx {12 4}
+    canvas $w.main.body.tools.sw -width 200 -height 70 -highlightthickness 0 -background [gk::theme::color canvas]
+    ttk::label $w.main.body.tools.help -text "Click an index, then a color:" -font [gk::theme::font small]
+    canvas $w.main.body.tools.pal -width 200 -height 120 -highlightthickness 0 -background [gk::theme::color canvas]
+    ttk::label $w.main.body.tools.problems -text "" -wraplength 200 -justify left -font [gk::theme::font small]
+    pack $w.main.body.tools.mode $w.main.body.tools.sw $w.main.body.tools.help $w.main.body.tools.pal -side top -anchor w -pady 2
+    pack $w.main.body.tools.problems -side top -anchor w -pady 8 -fill x
+    pack $w.main.body.tools -side right -fill y -padx 8
+    pack $w.main.body.c -side left -fill both -expand 1
+
+    canvas $w.main.strip -height 90 -highlightthickness 0 -background [gk::theme::color panel]
+    pack $w.main.bar -side top -fill x -padx 6 -pady 6
+    pack $w.main.strip -side bottom -fill x -padx 6 -pady 6
+    pack $w.main.body -side top -fill both -expand 1 -padx 6
+
+    pack $w.side -side left -fill y
+    pack $w.main -side left -fill both -expand 1
+
+    set c $w.main.body.c
+    bind $c <ButtonPress-1> {gk::sprited::press %x %y}
+    bind $c <B1-Motion> {gk::sprited::motion %x %y}
+    bind $c <ButtonRelease-1> {gk::sprited::release %x %y}
+    bind $c <ButtonPress-3> {gk::sprited::eyedrop %x %y}
+    bind $c <Configure> gk::sprited::resized
+    bind $w.main.body.tools.sw <ButtonPress-1> {gk::sprited::swatchClick %x %y}
+    bind $w.main.body.tools.pal <ButtonPress-1> {gk::sprited::paletteClick %x %y}
+    bind $w.main.strip <ButtonPress-1> {gk::sprited::stripClick %x %y}
+    refreshList
+    return $w
+}
+
+proc gk::sprited::refreshList {} {
+    variable w
+    variable files
+    variable path
+    set files [concat [gk::files::assets sprite] [gk::files::assets tiles]]
+    $w.side.list delete 0 end
+    foreach f $files {$w.side.list insert end $f}
+    set i [lsearch -exact $files $path]
+    if {$i >= 0} {$w.side.list selection set $i}
+}
+
+proc gk::sprited::pick {} {
+    variable w
+    variable files
+    set i [lindex [$w.side.list curselection] 0]
+    if {$i eq ""} return
+    open [lindex $files $i]
+}
+
+proc gk::sprited::open {rel {frame 0}} {
+    variable path $rel
+    variable d
+    set ::gk::sprited::frame $frame
+    variable problems
+    set d [gk::sprite::load $rel]
+    set n [llength [gk::sprite::frames $d]]
+    if {$frame >= $n} {set ::gk::sprited::frame [expr {max(0, $n - 1)}]}
+    set problems [gk::sprite::check $d]
+    refreshList
+    variable fit 1
+    fitZoom
+    draw
+}
+
+# A new size of the canvas fits the frame again, until a zoom button
+# sets the zoom by hand.
+proc gk::sprited::resized {} {
+    variable fit
+    if {[info exists fit] && $fit && [dict size $::gk::sprited::d]} {fitZoom}
+    draw
+}
+
+# Reads the file again after a change on the disk.
+proc gk::sprited::reload {rel} {
+    variable path
+    if {$rel eq $path && [file exists [gk::files::abs $rel]]} {
+        open $rel $::gk::sprited::frame
+    } elseif {[gk::files::kindOf $rel] in {sprite tiles}} {
+        refreshList
+    }
+}
+
+proc gk::sprited::create {fmt} {
+    set dir [expr {$fmt eq "tiles" ? "tilesets" : "sprites"}]
+    set ext [expr {$fmt eq "tiles" ? ".tiles" : ".sprite"}]
+    set n 1
+    while {[file exists [gk::files::abs $dir/new-$n$ext]]} {incr n}
+    if {$fmt eq "tiles"} {
+        set target [dict get [gk::files::project] target]
+        set pal [expr {$target eq "nes" ? {0x0f 0x00 0x10 0x30} : {0 11 12 1}}]
+        set d [dict create target $target palette $pal tiles [list [dict create key A name tile0 solid 0 rows [lrepeat 8 00000000]]]]
+    } else {
+        set d [gk::sprite::new $fmt]
+    }
+    gk::sprite::save $dir/new-$n$ext $d
+    open $dir/new-$n$ext
+}
+
+# The size of a pixel on the canvas: {width height}.
+proc gk::sprited::cell {} {
+    variable d
+    variable zoom
+    if {[dict exists $d format] && [dict get $d format] eq "c64multi"} {return [list [expr {$zoom * 2}] $zoom]}
+    return [list $zoom $zoom]
+}
+
+proc gk::sprited::fitZoom {} {
+    variable d
+    variable zoom
+    set f [lindex [gk::sprite::frames $d] 0]
+    set h [llength $f]
+    set wpx [string length [lindex $f 0]]
+    if {[dict exists $d format] && [dict get $d format] eq "c64multi"} {set wpx [expr {$wpx * 2}]}
+    # Fit the frame in the canvas, with the origin margin of 8 on each side.
+    variable w
+    set cw 420
+    set ch 420
+    if {[winfo exists $w.main.body.c] && [winfo width $w.main.body.c] > 50} {
+        set cw [expr {[winfo width $w.main.body.c] - 16}]
+        set ch [expr {[winfo height $w.main.body.c] - 16}]
+    }
+    set zoom [expr {max(4, min(32, $cw / max($wpx, 1), $ch / max($h, 1)))}]
+}
+
+proc gk::sprited::zoomBy {k} {
+    variable zoom
+    variable fit 0
+    set zoom [expr {max(2, min(48, int($zoom * $k)))}]
+    draw
+}
+
+proc gk::sprited::current {} {
+    variable d
+    variable frame
+    lindex [gk::sprite::frames $d] $frame
+}
+
+proc gk::sprited::draw {} {
+    variable w
+    variable d
+    variable frame
+    variable path
+    variable problems
+    if {$w eq "" || ![dict size $d]} return
+    set c $w.main.body.c
+    $c delete all
+    lassign [cell] cw ch
+    set colors [gk::sprite::colors $d]
+    set f [current]
+    set grid [gk::theme::color grid]
+    set y 0
+    foreach row $f {
+        set x 0
+        foreach ch_ [split $row ""] {
+            set ix [expr {$ch_ eq "." ? 0 : $ch_}]
+            set fill [lindex $colors $ix]
+            $c create rectangle [expr {8 + $x * $cw}] [expr {8 + $y * $ch}] [expr {8 + ($x + 1) * $cw}] [expr {8 + ($y + 1) * $ch}] \
+                -fill $fill -outline $grid -tags [list px p$x,$y]
+            incr x
+        }
+        incr y
+    }
+    # The lines between the 8 x 8 tiles of an NES frame.
+    if {[gk::sprite::target $d] eq "nes" || [dict exists $d tiles]} {
+        set fw [string length [lindex $f 0]]
+        set fh [llength $f]
+        for {set x 8} {$x < $fw} {incr x 8} {$c create line [expr {8 + $x * $cw}] 8 [expr {8 + $x * $cw}] [expr {8 + $fh * $ch}] -fill [gk::theme::color dim] -width 2}
+        for {set y 8} {$y < $fh} {incr y 8} {$c create line 8 [expr {8 + $y * $ch}] [expr {8 + $fw * $cw}] [expr {8 + $y * $ch}] -fill [gk::theme::color dim] -width 2}
+    }
+    markSelection
+    set n [llength [gk::sprite::frames $d]]
+    set kind [expr {[dict exists $d tiles] ? "tile" : "frame"}]
+    $w.main.bar.frame configure -text "$kind $frame of $n"
+    set label "$path  [expr {[dict exists $d tiles] ? "tiles [dict get $d target]" : [dict get $d format]}]"
+    if {[dict exists $d tiles]} {
+        set t [lindex [dict get $d tiles] $frame]
+        append label "  key [dict get $t key] [dict get $t name][expr {[dict get $t solid] ? " solid" : ""}]"
+    }
+    $w.main.bar.name configure -text $label
+    $w.main.body.tools.problems configure -text [expr {[llength $problems] ? "Problems:\n[join [lrange $problems 0 5] \n]" : "No problems."}]
+    drawSwatches
+    drawPalette
+    drawStrip
+}
+
+proc gk::sprited::markSelection {} {
+    variable w
+    variable path
+    set c $w.main.body.c
+    $c delete sel
+    set s [gk::sel::get]
+    if {![dict size $s] || [dict get $s editor] ne "sprite" || [dict get $s file] ne $path || [dict get $s frame] != $::gk::sprited::frame} return
+    lassign [dict get $s rect] x0 y0 x1 y1
+    lassign [cell] cw ch
+    $c create rectangle [expr {8 + $x0 * $cw}] [expr {8 + $y0 * $ch}] [expr {8 + ($x1 + 1) * $cw}] [expr {8 + ($y1 + 1) * $ch}] \
+        -outline [gk::theme::color select] -width 3 -tags sel
+}
+
+proc gk::sprited::drawSwatches {} {
+    variable w
+    variable d
+    variable index
+    set c $w.main.body.tools.sw
+    $c delete all
+    set colors [gk::sprite::colors $d]
+    set names [gk::sprite::indexNames $d]
+    for {set i 0} {$i < [llength $names]} {incr i} {
+        set x [expr {4 + $i * 48}]
+        $c create rectangle $x 4 [expr {$x + 40}] 40 -fill [lindex $colors $i] -outline [expr {$i == $index ? [gk::theme::color select] : [gk::theme::color grid]}] -width [expr {$i == $index ? 3 : 1}]
+        $c create text [expr {$x + 20}] 52 -text [expr {[lindex [lindex $names $i] 0] eq $i ? $i : "$i [lindex [lindex $names $i] 0]"}] -fill [gk::theme::color text] -font [gk::theme::font small]
+    }
+}
+
+# The color numbers of the palette grid of the target.
+proc gk::sprited::targetColors {} {
+    variable d
+    if {[gk::sprite::target $d] eq "nes"} {return [gamekit::palette nes]}
+    return [gamekit::palette c64]
+}
+
+proc gk::sprited::drawPalette {} {
+    variable w
+    set c $w.main.body.tools.pal
+    $c delete all
+    set colors [targetColors]
+    set cols [expr {[llength $colors] == 16 ? 8 : 16}]
+    set size [expr {$cols == 8 ? 24 : 12}]
+    set i 0
+    foreach col $colors {
+        set x [expr {2 + ($i % $cols) * $size}]
+        set y [expr {2 + ($i / $cols) * $size}]
+        $c create rectangle $x $y [expr {$x + $size - 1}] [expr {$y + $size - 1}] -fill $col -outline [gk::theme::color grid]
+        incr i
+    }
+    $c configure -height [expr {4 + ([llength $colors] / $cols) * $size}]
+}
+
+proc gk::sprited::drawStrip {} {
+    variable w
+    variable d
+    variable frame
+    set c $w.main.strip
+    $c delete all
+    variable images
+    foreach img $images {image delete $img}
+    set images {}
+    set colors [gk::sprite::colors $d]
+    set x 8
+    set i 0
+    set wide [expr {[dict exists $d format] && [dict get $d format] eq "c64multi" ? 2 : 1}]
+    foreach f [gk::sprite::frames $d] {
+        set fh [llength $f]
+        set fw [expr {[string length [lindex $f 0]] * $wide}]
+        set s [expr {max(1, min(3, 72 / max($fh, $fw, 1)))}]
+        set img [image create photo -width [expr {$fw * $s}] -height [expr {$fh * $s}]]
+        lappend images $img
+        $img put [scaled $f $colors $s $wide]
+        $c create image $x 8 -image $img -anchor nw -tags [list frame f$i]
+        if {$i == $frame} {
+            $c create rectangle [expr {$x - 3}] 5 [expr {$x + $fw * $s + 2}] [expr {11 + $fh * $s}] -outline [gk::theme::color select] -width 2
+        }
+        incr x [expr {$fw * $s + 12}]
+        incr i
+    }
+}
+
+# The data of a photo of a frame: each pixel is `s` by `s`, and `wide`
+# times wider.
+proc gk::sprited::scaled {f colors s {wide 1}} {
+    set data {}
+    foreach row $f {
+        set line {}
+        foreach ch [split $row ""] {
+            set col [lindex $colors [expr {$ch eq "." ? 0 : $ch}]]
+            for {set k 0} {$k < $s * $wide} {incr k} {lappend line $col}
+        }
+        for {set k 0} {$k < $s} {incr k} {lappend data $line}
+    }
+    return $data
+}
+
+# The pixel of a point of the canvas, or {} outside the frame.
+proc gk::sprited::pixelAt {x y} {
+    lassign [cell] cw ch
+    set f [current]
+    set px [expr {int(floor(([$::gk::sprited::w.main.body.c canvasx $x] - 8) / $cw))}]
+    set py [expr {int(floor(([$::gk::sprited::w.main.body.c canvasy $y] - 8) / $ch))}]
+    if {$px < 0 || $py < 0 || $py >= [llength $f] || $px >= [string length [lindex $f 0]]} {return {}}
+    return [list $px $py]
+}
+
+proc gk::sprited::press {x y} {
+    variable tool
+    variable start
+    set p [pixelAt $x $y]
+    if {$p eq ""} return
+    set start $p
+    if {$tool eq "paint"} {paintAt {*}$p}
+}
+
+proc gk::sprited::motion {x y} {
+    variable tool
+    variable start
+    set p [pixelAt $x $y]
+    if {$p eq "" || $start eq ""} return
+    if {$tool eq "paint"} {
+        paintAt {*}$p
+    } else {
+        variable w
+        lassign $start x0 y0
+        lassign $p x1 y1
+        lassign [cell] cw ch
+        set c $w.main.body.c
+        $c delete sel
+        $c create rectangle [expr {8 + min($x0, $x1) * $cw}] [expr {8 + min($y0, $y1) * $ch}] [expr {8 + (max($x0, $x1) + 1) * $cw}] [expr {8 + (max($y0, $y1) + 1) * $ch}] \
+            -outline [gk::theme::color hover] -width 2 -dash {4 2} -tags sel
+    }
+}
+
+proc gk::sprited::release {x y} {
+    variable tool
+    variable start
+    variable dirty
+    if {$start eq ""} return
+    set p [pixelAt $x $y]
+    if {$p eq ""} {set p $start}
+    if {$tool eq "paint"} {
+        if {$dirty} save
+    } else {
+        lassign $start x0 y0
+        lassign $p x1 y1
+        selectRect [expr {min($x0, $x1)}] [expr {min($y0, $y1)}] [expr {max($x0, $x1)}] [expr {max($y0, $y1)}]
+    }
+    set start {}
+}
+
+proc gk::sprited::paintAt {px py} {
+    variable d
+    variable frame
+    variable index
+    variable dirty
+    variable w
+    set frames [gk::sprite::frames $d]
+    set f [lindex $frames $frame]
+    if {[gk::sprite::pixel $f $px $py] eq $index} return
+    lset frames $frame [gk::sprite::setPixel $f $px $py $index]
+    set d [gk::sprite::withFrames $d $frames]
+    set dirty 1
+    $w.main.body.c itemconfigure p$px,$py -fill [lindex [gk::sprite::colors $d] $index]
+}
+
+proc gk::sprited::eyedrop {x y} {
+    variable index
+    set p [pixelAt $x $y]
+    if {$p eq ""} return
+    set v [gk::sprite::pixel [current] {*}$p]
+    set index [expr {$v eq "." ? 0 : $v}]
+    drawSwatches
+}
+
+proc gk::sprited::save {} {
+    variable path
+    variable d
+    variable dirty
+    variable problems
+    gk::sprite::save $path $d
+    set dirty 0
+    set problems [gk::sprite::check $d]
+    draw
+}
+
+# Sets the selection to a rectangle of the current frame.
+proc gk::sprited::selectRect {x0 y0 x1 y1} {
+    variable path
+    variable frame
+    variable d
+    set f [current]
+    set sel [dict create editor sprite file $path frame $frame rect [list $x0 $y0 $x1 $y1] \
+        format [gk::sprite::codecFormat $d] pixels [gk::sprite::region $f $x0 $y0 $x1 $y1]]
+    if {$x0 == $x1 && $y0 == $y1} {
+        set v [gk::sprite::pixel $f $x0 $y0]
+        set ix [expr {$v eq "." ? 0 : $v}]
+        dict set sel index $ix
+        dict set sel indexname [lindex [gk::sprite::indexNames $d] $ix]
+    }
+    if {[dict exists $d tiles]} {
+        set t [lindex [dict get $d tiles] $frame]
+        dict set sel tile [dict get $t key]
+        dict set sel tilename [dict get $t name]
+    }
+    gk::sel::put $sel
+    markSelection
+    return $sel
+}
+
+proc gk::sprited::step {k} {
+    variable frame
+    variable d
+    set n [llength [gk::sprite::frames $d]]
+    if {!$n} return
+    set frame [expr {($frame + $k + $n) % $n}]
+    draw
+}
+
+proc gk::sprited::addFrame {{copy 0}} {
+    variable d
+    variable frame
+    set frames [gk::sprite::frames $d]
+    set f [lindex $frames $frame]
+    if {!$copy} {set f [lrepeat [llength $f] [string repeat 0 [string length [lindex $f 0]]]]}
+    set frames [linsert $frames [expr {$frame + 1}] $f]
+    set d [gk::sprite::withFrames $d $frames]
+    incr frame
+    save
+}
+
+proc gk::sprited::deleteFrame {} {
+    variable d
+    variable frame
+    set frames [gk::sprite::frames $d]
+    if {[llength $frames] < 2} return
+    set frames [lreplace $frames $frame $frame]
+    if {[dict exists $d tiles]} {
+        dict set d tiles [lreplace [dict get $d tiles] $frame $frame]
+    }
+    set d [gk::sprite::withFrames $d $frames]
+    set frame [expr {min($frame, [llength $frames] - 1)}]
+    save
+}
+
+proc gk::sprited::swatchClick {x y} {
+    variable index
+    variable d
+    set i [expr {int(($x - 4) / 48)}]
+    if {$i < 0 || $i >= [llength [gk::sprite::indexNames $d]]} return
+    set index $i
+    drawSwatches
+}
+
+proc gk::sprited::paletteClick {x y} {
+    variable d
+    variable index
+    set colors [targetColors]
+    set cols [expr {[llength $colors] == 16 ? 8 : 16}]
+    set size [expr {$cols == 8 ? 24 : 12}]
+    set n [expr {int(($y - 2) / $size) * $cols + int(($x - 2) / $size)}]
+    if {$n < 0 || $n >= [llength $colors]} return
+    if {[dict exists $d colors]} {
+        set key [lindex [gk::sprite::indexNames $d] $index]
+        dict set d colors $key $n
+    } else {
+        set pal [dict get $d palette]
+        while {[llength $pal] < 4} {lappend pal 0}
+        lset pal $index [expr {[gk::sprite::target $d] eq "nes" ? [format 0x%02x $n] : $n}]
+        dict set d palette $pal
+    }
+    save
+}
+
+proc gk::sprited::stripClick {x y} {
+    variable w
+    variable frame
+    set item [$w.main.strip find closest $x $y]
+    foreach t [$w.main.strip gettags $item] {
+        if {[regexp {^f(\d+)$} $t -> i]} {
+            set frame $i
+            draw
+            return
+        }
+    }
+}

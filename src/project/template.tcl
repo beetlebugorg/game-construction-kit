@@ -1,0 +1,77 @@
+# The files that gamekit puts in a project folder for the agent
+# program: `CLAUDE.md` with the formats and the tools, and `.mcp.json`
+# with the MCP server of gamekit. `setup` writes each file that is not
+# there, and makes a demo project in an empty folder.
+#
+# Copyright (c) 2026 Jeremy Collins
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+namespace eval gk::template {
+    variable claude_md {# This project
+
+This folder is a game for the TARGET, made with gamekit (Game Construction Kit). The person sees each asset in an editor of the gamekit window, next to this terminal. The editors reload a file after each change, so edit the files and the person sees the result.
+
+## Files
+
+Each asset is a Tcl dict in a text file. Lines that start with `#` are comments.
+
+| Folder | Kind | Keys |
+|---|---|---|
+| `sprites/NAME.sprite` | sprite | `format` (c64multi 12x21, c64hires 24x21, or nes WxH in multiples of 8), `colors` (C64: `bg mc1 sprite mc2`, each 0 to 15), `palette` (NES: 4 color numbers $00 to $3F, index 0 is transparent), `fps`, `frames` (a list of frames; a frame is a list of rows; a row has one character 0 to 3 for each pixel) |
+| `tilesets/NAME.tiles` | tile set | `target` (c64 or nes), `palette` (4 colors of the target), `tiles` (a list of dicts: `key` one character, `name`, `solid` 0 or 1, `rows` 8 rows of 8 characters 0 to 3) |
+| `levels/NAME.level` | level | `name`, `kind` (side or topdown), `tileset`, `width`, `height`, `room` (topdown: `w h` of a room), `layers` (name and rows of tile keys; `.` is empty; the first layer is at the back), `objects` (dicts: `id kind x y` and `w h type props`), `links` (topdown: `from {RX RY} side north/south/east/west to {RX RY}`) |
+| `sounds/NAME.sound` | sound | `chip` (sid or apu), `name`, `description` (the words of the person), and the parameters of the chip: the Sound tab lists each one with its range |
+| `game.tcl` | game script | C64: the 6502 subset of Tcl of ztcl::c64 |
+
+In a C64 multicolor sprite the index is the bit pair: 1 is mc1 ($D025), 2 the sprite color, 3 mc2 ($D026).
+
+## The person points at things
+
+The person clicks a tile, an object, a pixel region, or a point of a sound plot, then types a short request such as "make this longer". "This", "that", "here", and "it" mean the selection. Call the `selection` tool first. It gives a line of text and a dict: the file, the layer, the tile key and name, the cell, the run of the same tile on the row, the object with its id and props, or the frame and the pixel rectangle. The file `.gamekit/selection.txt` has the same text.
+
+## The tools of the gamekit MCP server
+
+| Tool | Use |
+|---|---|
+| `selection` | What the person pointed at last. |
+| `project` | The target, the files of each kind, the open tab, and the problems of each file. |
+| `check` | The problems of one file, from the same checks that the editors run. Call it after each edit. |
+| `screenshot` | A PNG of an editor (`sprites`, `levels`, `sound`, `game`) or of the window. |
+| `open` | Show a file in its editor. |
+| `select` | Point at a part for the person: a level cell, a sprite rectangle. |
+| `play` | Play a sound file. |
+| `build` | Build the game of the target, and run it in the simulator when the target has one. |
+| `log` | The messages of the app since the last call. |
+| `eval` | Run Tcl in the app. |
+
+A good cycle: call `selection`, edit the file, call `check`, then `screenshot` to see the result.
+
+## Sounds
+
+The person describes a sound in words. Write the parameters of the chip that make it, and keep the words in `description`. The Sound tab plots the waveform, the envelope, the pitch, the filter, and the output, and plays the sound.
+}
+}
+
+proc gk::template::mcpJson {} {
+    set exe [string map {\\ \\\\ \" \\\"} $::gk::exe]
+    return "\{\n  \"mcpServers\": \{\n    \"gamekit\": \{\n      \"command\": \"$exe\",\n      \"args\": \[\"--mcp\", \".\"\]\n    \}\n  \}\n\}\n"
+}
+
+# Writes the files of the agent program that the folder does not have,
+# and a demo project when the folder has no project.gk and no asset.
+# `demo` is c64, nes, or "" for none.
+proc gk::template::setup {{demo c64}} {
+    file mkdir [gk::files::abs .gamekit]
+    if {![file exists [gk::files::abs project.gk]] && ![llength [gk::files::all]] && $demo ne ""} {
+        gk::sample::make $demo
+    }
+    set target [string toupper [dict get [gk::files::project] target]]
+    if {$target eq "C64"} {set target "Commodore 64"}
+    variable claude_md
+    if {![file exists [gk::files::abs CLAUDE.md]]} {
+        gk::files::write CLAUDE.md [string map [list TARGET $target] $claude_md]
+    }
+    if {![file exists [gk::files::abs .mcp.json]] && $::gk::exe ne ""} {
+        gk::files::write .mcp.json [mcpJson]
+    }
+}

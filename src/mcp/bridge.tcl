@@ -1,0 +1,199 @@
+# The bridge of the window for the MCP server (`gamekit --mcp`).
+#
+# The window listens on a TCP port of the loopback address, picked by
+# the system, and writes `PORT TOKEN` to `.gamekit/bridge` in the
+# project. The MCP server reads the file and connects. A request is a
+# line `TOKEN LENGTH`, then LENGTH bytes of UTF-8: a Tcl list of the tool
+# name and a dict of its arguments. The answer is a line `ok LENGTH` or
+# `error LENGTH`, then LENGTH bytes: for ok a Tcl list of parts, each
+# `text TEXT` or `image BASE64-PNG`; for error the message. A request
+# with a wrong token gets an error and the connection closes.
+#
+# The token is 32 hex digits from /dev/urandom, so another user of the
+# machine cannot drive the window through the port.
+#
+# Copyright (c) 2026 Jeremy Collins
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+namespace eval gk::bridge {
+    variable server ""
+    variable token ""
+    variable port 0
+}
+
+proc gk::bridge::newToken {} {
+    if {![catch {
+        set f [open /dev/urandom rb]
+        set raw [read $f 16]
+        close $f
+    }]} {
+        binary scan $raw H* hex
+        return $hex
+    }
+    set out ""
+    for {set i 0} {$i < 32} {incr i} {append out [format %x [expr {int(rand() * 16)}]]}
+    return $out
+}
+
+proc gk::bridge::start {} {
+    variable server
+    variable token
+    variable port
+    set token [newToken]
+    set server [socket -server gk::bridge::accept -myaddr 127.0.0.1 0]
+    set port [lindex [fconfigure $server -sockname] 2]
+    gk::files::write .gamekit/bridge "$port $token\n"
+    return $port
+}
+
+proc gk::bridge::accept {ch addr p} {
+    fconfigure $ch -blocking 0 -translation binary
+    fileevent $ch readable [list gk::bridge::readHead $ch]
+}
+
+proc gk::bridge::readHead {ch} {
+    if {[gets $ch line] < 0} {
+        if {[eof $ch]} {close $ch}
+        return
+    }
+    lassign $line tok len
+    variable token
+    if {$tok ne $token || ![string is integer -strict $len]} {
+        answer $ch error "bad token"
+        return
+    }
+    fconfigure $ch -blocking 1
+    set body [encoding convertfrom utf-8 [read $ch $len]]
+    fileevent $ch readable {}
+    if {[catch {call {*}$body} result]} {
+        gk::log "tool [lindex $body 0]: $result"
+        answer $ch error $result
+    } else {
+        answer $ch ok $result
+    }
+}
+
+proc gk::bridge::answer {ch status text} {
+    set bytes [encoding convertto utf-8 $text]
+    catch {
+        puts -nonewline $ch "$status [string length $bytes]\n"
+        puts -nonewline $ch $bytes
+        flush $ch
+    }
+    catch {close $ch}
+}
+
+# Runs one tool. Gives the list of parts.
+proc gk::bridge::call {tool {args_ {}}} {
+    if {[llength [info commands ::gk::tools::$tool]] == 0} {
+        error "unknown tool \"$tool\""
+    }
+    return [::gk::tools::$tool $args_]
+}
+
+namespace eval gk::tools {}
+
+proc gk::tools::arg {a key {default ""}} {
+    if {[dict exists $a $key]} {return [dict get $a $key]}
+    return $default
+}
+
+proc gk::tools::selection {a} {
+    set d [gk::sel::get]
+    return [list [list text "[gk::sel::describe $d]\n\n[gk::sel::dictText $d]"]]
+}
+
+proc gk::tools::project {a} {
+    set p [gk::files::project]
+    set text "name: [dict get $p name]\ntarget: [dict get $p target]\ngame script: [dict get $p main]\nopen tab: [gk::app::currentTab]\n"
+    foreach kind {sprite tiles level sound} {
+        append text "\n$kind files:\n"
+        foreach rel [gk::files::assets $kind] {
+            set probs [gk::tools::problems $rel]
+            append text "  $rel[expr {[llength $probs] ? " ([llength $probs] problems)" : ""}]\n"
+        }
+    }
+    return [list [list text $text]]
+}
+
+proc gk::tools::problems {rel} {
+    switch [gk::files::kindOf $rel] {
+        sprite - tiles {return [gk::sprite::check [gk::sprite::load $rel]]}
+        level {return [gk::level::check [gk::level::load $rel]]}
+        sound {return [gk::sound::check [gk::sound::load $rel]]}
+    }
+    error "$rel is no asset: the kinds are .sprite, .tiles, .level, and .sound"
+}
+
+proc gk::tools::check {a} {
+    set rel [gk::files::rel [arg $a path]]
+    if {![file exists [gk::files::abs $rel]]} {error "no file $rel"}
+    if {[catch {problems $rel} probs]} {
+        return [list [list text "$rel: $probs"]]
+    }
+    if {![llength $probs]} {return [list [list text "$rel: no problems"]]}
+    return [list [list text "$rel:\n[join $probs \n]"]]
+}
+
+proc gk::tools::screenshot {a} {
+    set which [arg $a editor window]
+    set w [gk::app::show $which]
+    update
+    return [list [list image [ztk::snapshot $w]]]
+}
+
+proc gk::tools::open {a} {
+    set rel [gk::files::rel [arg $a path]]
+    gk::app::openFile $rel
+    return [list [list text "opened $rel"]]
+}
+
+proc gk::tools::select {a} {
+    set rel [gk::files::rel [arg $a path]]
+    set kind [gk::files::kindOf $rel]
+    gk::app::openFile $rel
+    switch $kind {
+        level {
+            set sel [gk::leveled::selectCell [arg $a x 0] [arg $a y 0]]
+        }
+        sprite - tiles {
+            set ::gk::sprited::frame [arg $a frame 0]
+            gk::sprited::draw
+            set x0 [arg $a x 0]
+            set y0 [arg $a y 0]
+            set sel [gk::sprited::selectRect $x0 $y0 [arg $a x1 $x0] [arg $a y1 $y0]]
+        }
+        sound {
+            set sel [gk::sounded::selectParam [arg $a param freq]]
+        }
+        default {error "no editor for $rel"}
+    }
+    return [list [list text [gk::sel::describe [gk::sel::get]]]]
+}
+
+proc gk::tools::play {a} {
+    set rel [gk::files::rel [arg $a path]]
+    set d [gk::sound::load $rel]
+    set how [gk::sound::play $d]
+    return [list [list text [expr {$how eq "" ? "no player; wrote .gamekit/play.wav" : "played $rel with $how ([format %.0f [gamekit::sound duration $d]] ms)"}]]]
+}
+
+proc gk::tools::build {a} {
+    gk::app::show game
+    set out [gk::game::action build]
+    set target [dict get [gk::files::project] target]
+    if {$target eq "c64"} {append out "\n\n[gk::game::action run]"}
+    if {$target eq "nes"} {append out "\n\n[gk::game::action export]"}
+    return [list [list text $out]]
+}
+
+proc gk::tools::log {a} {
+    set text $::gk::logtext
+    set ::gk::logtext ""
+    return [list [list text [expr {$text eq "" ? "(no messages)" : $text}]]]
+}
+
+proc gk::tools::eval {a} {
+    set r [uplevel #0 [arg $a script]]
+    return [list [list text $r]]
+}

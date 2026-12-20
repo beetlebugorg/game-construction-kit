@@ -1,0 +1,470 @@
+# The Sound tab: the editor of the sounds.
+#
+# The person describes a sound in words in the box at the top, and
+# "Ask the agent" types the request into the terminal pane. The agent
+# writes the parameters to the file, and the tab shows each one: the
+# list at the right has the value, the range, and the meaning of each
+# parameter of the chip, and the plots show the result. The plots are
+# one cycle of the waveform, the envelope over the length of the sound
+# with its phases, the pitch, the response of the filter (SID), and the
+# level of the output. The data of the plots is from the Zig model
+# (`gamekit::sound plot`), so the plots and the sound agree.
+#
+# A click on a plot or on a parameter sets the selection: the plot, the
+# phase of the envelope at that time, and the parameter that shapes it.
+#
+# Copyright (c) 2026 Jeremy Collins
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+namespace eval gk::sounded {
+    variable w ""
+    variable path ""
+    variable d {}
+    variable files {}
+    variable problems {}
+    variable ask ""
+    variable vals
+    variable plots {}
+    variable lastplay ""
+}
+
+proc gk::sounded::build {w} {
+    set ::gk::sounded::w $w
+    ttk::frame $w
+    ttk::frame $w.side
+    listbox $w.side.list -width 22 -exportselection 0 -activestyle none
+    bind $w.side.list <<ListboxSelect>> gk::sounded::pick
+    ttk::menubutton $w.side.new -text "New" -menu $w.side.new.m
+    menu $w.side.new.m -tearoff 0
+    $w.side.new.m add command -label "SID sound (C64)" -command {gk::sounded::create sid}
+    $w.side.new.m add command -label "APU sound (NES)" -command {gk::sounded::create apu}
+    pack $w.side.new -side bottom -fill x -padx 4 -pady 4
+    pack $w.side.list -side top -fill both -expand 1 -padx 4 -pady 4
+
+    ttk::frame $w.main
+    ttk::frame $w.main.ask
+    ttk::label $w.main.ask.l -text "Describe the sound:"
+    ttk::entry $w.main.ask.e -textvariable gk::sounded::ask
+    ttk::button $w.main.ask.b -text "Ask the agent" -command gk::sounded::askAgent
+    ttk::button $w.main.ask.play -text "Play" -command gk::sounded::play
+    bind $w.main.ask.e <Return> gk::sounded::askAgent
+    pack $w.main.ask.l -side left
+    pack $w.main.ask.play $w.main.ask.b -side right -padx 2
+    pack $w.main.ask.e -side left -fill x -expand 1 -padx 6
+
+    ttk::label $w.main.title -text "" -font [gk::theme::font title] -anchor w
+    ttk::label $w.main.desc -text "" -anchor w -wraplength 800
+
+    ttk::frame $w.main.body
+    canvas $w.main.body.plots -background [gk::theme::color canvas] -highlightthickness 0 -width 560 -height 420
+    ttk::frame $w.main.body.params
+    pack $w.main.body.params -side right -fill y -padx {8 0}
+    pack $w.main.body.plots -side left -fill both -expand 1
+
+    ttk::label $w.main.info -text "" -anchor w -justify left -wraplength 900
+    pack $w.main.ask -side top -fill x -padx 6 -pady 6
+    pack $w.main.title -side top -fill x -padx 8
+    pack $w.main.desc -side top -fill x -padx 8 -pady {0 4}
+    pack $w.main.info -side bottom -fill x -padx 8 -pady 6
+    pack $w.main.body -side top -fill both -expand 1 -padx 6
+
+    pack $w.side -side left -fill y
+    pack $w.main -side left -fill both -expand 1
+
+    bind $w.main.body.plots <ButtonPress-1> {gk::sounded::plotClick %x %y}
+    bind $w.main.body.plots <Configure> gk::sounded::drawPlots
+    refreshList
+    return $w
+}
+
+proc gk::sounded::refreshList {} {
+    variable w
+    variable files
+    variable path
+    set files [gk::files::assets sound]
+    $w.side.list delete 0 end
+    foreach f $files {$w.side.list insert end [file rootname [file tail $f]]}
+    set i [lsearch -exact $files $path]
+    if {$i >= 0} {$w.side.list selection set $i}
+}
+
+proc gk::sounded::pick {} {
+    variable w
+    variable files
+    set i [lindex [$w.side.list curselection] 0]
+    if {$i eq ""} return
+    open [lindex $files $i]
+}
+
+proc gk::sounded::create {chip} {
+    set n 1
+    while {[file exists [gk::files::abs sounds/new-$n.sound]]} {incr n}
+    gk::sound::save sounds/new-$n.sound [gk::sound::new $chip]
+    open sounds/new-$n.sound
+}
+
+proc gk::sounded::open {rel} {
+    variable path $rel
+    variable d
+    variable problems
+    set d [gk::sound::load $rel]
+    set problems [gk::sound::check $d]
+    refreshList
+    draw
+}
+
+proc gk::sounded::reload {rel} {
+    variable path
+    if {$rel eq $path && [file exists [gk::files::abs $rel]]} {
+        open $rel
+    } elseif {[gk::files::kindOf $rel] eq "sound"} {
+        refreshList
+    }
+}
+
+proc gk::sounded::draw {} {
+    variable w
+    variable d
+    variable path
+    variable problems
+    if {$w eq "" || ![dict size $d]} return
+    set name [expr {[dict exists $d name] ? [dict get $d name] : [file rootname [file tail $path]]}]
+    set chip [dict get $d chip]
+    $w.main.title configure -text "$name  ([string toupper $chip], $path)"
+    set desc [expr {[dict exists $d description] ? [dict get $d description] : ""}]
+    $w.main.desc configure -text [expr {$desc eq "" ? "No description yet." : "\"$desc\""}]
+    drawParams
+    drawPlots
+    showInfo
+}
+
+proc gk::sounded::drawParams {} {
+    variable w
+    variable d
+    variable vals
+    set f $w.main.body.params
+    foreach child [winfo children $f] {destroy $child}
+    array unset vals
+    ttk::label $f.h -text "Parameters" -font [gk::theme::font bold]
+    grid $f.h -row 0 -column 0 -columnspan 2 -sticky w -pady {0 4}
+    set row 1
+    foreach {name kind range text} [gk::sound::params [dict get $d chip]] {
+        set vals($name) [gk::sound::value $d $name]
+        ttk::label $f.n$row -text $name -font [gk::theme::font mono]
+        switch $kind {
+            choice {
+                ttk::combobox $f.v$row -values $range -textvariable gk::sounded::vals($name) -width 9 -state readonly
+                bind $f.v$row <<ComboboxSelected>> [list gk::sounded::setParam $name]
+            }
+            bool {
+                ttk::checkbutton $f.v$row -variable gk::sounded::vals($name) -command [list gk::sounded::setParam $name]
+            }
+            default {
+                lassign $range lo hi
+                set inc [expr {$kind eq "int" ? 1 : ($hi > 100 ? 10 : 1)}]
+                spinbox $f.v$row -from $lo -to $hi -increment $inc -textvariable gk::sounded::vals($name) -width 8 \
+                    -command [list gk::sounded::setParam $name]
+                bind $f.v$row <Return> [list gk::sounded::setParam $name]
+                bind $f.v$row <FocusOut> [list gk::sounded::setParam $name]
+            }
+        }
+        # The meaning of the parameter is the tooltip of its name, and
+        # the text of the selection after a click on the name.
+        catch {ztk::tooltip $f.n$row $text}
+        grid $f.n$row $f.v$row -row $row -sticky w -padx 2 -pady 1
+        bind $f.n$row <ButtonPress-1> [list gk::sounded::selectParam $name]
+        incr row
+    }
+}
+
+# Writes a parameter from its box to the file.
+proc gk::sounded::setParam {name} {
+    variable d
+    variable vals
+    variable path
+    variable problems
+    set v $vals($name)
+    if {[dict exists $d $name] && [dict get $d $name] eq $v} return
+    set test $d
+    dict set test $name $v
+    set p [gk::sound::check $test]
+    if {[llength $p]} {
+        set problems $p
+        showInfo
+        return
+    }
+    set d $test
+    gk::sound::save $path $d
+    set problems {}
+    drawPlots
+    showInfo
+}
+
+# The rectangles of the plots: {name x0 y0 x1 y1}.
+proc gk::sounded::layout {} {
+    variable w
+    variable d
+    set c $w.main.body.plots
+    set cw [expr {max(300, [winfo width $c])}]
+    set ch [expr {max(300, [winfo height $c])}]
+    set pad 14
+    set gw [expr {($cw - 3 * $pad) / 2}]
+    set gh [expr {($ch - 4 * $pad) / 3}]
+    set out {}
+    set names [list waveform envelope pitch [expr {[dict get $d chip] eq "sid" ? "filter" : "duty"}] output]
+    set i 0
+    foreach n $names {
+        if {$n eq "output"} {
+            lappend out [list $n $pad [expr {$pad + 2 * ($gh + $pad)}] [expr {$cw - $pad}] [expr {$pad + 2 * ($gh + $pad) + $gh}]]
+            continue
+        }
+        set col [expr {$i % 2}]
+        set r [expr {$i / 2}]
+        set x0 [expr {$pad + $col * ($gw + $pad)}]
+        set y0 [expr {$pad + $r * ($gh + $pad)}]
+        lappend out [list $n $x0 $y0 [expr {$x0 + $gw}] [expr {$y0 + $gh}]]
+        incr i
+    }
+    return $out
+}
+
+proc gk::sounded::frame {c x0 y0 x1 y1 title} {
+    $c create rectangle $x0 $y0 $x1 $y1 -outline [gk::theme::color axis] -fill [gk::theme::color panel]
+    $c create text [expr {$x0 + 6}] [expr {$y0 + 4}] -text $title -anchor nw -fill [gk::theme::color dim] -font [gk::theme::font small]
+}
+
+# A line of `pts` in the box, from `lo` to `hi`.
+proc gk::sounded::line {c x0 y0 x1 y1 pts lo hi color {tag plot}} {
+    set n [llength $pts]
+    if {$n < 2} return
+    set coords {}
+    set top [expr {$y0 + 18}]
+    set bot [expr {$y1 - 6}]
+    set i 0
+    foreach v $pts {
+        set x [expr {$x0 + 6 + ($x1 - $x0 - 12) * $i / double($n - 1)}]
+        set k [expr {$hi == $lo ? 0.5 : ($v - $lo) / double($hi - $lo)}]
+        set k [expr {max(0.0, min(1.0, $k))}]
+        lappend coords $x [expr {$bot - ($bot - $top) * $k}]
+        incr i
+    }
+    $c create line {*}$coords -fill $color -width 2 -tags $tag
+}
+
+proc gk::sounded::drawPlots {} {
+    variable w
+    variable d
+    variable problems
+    if {$w eq "" || ![dict size $d]} return
+    set c $w.main.body.plots
+    $c delete all
+    if {[llength $problems]} {
+        $c create text 20 20 -anchor nw -text "The sound has a problem:\n[join $problems \n]" -fill [gk::theme::color enemy] -font [gk::theme::font bold]
+        return
+    }
+    set chip [dict get $d chip]
+    set dur [gamekit::sound duration $d]
+    foreach box [layout] {
+        lassign $box name x0 y0 x1 y1
+        set n [expr {max(32, int($x1 - $x0 - 12))}]
+        switch $name {
+            waveform {
+                set wave [expr {$chip eq "sid" ? [gk::sound::value $d wave] : [gk::sound::value $d channel]}]
+                frame $c $x0 $y0 $x1 $y1 [expr {$wave eq "noise" ? "waveform: noise, one step of the register a point" : "waveform: $wave, one cycle"}]
+                set mid [expr {($y0 + 18 + $y1 - 6) / 2.0}]
+                $c create line [expr {$x0 + 6}] $mid [expr {$x1 - 6}] $mid -fill [gk::theme::color axis] -dash {2 3}
+                line $c $x0 $y0 $x1 $y1 [gamekit::sound plot $d cycle $n] -1.05 1.05 [gk::theme::color plot]
+            }
+            envelope {
+                frame $c $x0 $y0 $x1 $y1 "envelope over [format %.0f $dur] ms"
+                line $c $x0 $y0 $x1 $y1 [gamekit::sound plot $d envelope $n] 0 1.05 [gk::theme::color plot2]
+                if {$chip eq "sid"} {phaseMarks $c $x0 $y0 $x1 $y1 $dur}
+            }
+            pitch {
+                set pts [gamekit::sound plot $d pitch $n]
+                set lo [tcl::mathfunc::min {*}$pts]
+                set hi [tcl::mathfunc::max {*}$pts]
+                if {$hi - $lo < 1} {set lo [expr {$lo * 0.5}]; set hi [expr {$hi * 1.5 + 1}]}
+                frame $c $x0 $y0 $x1 $y1 "pitch: [format %.0f [lindex $pts 0]] to [format %.0f [lindex $pts end]] Hz"
+                line $c $x0 $y0 $x1 $y1 $pts $lo $hi [gk::theme::color plot3]
+            }
+            filter {
+                set mode [gk::sound::value $d filter]
+                frame $c $x0 $y0 $x1 $y1 "filter: $mode [gk::sound::value $d cutoff], res [gk::sound::value $d resonance]"
+                line $c $x0 $y0 $x1 $y1 [gamekit::sound plot $d filter $n] -40 15 [gk::theme::color hover]
+                $c create text [expr {$x0 + 6}] [expr {$y1 - 4}] -text "20 Hz" -anchor sw -fill [gk::theme::color dim] -font [gk::theme::font small]
+                $c create text [expr {$x1 - 6}] [expr {$y1 - 4}] -text "20 kHz" -anchor se -fill [gk::theme::color dim] -font [gk::theme::font small]
+            }
+            duty {
+                set ch [gk::sound::value $d channel]
+                frame $c $x0 $y0 $x1 $y1 "channel $ch: duty [lindex {12.5 25 50 75} [gk::sound::value $d duty]]%, sweep [expr {[gk::sound::value $d sweep] ? "on" : "off"}]"
+                line $c $x0 $y0 $x1 $y1 [gamekit::sound plot $d cycle 64] -1.05 1.05 [gk::theme::color hover]
+            }
+            output {
+                frame $c $x0 $y0 $x1 $y1 "output level"
+                set pts [gamekit::sound plot $d output $n]
+                line $c $x0 $y0 $x1 $y1 $pts 0 1.05 [gk::theme::color plot]
+                set neg {}
+                foreach v $pts {lappend neg [expr {-$v}]}
+                line $c $x0 $y0 $x1 $y1 $neg -1.05 0 [gk::theme::color plot] plot2
+            }
+        }
+    }
+    markSelection
+}
+
+# The times of the phases of a SID envelope: {name from to} in ms.
+proc gk::sounded::phases {dur} {
+    variable d
+    set table {2 8 16 24 38 56 68 80 100 250 500 800 1000 3000 5000 8000}
+    set a [lindex $table [gk::sound::value $d attack]]
+    set dec [expr {3 * [lindex $table [gk::sound::value $d decay]]}]
+    set gate [gk::sound::value $d gate_ms]
+    set out [list [list attack 0 [expr {min($a, $gate)}]]]
+    if {$gate > $a} {
+        set dend [expr {min($gate, $a + $dec)}]
+        lappend out [list decay $a $dend]
+        if {$gate > $dend} {lappend out [list sustain $dend $gate]}
+    }
+    lappend out [list release $gate $dur]
+    return $out
+}
+
+proc gk::sounded::phaseMarks {c x0 y0 x1 y1 dur} {
+    foreach p [phases $dur] {
+        lassign $p name from to
+        set xa [expr {$x0 + 6 + ($x1 - $x0 - 12) * $from / $dur}]
+        set xb [expr {$x0 + 6 + ($x1 - $x0 - 12) * $to / $dur}]
+        $c create line $xa [expr {$y0 + 16}] $xa [expr {$y1 - 4}] -fill [gk::theme::color axis] -dash {2 2}
+        if {$xb - $xa > 24} {
+            $c create text [expr {($xa + $xb) / 2.0}] [expr {$y1 - 6}] -text [string index $name 0] -anchor s -fill [gk::theme::color dim] -font [gk::theme::font small]
+        }
+    }
+}
+
+proc gk::sounded::plotClick {x y} {
+    variable d
+    variable path
+    if {![dict size $d]} return
+    set dur [gamekit::sound duration $d]
+    foreach box [layout] {
+        lassign $box name x0 y0 x1 y1
+        if {$x < $x0 || $x > $x1 || $y < $y0 || $y > $y1} continue
+        set k [expr {max(0.0, min(1.0, ($x - $x0 - 6) / double($x1 - $x0 - 12)))}]
+        set sel [dict create editor sound file $path chip [dict get $d chip] plot $name]
+        switch $name {
+            waveform {
+                set p [expr {[dict get $d chip] eq "sid" ? "wave" : "channel"}]
+                dict set sel param $p
+                dict set sel value [gk::sound::value $d $p]
+            }
+            envelope - output {
+                set t [expr {round($k * $dur)}]
+                dict set sel time_ms $t
+                if {[dict get $d chip] eq "sid"} {
+                    foreach p [phases $dur] {
+                        lassign $p ph from to
+                        if {$t >= $from && $t <= $to} {
+                            dict set sel phase $ph
+                            set param [dict get {attack attack decay decay sustain sustain release release} $ph]
+                            dict set sel param $param
+                            dict set sel value [gk::sound::value $d $param]
+                            break
+                        }
+                    }
+                } else {
+                    set param [expr {[gk::sound::value $d constant] ? "volume" : "envelope"}]
+                    dict set sel param $param
+                            dict set sel value [gk::sound::value $d $param]
+                }
+                set lvl [gamekit::sound plot $d envelope 200]
+                dict set sel level [lindex $lvl [expr {min(199, int($k * 200))}]]
+            }
+            pitch {
+                set t [expr {round($k * $dur)}]
+                dict set sel time_ms $t
+                set pts [gamekit::sound plot $d pitch 200]
+                dict set sel hz [format %.1f [lindex $pts [expr {min(199, int($k * 200))}]]]
+                set p [expr {$k < 0.5 ? "freq" : ([dict get $d chip] eq "sid" ? "freq_end" : "sweep_shift")}]
+                dict set sel param $p
+                dict set sel value [gk::sound::value $d $p]
+            }
+            filter {
+                set hz [expr {round(20 * pow(1000, $k))}]
+                set sel [dict merge $sel [dict create hz $hz param cutoff value [gk::sound::value $d cutoff]]]
+            }
+            duty {
+                set sel [dict merge $sel [dict create param duty value [gk::sound::value $d duty]]]
+            }
+        }
+        gk::sel::put $sel
+        markSelection
+        showInfo
+        return $sel
+    }
+}
+
+proc gk::sounded::selectParam {name} {
+    variable d
+    variable path
+    set sel [dict create editor sound file $path chip [dict get $d chip] plot parameters param $name value [gk::sound::value $d $name]]
+    foreach {n kind range text} [gk::sound::params [dict get $d chip]] {
+        if {$n eq $name} {set sel [dict merge $sel [dict create range $range meaning $text]]}
+    }
+    gk::sel::put $sel
+    showInfo
+    return $sel
+}
+
+proc gk::sounded::markSelection {} {
+    variable w
+    variable path
+    set c $w.main.body.plots
+    $c delete sel
+    set sel [gk::sel::get]
+    if {![dict size $sel] || [dict get $sel editor] ne "sound" || [dict get $sel file] ne $path} return
+    foreach box [layout] {
+        lassign $box name x0 y0 x1 y1
+        if {$name ne [dict get $sel plot]} continue
+        $c create rectangle [expr {$x0 - 2}] [expr {$y0 - 2}] [expr {$x1 + 2}] [expr {$y1 + 2}] -outline [gk::theme::color select] -width 2 -tags sel
+        if {[dict exists $sel time_ms]} {
+            set dur [gamekit::sound duration $::gk::sounded::d]
+            set x [expr {$x0 + 6 + ($x1 - $x0 - 12) * [dict get $sel time_ms] / $dur}]
+            $c create line $x [expr {$y0 + 16}] $x [expr {$y1 - 4}] -fill [gk::theme::color select] -width 2 -tags sel
+        }
+    }
+}
+
+proc gk::sounded::showInfo {} {
+    variable w
+    variable path
+    variable problems
+    variable lastplay
+    set sel [gk::sel::get]
+    set text "Click a plot or a parameter to point at it."
+    if {[dict size $sel] && [dict get $sel editor] eq "sound" && [dict get $sel file] eq $path} {
+        set text "Selected: [gk::sound::describe $sel]"
+    }
+    if {[llength $problems]} {append text "\nProblem: [join $problems {; }]"}
+    if {$lastplay ne ""} {append text "\n$lastplay"}
+    $w.main.info configure -text $text
+}
+
+proc gk::sounded::play {} {
+    variable d
+    variable lastplay
+    if {![dict size $d]} return
+    set how [gk::sound::play $d]
+    set lastplay [expr {$how eq "" ? "No player: the WAV file is .gamekit/play.wav." : "Played with $how."}]
+    showInfo
+}
+
+# Types the request into the terminal pane, with the file to change.
+proc gk::sounded::askAgent {} {
+    variable ask
+    variable path
+    if {[string trim $ask] eq ""} return
+    set file [expr {$path eq "" ? "a new file in sounds/" : $path}]
+    gk::app::ask "Sound editor, $file: $ask. Keep my words in description."
+    set ask ""
+}
