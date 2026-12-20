@@ -140,6 +140,29 @@ test machine-c64-joystick {
     set r
 } [expr {$::gk::test::c64 ? {127 103} : "skipped"}]
 
+# A machine that opens again after a game held right starts with the
+# joystick at rest: the reset dropped the latch of the old value.
+test machine-c64-joystick-reset {
+    if {!$::gk::test::c64} {
+        set r skipped
+    } else {
+        set prg [gk::test::c64prg [list 10 "\x9749152,\xc2(56320):\x8910"]]
+        gk::test::c64open
+        gamekit::machine load $prg
+        gamekit::machine run 300
+        gamekit::machine pad 1 right
+        gamekit::machine run 5
+        gamekit::machine close
+        gamekit::machine pad 1 {}
+        gk::test::c64open
+        gamekit::machine load $prg
+        gamekit::machine run 300
+        set r [gamekit::machine peek 49152]
+        gamekit::machine close
+    }
+    set r
+} [expr {$::gk::test::c64 ? 127 : "skipped"}]
+
 test machine-c64-bad-rom {
     if {"c64" ni [gamekit::machine kinds]} {
         set r skipped

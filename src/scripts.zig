@@ -18,6 +18,7 @@ pub const models =
     @embedFile("music/model.tcl") ++
     @embedFile("target/c64/build.tcl") ++
     @embedFile("target/c64/maze.tcl") ++
+    @embedFile("target/c64/mazethings.tcl") ++
     @embedFile("target/nes/export.tcl") ++
     @embedFile("project/sample.tcl") ++
     @embedFile("project/undo.tcl") ++

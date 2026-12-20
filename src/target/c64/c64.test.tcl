@@ -30,6 +30,7 @@ proc gk::test::boot {script n} {
     set bytes [read $f]
     close $f
     gamekit::machine open c64 {*}[gk::c64::roms [gk::c64::romdir]]
+    gamekit::machine pad 1 {}
     gamekit::machine load $bytes
     gamekit::machine run $n
 }
@@ -200,3 +201,79 @@ test c64-vice-maze {
     }
     set r
 } [expr {$::gk::test::vice ? {1 1 1 1 1} : "skipped"}]
+
+# A room of blue walls for the objects of the first person view: the
+# start at 1, 2 looking east, a coin ahead at 6, 2, the key at 9, 3, a locked door in
+# the wall of row 4, and a ghost that walks below it.
+proc gk::test::room {} {
+    set d [gk::level::new firstperson 12 9]
+    dict set d tileset walls
+    set rows {}
+    for {set y 0} {$y < 9} {incr y} {
+        lappend rows [expr {$y == 0 || $y == 8 ? [string repeat B 12] : "B[string repeat . 10]B"}]
+    }
+    lset rows 4 BBBBBB.BBBBB
+    dict set d layers walls $rows
+    dict set d objects {{id 1 kind spawn x 1 y 2 props {dir east}} {id 2 kind coin x 6 y 2 props {points 10}}
+        {id 3 kind key type key x 9 y 3} {id 4 kind door x 6 y 4 props {locked yes}}
+        {id 5 kind enemy type ghost x 3 y 6 props {speed 1 moves walk range 2}}}
+    return $d
+}
+
+# The objects in the 6502 simulator: a step onto the coin adds its
+# points, the locked door stays shut until the key, then opens, and the
+# ghost sends the player back to the start.
+test c64-maze-things {
+    if {[catch {gk::c64::run 100000 "ztcl::board::data 0xC000 {1 2 3 4}\nputs ok"}]} {
+        set r skipped
+    } else {
+        set dir [gk::test::project maze]
+        gk::test::in $dir {
+            gk::level::save levels/room.level [gk::test::room]
+            set text [gk::c64::exportMaze levels/room.level]
+            append text {
+level_room_show
+set a [ztcl::board::peek 0xD015]
+set l_room_px 104
+level_room_dirty
+set b [level_room_things]
+set shut [level_room_free 104 72]
+set l_room_px 152
+set l_room_py 56
+level_room_things
+set open [level_room_free 104 72]
+set l_room_px 56
+set l_room_py 104
+set c [level_room_things]
+puts "$a $b $l_room_score $l_room_kind(0) $shut $l_room_key $open [ztcl::board::peek [expr {20480 + 4 * 16 + 6}]] $c $l_room_px $l_room_py"
+}
+            set r [string trim [dict get [gk::c64::run 20000000 $text] out]]
+        }
+    }
+    set r
+} [expr {[catch {gk::c64::run 100000 "ztcl::board::data 0xC000 {1 2 3 4}\nputs ok"}] ? "skipped" : "3 1 10 0 0 1 1 0 2 24 40"}]
+
+# The objects on the C64 machine: the coin is a yellow sprite (7) in the
+# middle of the view, in front of a blue wall, and a walk forward picks
+# it up, so its sprite goes.
+test c64-vice-maze-things {
+    if {!$::gk::test::vice} {
+        set r skipped
+    } else {
+        gk::test::calibrate
+        set dir [gk::test::project maze]
+        gk::test::in $dir {
+            gk::level::save levels/room.level [gk::test::room]
+            gk::test::boot "[gk::c64::exportMaze levels/room.level]\nlevel_room_play\n" 300
+            set on [gamekit::machine peek 0xD015]
+            set x [expr {[gamekit::machine peek 0xD000] - 24 + 12 + 32}]
+            set y [expr {[gamekit::machine peek 0xD001] - 50 + 10 + 35}]
+            set r [list [expr {$on & 1}] [gk::test::grab $x $y]]
+            gamekit::machine pad 1 up
+            gamekit::machine run 300
+            lappend r [expr {[gamekit::machine peek 0xD015] & 1}]
+            gamekit::machine close
+        }
+    }
+    set r
+} [expr {$::gk::test::vice ? {1 7 0} : "skipped"}]

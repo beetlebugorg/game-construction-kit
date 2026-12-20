@@ -1,0 +1,2 @@
+- **Objects in the C64 maze**: the first person view on the C64 shows the key, the coins, and the enemies as sprites, and the doors as cells that open, a locked door only after the key. Enemies walk with their settings, and one that meets the player sends the player back to the start. The tables of the map moved to $5000, so the sprites have $C000 to $C3FF.
+- **The C64 joystick after a new game**: a game that started after one that held the joystick no longer sees the old direction held.

@@ -6,12 +6,16 @@
 # of 16 x 16 cells in units of 1/16 of a cell (a DDA) to the first wall.
 # The tables come from here, so the 6502 does no multiply:
 #
-#   $C000  the map: one byte a cell, 0 free, else the character of the wall
-#   $C100  the signs of the ray of each of 256 angles (bit 0 x, bit 1 y)
-#   $C200  the step of each angle on x + 8, then on y + 8 ($C300)
+#   $5000  the map: one byte a cell, 0 free, else the character of the wall
+#   $5100  the signs of the ray of each of 256 angles (bit 0 x, bit 1 y)
+#   $5200  the step of each angle on x + 8, then on y + 8 ($5300)
+#   $5400  the angles of the objects, and $5600 their places on the screen
+#          (mazethings.tcl)
+#   $C000  the frames of the sprites of the objects, 16 at most
 #   $C400  the screen; $C7F8 the sprite pointers
 #   $C800  the characters: 0 ceiling, 1 floor, 2-9 the top of a wall in 1
-#          to 8 pixels, 10-17 its bottom, 32 on the tiles of the set
+#          to 8 pixels, 10-17 its bottom, 30 an open door, 31 a locked
+#          door, 32 on the tiles of the set
 #   $CA00  the angle of each column (20), then the high byte of its table
 #          of heights (20)
 #   $CB00  the delta of a cell on x for each angle, in 1/16 cells (at
@@ -25,7 +29,8 @@
 #
 # A column keeps the top and the wall of the last frame and writes only
 # the rows between the old top and the new one, the top half and its
-# mirror. The color RAM of a column changes only with its wall.
+# mirror. The color RAM of a column changes only with its wall. The
+# objects of the level are sprites and doors (mazethings.tcl).
 #
 # Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: GPL-3.0-or-later
@@ -68,6 +73,10 @@ proc gk::c64::exportMaze {rel} {
                 lappend rows [expr {$r >= 8 - ($i - 1) ? 0xFF : 0}]
             } elseif {$i < 18} {
                 lappend rows [expr {$r < $i - 9 ? 0xFF : 0x55}]
+            } elseif {$i >= 30} {
+                # A door: boards of the color of the door, a gap of the
+                # first shared color, and a frame at the top.
+                lappend rows [expr {$r == 0 ? 0xFF : 0xF7}]
             } else {
                 lappend rows 0
             }
@@ -94,6 +103,10 @@ proc gk::c64::exportMaze {rel} {
             }
             lappend map $code
         }
+    }
+    set things [mazeThings $d]
+    foreach {x y code} [dict get $things doors] {
+        if {$x < 16 && $y < 16} {lset map [expr {$y * 16 + $x}] $code}
     }
     # The rays.
     set sg {}; set dXl {}; set dXh {}; set dYl {}; set dYh {}; set mx {}; set my {}
@@ -146,14 +159,21 @@ proc gk::c64::exportMaze {rel} {
     foreach code [lsort -unique -integer $map] {
         if {$code >= 32} {lappend wallColors $code [lindex $colors [expr {$code - 32}]]}
     }
+    lappend wallColors 30 13 31 10
 
     set out "# The first person level \"[dict get $d name]\" from gamekit for the C64: a raycaster\n"
     append out "# in character mode, 20 columns of 2 characters. Call level_${id}_play, or\n"
     append out "# level_${id}_show once and then level_${id}_step and level_${id}_frame in a loop.\n"
-    append out "# It uses \$C000 to \$CFFF, \$6000 to \$67FF, and \$8000 to \$887F.\n"
-    append out [dataLines 0xC000 $map]
-    append out [dataLines 0xC100 $sg]
-    append out [dataLines 0xC200 [concat $mx $my]]
+    append out "# It uses \$5000 to \$56FF, \$6000 to \$67FF, \$8000 to \$887F, and \$C000 to \$CFFF.\n"
+    append out "# The objects are sprites: level_${id}_key is 1 after the key, and\n"
+    append out "# level_${id}_score has the points of the coins.\n"
+    if {[dict get $things left]} {
+        append out "# [dict get $things left] objects are left out: the VIC-II has 8 sprites.\n"
+    }
+    append out [dataLines 0x5000 $map]
+    append out [dataLines 0x5100 $sg]
+    append out [dataLines 0x5200 [concat $mx $my]]
+    append out [dict get $things data]
     append out [dataLines 0xC800 $chars]
     append out [dataLines 0xCA00 [concat $coff $band]]
     append out [dataLines 0xCB00 [concat $dXl $dXh]]
@@ -174,6 +194,25 @@ set l_ID_pc 0
 set l_ID_wallcolors {WALLCOLORS 0 0}
 ztcl::board::array l_ID_oldt 20
 ztcl::board::array l_ID_oldw 20
+set l_ID_n COUNT
+set l_ID_objs {OBJS 0}
+set l_ID_key 0
+set l_ID_score 0
+set l_ID_tick 0
+ztcl::board::array l_ID_kind SIZE
+ztcl::board::array l_ID_ox SIZE
+ztcl::board::array l_ID_oy SIZE
+ztcl::board::array l_ID_bx SIZE
+ztcl::board::array l_ID_by SIZE
+ztcl::board::array l_ID_moves SIZE
+ztcl::board::array l_ID_speed SIZE
+ztcl::board::array l_ID_range SIZE
+ztcl::board::array l_ID_points SIZE
+ztcl::board::array l_ID_off SIZE
+ztcl::board::array l_ID_v SIZE
+ztcl::board::array l_ID_odirty SIZE
+ztcl::board::array l_ID_oth SIZE
+ztcl::board::array l_ID_ot SIZE
 proc level_ID_color {w} {
     global l_ID_wallcolors
     for {set i 0} {$i < [llength $l_ID_wallcolors]} {incr i 2} {
@@ -184,7 +223,7 @@ proc level_ID_color {w} {
 proc level_ID_column {c} {
     global l_ID_pa l_ID_fx l_ID_fy l_ID_gx l_ID_gy l_ID_pc l_ID_oldt l_ID_oldw l_ID_f l_ID_g
     set a [expr {($l_ID_pa + [ztcl::board::peek [expr {-13824 + $c}]]) & 255}]
-    set s [ztcl::board::peek [expr {-16128 + $a}]]
+    set s [ztcl::board::peek [expr {20736 + $a}]]
     set dx [ztcl::board::peek [expr {-13568 + $a}]]
     set hi [ztcl::board::peek [expr {-13312 + $a}]]
     if {$hi} {set dx [expr {$dx + $hi * 256}]}
@@ -281,11 +320,13 @@ proc level_ID_frame {} {
     set l_ID_gy [expr {-32767 - 1 + (16 - $g) * 128}]
     set l_ID_fx [expr {-32767 - 1 + $f * 128}]
     set l_ID_fy [expr {-32767 - 1 + $g * 128}]
-    set l_ID_pc [expr {-16384 + ($l_ID_py >> 4) * 16 + ($l_ID_px >> 4)}]
+    set l_ID_pc [expr {20480 + ($l_ID_py >> 4) * 16 + ($l_ID_px >> 4)}]
     for {set c 0} {$c < 20} {incr c} {level_ID_column $c}
+    level_ID_sprites
 }
 proc level_ID_show {} {
-    global l_ID_oldt l_ID_oldw
+    global l_ID_oldt l_ID_oldw l_ID_n l_ID_objs l_ID_kind l_ID_ox l_ID_oy l_ID_bx l_ID_by l_ID_moves l_ID_speed
+    global l_ID_range l_ID_points l_ID_off l_ID_v l_ID_odirty l_ID_tick
     ztcl::board::poke 0xDD00 [expr {[ztcl::board::peek 0xDD00] & 252}]
     ztcl::board::poke 0xD018 18
     ztcl::board::poke 0xD016 [expr {[ztcl::board::peek 0xD016] | 16}]
@@ -297,12 +338,38 @@ proc level_ID_show {} {
         set l_ID_oldt($c) 0
         set l_ID_oldw($c) 0
     }
+    ztcl::board::poke 0xD015 0
+SETUP    for {set i 0} {$i < $l_ID_n} {incr i} {
+        set b [expr {$i * 7}]
+        set l_ID_kind($i) [lindex $l_ID_objs $b]
+        set l_ID_ox($i) [lindex $l_ID_objs [expr {$b + 1}]]
+        set l_ID_oy($i) [lindex $l_ID_objs [expr {$b + 2}]]
+        set l_ID_bx($i) $l_ID_ox($i)
+        set l_ID_by($i) $l_ID_oy($i)
+        set l_ID_moves($i) [lindex $l_ID_objs [expr {$b + 3}]]
+        set l_ID_speed($i) [lindex $l_ID_objs [expr {$b + 4}]]
+        set l_ID_v($i) $l_ID_speed($i)
+        set l_ID_range($i) [lindex $l_ID_objs [expr {$b + 5}]]
+        set l_ID_points($i) [lindex $l_ID_objs [expr {$b + 6}]]
+        set l_ID_off($i) 0
+        set l_ID_odirty($i) 1
+    }
+    set l_ID_tick [ztcl::board::peek 0xA2]
     level_ID_frame
 }
-# Is the cell under X Y (in 1/16 cells) free?
+# Is the cell under X Y (in 1/16 cells) free? A door opens and becomes
+# free, a locked door only after the key.
 proc level_ID_free {x y} {
+    global l_ID_key
     if {$x < 0 || $y < 0 || $x > 255 || $y > 255} {return 0}
-    return [expr {[ztcl::board::peek [expr {-16384 + ($y >> 4) * 16 + ($x >> 4)}]] == 0}]
+    set a [expr {20480 + ($y >> 4) * 16 + ($x >> 4)}]
+    set w [ztcl::board::peek $a]
+    if {$w == 0} {return 1}
+    if {$w == 30 || ($w == 31 && $l_ID_key)} {
+        ztcl::board::poke $a 0
+        return 1
+    }
+    return 0
 }
 # Moves by the joystick of port 2: left and right turn, up and down walk.
 # Gives 1 when the view changed.
@@ -316,21 +383,38 @@ proc level_ID_step {} {
     if {!($j & 1)} {set dir 1}
     if {!($j & 2)} {set dir -1}
     if {$dir != 0} {
-        set ddx [expr {([ztcl::board::peek [expr {-15872 + $l_ID_pa}]] - 8) * $dir}]
-        set ddy [expr {([ztcl::board::peek [expr {-15616 + $l_ID_pa}]] - 8) * $dir}]
-        if {[level_ID_free [expr {$l_ID_px + $ddx * 3}] $l_ID_py]} {incr l_ID_px $ddx; set moved 1}
-        if {[level_ID_free $l_ID_px [expr {$l_ID_py + $ddy * 3}]]} {incr l_ID_py $ddy; set moved 1}
+        set ddx [expr {([ztcl::board::peek [expr {20992 + $l_ID_pa}]] - 8) * $dir}]
+        set ddy [expr {([ztcl::board::peek [expr {21248 + $l_ID_pa}]] - 8) * $dir}]
+        set walked 0
+        if {[level_ID_free [expr {$l_ID_px + $ddx * 3}] $l_ID_py]} {incr l_ID_px $ddx; set walked 1}
+        if {[level_ID_free $l_ID_px [expr {$l_ID_py + $ddy * 3}]]} {incr l_ID_py $ddy; set walked 1}
+        if {$walked} {
+            level_ID_dirty
+            set moved 1
+        }
     }
     return $moved
 }
+# The game: the view and the sprites change only when the player or an
+# object moves.
 proc level_ID_play {} {
     level_ID_show
     while {1} {
-        if {[level_ID_step]} level_ID_frame
+        set v [level_ID_step]
+        set s [level_ID_things]
+        if {$v || $s > 1} {
+            level_ID_frame
+        } elseif {$s} {
+            level_ID_sprites
+        }
     }
 }
 }
-    append out [string map [list ID $id PX [expr {$sx * 16 + 8}] PY [expr {$sy * 16 + 8}] PA $pa \
-        BG $bg MC1 $mc1 MC2 $mc2 WALLCOLORS $wallColors] $body]
+    append body [mazeThingsProcs]
+    set n [dict get $things count]
+    append out [string map [list ID $id PX [expr {$sx * 16 + 8}] PY [expr {$sy * 16 + 8}] \
+        SX [expr {$sx * 16 + 8}] SY [expr {$sy * 16 + 8}] PA $pa \
+        BG $bg MC1 $mc1 MC2 $mc2 WALLCOLORS $wallColors COUNT $n SIZE [expr {max(1, $n)}] \
+        OBJS [dict get $things list] SETUP [dict get $things setup]] $body]
     return $out
 }

@@ -208,6 +208,11 @@ void vsyncarch_presync(void)
     pthread_mutex_unlock(&gk_mu);
     if (reset >= 0) {
         machine_trigger_reset(reset ? MACHINE_RESET_MODE_POWER_CYCLE : MACHINE_RESET_MODE_RESET_CPU);
+        /* joystick_set_value_absolute latches a new value with an alarm
+           of the machine (joystick_process_latch), and the reset drops
+           the alarm: the C64 then kept the old value, as a held right
+           of the last game. joystick_clear_all latches 0 at once. */
+        joystick_clear_all();
     }
     if (path[0]) {
         autostart_autodetect(path, NULL, 0, AUTOSTART_MODE_RUN);

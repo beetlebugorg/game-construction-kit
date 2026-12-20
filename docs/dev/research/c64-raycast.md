@@ -59,11 +59,10 @@ What the choice means for a level:
 - The map has at most 16 x 16 cells: a cell is one byte of a table of 256 bytes, and the player's place has 8 bits on each axis.
 - A wall cell shows the character of its tile in the C64 character set of the level, in the color of the tile. The color RAM of a column changes only when the wall of the column changes.
 - A ray stops after 16 cells at most: the map has a closed border.
-- The tables use about 6 KB: the map and the tables of the angles at $C000, the screen at $C400, the characters at $C800, the product table at $8000, and the heights at $6000.
+- The tables use about 7 KB: the map and the tables of the angles at $5000, the screen at $C400, the characters at $C800, the product table at $8000, and the heights at $6000. The sprites of the objects are at $C000 ([game.md](../../game.md) has the whole map of the memory).
 
-The export (part 2) writes these tables and the procs that draw a frame and read the joystick. On the Star Maze demo, its frame of a turn takes 91,263 cycles: 10.8 frames a second. On the C64 machine of the Game tab (VICE x64sc), with the bad lines, the loop of `level_maze_step` and `level_maze_frame` draws 28 frames while the joystick holds right for 100 frames of the C64 (2 seconds): 14 frames a second over a turn of 157 degrees (the test `c64-vice-maze`). The simulator test measures the first 8 turns of 4 steps from the start, so the two numbers are for different views. A ray close to an axis has a delta of more than 127 sixteenths, which the product table does not cover: it multiplies, and the table of deltas has 2 bytes for each angle.
+The export (part 2) writes these tables and the procs that draw a frame and read the joystick. On the Star Maze demo, its frame of a turn took 91,263 cycles (10.8 frames a second), and 95,812 cycles (10.3 frames a second) with the sprites of the objects. On the C64 machine of the Game tab (VICE x64sc), with the bad lines, the loop of `level_maze_step` and `level_maze_frame` draws 26 frames while the joystick holds right for 100 frames of the C64 (2 seconds): 13 frames a second over a turn of 146 degrees (the test `c64-vice-maze`). The simulator test measures the first 8 turns of 4 steps from the start, so the two numbers are for different views. A ray close to an axis has a delta of more than 127 sixteenths, which the product table does not cover: it multiplies, and the table of deltas has 2 bytes for each angle.
 
 ## Next
 
-- The objects (the key, the doors, the enemies, and the coins) as sprites of the VIC-II, placed by their angle and distance.
 - A wall with a shade on the faces of one axis, with a second character for each tile.
