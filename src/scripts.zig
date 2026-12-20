@@ -11,6 +11,7 @@ pub const models =
     @embedFile("project/selection.tcl") ++
     @embedFile("sprite/model.tcl") ++
     @embedFile("level/model.tcl") ++
+    @embedFile("level/things.tcl") ++
     @embedFile("sound/model.tcl") ++
     @embedFile("music/model.tcl") ++
     @embedFile("target/c64/build.tcl") ++
@@ -34,6 +35,7 @@ pub const editors =
     @embedFile("ui/theme.tcl") ++
     @embedFile("sprite/editor.tcl") ++
     @embedFile("level/editor.tcl") ++
+    @embedFile("level/thingsui.tcl") ++
     @embedFile("sound/editor.tcl") ++
     @embedFile("music/editor.tcl") ++
     @embedFile("game/play.tcl") ++

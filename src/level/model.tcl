@@ -239,6 +239,7 @@ proc gk::level::check {d} {
         }
     }
     lappend out {*}[checkColors $d]
+    lappend out {*}[gk::things::check $d]
     return $out
 }
 
@@ -252,6 +253,8 @@ proc gk::level::describe {sel} {
             set text "[dict get $o kind] #[dict get $o id]"
             if {[dict exists $o type]} {append text " [dict get $o type]"}
             if {[dict exists $o w]} {append text " [dict get $o w]x[dict get $o h]"}
+            set s [gk::things::describe $o]
+            if {$s ne ""} {append text " ($s)"}
             return "$text at $where"
         }
         tile {

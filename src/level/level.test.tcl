@@ -290,3 +290,78 @@ test level-editor-colors {
         list $tool $set [expr {$areas > 0}]
     }
 } {colors 1 1}
+
+# The settings of the object types, read from older props too.
+test things-settings {
+    set e {id 2 kind enemy type beetle x 9 y 10 props {walk 1 range {5 13}}}
+    set m {id 4 kind enemy x 28 y 4 props {fly circle radius 2}}
+    list [gk::things::settings $e] [gk::things::settings $m] \
+        [gk::things::settings {id 5 kind coin x 1 y 1}] \
+        [gk::things::settings {id 6 kind door x 1 y 1 props {to garden-2}}] \
+        [gk::things::describe $e] [gk::things::path $e] [gk::things::path $m] \
+        [gk::things::settings {id 9 kind spawn x 1 y 1}]
+} {{speed 2 moves walk range 4} {speed 2 moves fly range 2} {points 10} {to garden-2 locked no} {walks 4 tiles each way, speed 2 of 5} {5 10 13 10} {28 2 28 6} {}}
+
+test things-change {
+    set d [gk::level::new side 20 10]
+    set d [gk::level::place $d enemy beetle 2 1 5]
+    set d [gk::level::place $d coin "" 3 1 2]
+    lassign [gk::things::change $d enemies speed more] d ids
+    lassign [gk::things::change $d 1 speed 5] d ids2
+    lassign [gk::things::change $d 1 speed more] d -
+    lassign [gk::things::change $d coins points 50] d ids3
+    lassign [gk::things::change $d 1 moves more] d -
+    set r [list $ids $ids2 $ids3 [lmap o [dict get $d objects] {gk::things::settings $o}]]
+    lappend r [catch {gk::things::change $d coins speed 2} m] $m [catch {gk::things::change $d 1 speed fast} m] $m \
+        [catch {gk::things::pick $d doors} m] $m [gk::things::pick $d all] [gk::things::pick $d "all the coins"] \
+        [gk::things::word "make the enemy faster"] [gk::things::word "lock the door"] [gk::things::word "hello"]
+    dict set d objects [lreplace [dict get $d objects] 0 0 [dict merge [lindex [dict get $d objects] 0] {props {speed 9}}]]
+    lappend r [gk::level::check $d]
+} {{1 2} 1 {3 4 5} {{speed 5 moves fly range 4} {speed 3 moves walk range 4} {points 50} {points 50} {points 50}} 1 {no coin here has a setting "speed"} 1 {the speed of this enemy is a number from 1 to 5} 1 {this level has no doors} {1 2 3 4 5} {3 4 5} {speed more} {locked yes} {} {{enemy #1: speed is a number from 1 to 5}}}
+
+# The level tool set: by words, for the clicked object or a kind.
+test level-tool-set {
+    set d [gk::level::load levels/garden-1.level]
+    gk::level::save levels/things.level $d
+    gk::sel::put [dict merge [gk::level::hit $d 9 10] {editor level file levels/things.level}]
+    set a [gk::tools::level {path levels/things.level action set args {words "make it faster"}}]
+    set b [gk::tools::level {path levels/things.level action set args {which coins setting points value 30}}]
+    set c [gk::tools::level {path levels/things.level action set args {which enemies setting moves value fly}}]
+    set d [gk::level::load levels/things.level]
+    file delete [gk::files::abs levels/things.level]
+    gk::sel::clear
+    list [lindex $a 0 1] [lindex $b 0 1] [lindex $c 0 1] [dict get [lindex [dict get $d objects] 1] props]
+} {{speed in levels/things.level: enemy #2: walks 4 tiles each way, speed 3 of 5} {points in levels/things.level: coin #5: 30 points} {moves in levels/things.level: enemy #2: flies 4 tiles each way, speed 3 of 5; enemy #4: flies 2 tiles each way, speed 2 of 5} {range 4 speed 3 moves fly}}
+
+# The settings row under the map changes the clicked object.
+test level-editor-things {
+    gk::app::show levels
+    gk::leveled::open levels/garden-1.level
+    set d0 [gk::level::load levels/garden-1.level]
+    gk::leveled::selectCell 9 10
+    update
+    set w $gk::leveled::w.main.things
+    set kids [lmap c [winfo children $w] {winfo class $c}]
+    $w.more0 invoke
+    update
+    set o [lindex [dict get [gk::level::load levels/garden-1.level] objects] 1]
+    set paths [llength [$gk::leveled::w.main.view.c find withtag path]]
+    gk::level::save levels/garden-1.level $d0
+    gk::leveled::reload levels/garden-1.level
+    list [lsort -unique $kids] [$w.l0 cget -text] [gk::things::settings $o] $paths
+} {{TButton TLabel} {Speed: 3} {speed 3 moves walk range 4} 3}
+
+test things-c64-export {
+    set d [gk::level::new side 40 25]
+    dict set d objects {{id 1 kind spawn x 1 y 2} {id 2 kind enemy x 10 y 5 props {speed 2 range 2}} {id 3 kind coin x 3 y 4 props {points 30}} {id 4 kind platform x 20 y 8 props {moves up-down speed 4 range 1}} {id 5 kind door x 2 y 2 props {locked yes}}}
+    set text [gk::c64::exportThings $d t]
+    set i [interp create]
+    $i eval $text
+    set r [$i eval {set level_t_things}]
+    foreach {n f} {1 0 1 8 1 16 1 24 1 32 3 4 3 8 3 0} {
+        set p [$i eval [list level_t_where $n $f]]
+        lappend r [expr {$p / 256}],[expr {$p % 256}]
+    }
+    interp delete $i
+    set r
+} {0 1 2 0 0 0 0 1 10 5 1 2 2 0 2 3 4 0 0 0 30 4 20 8 2 4 1 0 3 2 2 0 0 0 1 64,40 72,40 80,40 88,40 96,40 160,64 160,72 160,56}

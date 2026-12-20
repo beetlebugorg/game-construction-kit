@@ -243,12 +243,45 @@ proc gk::tools::resizeLevel {rel d f} {
     return [list [list text $text]]
 }
 
+# The level action set: one setting of the objects that `which` names
+# (an id, ids, a kind, or all; the default is the object that the
+# person clicked), to `value`, or the change that `words` name, like
+# "faster".
+proc gk::tools::setThing {rel d f sel} {
+    if {[dict exists $f which]} {
+        set which [dict get $f which]
+    } elseif {[dict exists $sel file] && [dict get $sel file] eq $rel && [dict get $sel what] eq "object"} {
+        set which [dict get $sel object id]
+    } else {
+        error "say which: click an object first, or give which (an id, a kind like coins, or all)"
+    }
+    if {[dict exists $f words] && ![dict exists $f setting]} {
+        set kv [gk::things::word [dict get $f words]]
+        if {![llength $kv]} {error "I know these words for a change: faster, slower, farther, closer, locked, unlocked, walk, fly, stay, still, sideways, up"}
+        lassign $kv key value
+    } else {
+        if {![dict exists $f setting] || ![dict exists $f value]} {error "give setting and value, or words"}
+        set key [dict get $f setting]
+        set value [dict get $f value]
+    }
+    lassign [gk::things::change $d $which $key $value] d ids
+    gk::undo::checkpoint
+    gk::level::save $rel $d
+    gk::undo::checkpoint
+    set text {}
+    foreach o [dict get $d objects] {
+        if {[dict get $o id] in $ids} {lappend text "[dict get $o kind] #[dict get $o id]: [gk::things::describe $o]"}
+    }
+    return [list [list text "$key in $rel: [join $text {; }]"]]
+}
+
 proc gk::tools::level {a} {
     set rel [gk::files::rel [arg $a path]]
     set d [gk::level::load $rel]
     set f [arg $a args {}]
     set sel [gk::sel::get]
     if {[arg $a action] eq "resize"} {return [resizeLevel $rel $d $f]}
+    if {[arg $a action] eq "set"} {return [setThing $rel $d $f $sel]}
     set here [expr {[dict exists $sel file] && [dict get $sel file] eq $rel && [dict exists $sel x]}]
     foreach k {x y} {
         if {![dict exists $f $k]} {
@@ -276,7 +309,7 @@ proc gk::tools::level {a} {
                 }
             }
         }
-        default {error "bad action \"[arg $a action]\": must be fill, line, box, paste, place, colors, or resize"}
+        default {error "bad action \"[arg $a action]\": must be fill, line, box, paste, place, colors, resize, or set"}
     }
     gk::undo::checkpoint
     gk::level::save $rel $d

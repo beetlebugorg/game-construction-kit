@@ -1,0 +1,1 @@
+- **Object types**: enemies, coins, doors, and moving platforms have plain settings (speed, moves, range, points, to, locked). A row under the map changes them, Bit changes them by voice ("make the enemy faster"), the map shows the trip of a moving thing, and the C64 export has a table of the objects.

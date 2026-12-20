@@ -151,7 +151,7 @@ Until then, the NES export of gamekit writes the CHR, and the game code comes fr
 | NES game build | ztcl main has NES boards in its 6502 compiler (NROM, CNROM, and UxROM `.nes` files, and an NES simulator with the PPU, the pads, and PNG frames). When ztk carries that ztcl, the NES target builds game.tcl to a real `.nes` file in place of the preview ROM, and the tunes, the character data, and the color sets go into it. The same ztcl brings `poke` and `data` to the C64 exports. |
 | Metasprite palettes | A palette for each tile of an NES metasprite. |
 | SID music | Done: the Music tab, with tunes of 3 SID voices or 4 APU channels, songs for a mood by voice, and the export of the player for game.tcl. The NES game cannot play a tune until ztcl has an NES board. |
-| Object types | A file of the kinds of objects of a game, with their props and their sprites. |
+| Object types | Done: enemies, coins, doors, and moving platforms with plain settings, a row of buttons under the map, the level tool action `set` for "make the enemy faster", the trip of a moving thing on the map, and the table of the objects in the C64 export. |
 | Level tools | Done: Fill, Line, Box, Copy, and Paste in the Levels tab, and the tool `level` for "put 3 coins here". The size of a level: Done, by a drag of the edge or by voice (`level` action resize). |
 | Selection of several parts | Shift and click, for "these three enemies". |
 | Sound from a picture | The agent draws an envelope; gamekit fits the ADSR values. |

@@ -24,6 +24,21 @@ The text under the canvas and the status bar show the selection, and `.gamekit/s
 
 The layer buttons limit a click to one layer, and the Objects box turns the objects off for a click.
 
+## Enemies, coins, doors, and platforms
+
+Four kinds of object have settings with plain names. Click one: a row under the map shows each setting with big buttons to change it, and Bit changes them by voice: "make the enemy faster", "make all the coins 50 points", "lock this door".
+
+| Kind | Settings |
+|---|---|
+| enemy | speed 1 to 5; moves walk, fly, or stay; range 1 to 12 tiles each way |
+| coin | points 1 to 100 |
+| door | to: the level it goes to; locked no or yes |
+| platform | moves still, left-right, or up-down; speed 1 to 5; range 1 to 12 tiles |
+
+An enemy or a platform that moves shows its trip on the map: a dashed line with an arrow at each end. The settings are in the `props` of the object ([formats.md](formats.md)). The C64 export of a level has a table of its objects and a proc that gives the place of a moving thing at each frame ([game.md](game.md)).
+
+![The settings of an enemy under the map](images/things-light.png)
+
 ## Paint
 
 Click a tile of the strip under the canvas, then click or drag on the map. The tile goes into the layer of the layer buttons, or the front layer with "All layers". The editor writes the file at the end of each drag.

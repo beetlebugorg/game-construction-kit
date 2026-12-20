@@ -102,7 +102,9 @@ proc gk::leveled::build {w} {
     ttk::label $w.main.info -text "Click a tile or an object to select it." -anchor w -justify left -wraplength 900
     pack $w.main.bar -side top -fill x -padx 6 -pady {6 2}
     pack $w.main.bar2 -side top -fill x -padx 6 -pady {0 6}
+    gk::thingsui::build $w.main.things
     pack $w.main.info -side bottom -fill x -padx 8 -pady 6
+    pack $w.main.things -side bottom -fill x -padx 6
     pack $w.main.tiles -side bottom -fill x -padx 6
     pack $w.main.sets -side bottom -fill x -padx 6 -pady {4 0}
     pack $w.main.view -side top -fill both -expand 1 -padx 6
@@ -364,6 +366,15 @@ proc gk::leveled::drawObjects {} {
         if {$img ne ""} {
             # The sprite stands on the bottom of its cell.
             $c create image [expr {($x + $ow / 2.0) * $s}] [expr {($y + $oh) * $s}] -image $img -anchor s -tags $tag
+        }
+        # The trip of a thing that moves: a dashed line with arrows.
+        set p [gk::things::path $o]
+        if {[llength $p]} {
+            lassign $p px0 py0 px1 py1
+            set hx [expr {$ow / 2.0}]
+            set hy [expr {$oh / 2.0}]
+            $c create line [expr {($px0 + $hx) * $s}] [expr {($py0 + $hy) * $s}] [expr {($px1 + $hx) * $s}] [expr {($py1 + $hy) * $s}] \
+                -fill $col -width 2 -dash {6 4} -arrow both -tags [linsert $tag end path]
         }
         $c create rectangle [expr {$x * $s}] [expr {$y * $s}] [expr {($x + $ow) * $s}] [expr {($y + $oh) * $s}] \
             -outline $col -width 2 -dash [expr {$img eq "" ? "" : "3 3"}] -tags $tag
@@ -660,14 +671,16 @@ proc gk::leveled::showInfo {} {
     set text "Click a tile or an object to select it, then name it to the agent: \"make this longer\"."
     if {[dict size $sel] && [dict get $sel editor] eq "level" && [dict get $sel file] eq $path} {
         set text "Selected: [gk::level::describe $sel]"
-        if {[dict get $sel what] eq "object" && [dict exists $sel object props]} {
-            append text "\nprops: [dict get $sel object props]"
+        set o [expr {[dict get $sel what] eq "object" ? [dict get $sel object] : {}}]
+        if {[llength $o] && ![llength [gk::things::names [dict get $o kind]]] && [dict exists $o props]} {
+            append text "\nprops: [dict get $o props]"
         }
     }
     if {[llength $problems]} {append text "\nProblems: [join [lrange $problems 0 3] {; }]"}
     variable note
     if {$note ne ""} {set text "$note\n$text"}
     $w.main.info configure -text $text
+    gk::thingsui::show $w.main.things
 }
 
 proc gk::leveled::tileClick {x y} {

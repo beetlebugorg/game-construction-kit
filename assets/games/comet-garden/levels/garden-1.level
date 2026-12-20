@@ -42,6 +42,6 @@ objects {
     {id 2 kind enemy type beetle x 9 y 10 props {walk 1 range {5 13}}}
     {id 3 kind platform x 18 y 8 w 3 h 1 props {moves up-down range 3 speed 1}}
     {id 4 kind enemy type moth x 28 y 4 props {fly circle radius 2}}
-    {id 5 kind item type comet x 31 y 5}
+    {id 5 kind coin type comet x 31 y 5}
     {id 6 kind door x 46 y 9 w 1 h 2 props {to garden-2}}
 }

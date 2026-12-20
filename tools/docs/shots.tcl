@@ -25,6 +25,12 @@ namespace eval docs {
             gk::leveled::selectCell 19 8
             docs::say "OK, making it longer! Now the platform goes over the gap."
         }
+        things c64 {
+            gk::app::openFile levels/garden-1.level
+            gk::leveled::selectCell 9 10
+            gk::thingsui::change speed more
+            docs::say "OK, the beetle is faster now!"
+        }
         sound c64 {
             gk::app::openFile sounds/zap.sound
             gk::sounded::selectParam cutoff

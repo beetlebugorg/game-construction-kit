@@ -77,7 +77,7 @@ test mcp-click-then-selection {
     gk::leveled::selectCell 28 4
     set a [gk::test::mcp::tool 5 selection]
     set text [gk::test::mcp::text $a]
-    list [string match "levels/garden-1.level: enemy #4 moth at (28,4)*" $text] [string match "*object \{id 4 kind enemy type moth*" $text]
+    list [string match "levels/garden-1.level: enemy #4 moth (flies 2 tiles each way, speed 2 of 5) at (28,4)*" $text] [string match "*object \{id 4 kind enemy type moth*" $text]
 } {1 1}
 
 test mcp-check {

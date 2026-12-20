@@ -13,7 +13,7 @@
 | `play` | `path` | Plays a sound file. |
 | `build` | | Builds the game: for the C64 the .prg file and a run in the simulator, for the NES the export. |
 | `game` | `action`: `play`, `pause`, `reset`, `stop`, `press`, or `peek`; `buttons` and `frames` for `press`; `address` for `peek` | Drives the game in the Game tab. `press` holds the buttons for the frames, with the game one frame at a time, and gives a PNG of the screen of the machine. `peek` gives a byte of the work RAM. |
-| `level` | `path`, `action` (`fill`, `line`, `box`, `paste`, `place`, `colors`, or `resize`), `args` | A change of the tiles or the objects of a level, at the cell the person clicked unless `args` has `x` and `y`. `place` puts `n` objects of a `kind` and `type`: "put 3 coins here". `resize` (`w`, `h`, `left`, `top`) changes the size, and names the objects that would fall off unless `force` is 1 ([levels.md](levels.md)). |
+| `level` | `path`, `action` (`fill`, `line`, `box`, `paste`, `place`, `colors`, `resize`, or `set`), `args` | A change of the tiles or the objects of a level, at the cell the person clicked unless `args` has `x` and `y`. `place` puts `n` objects of a `kind` and `type`: "put 3 coins here". `set` changes one setting of the objects that `which` names (an id, a kind like `coins`, or `all`; the default is the clicked object), to a `value`, `more`, or `less`, or by `words`: "make the enemy faster" is `{words faster}` ([levels.md](levels.md)). `resize` (`w`, `h`, `left`, `top`) changes the size, and names the objects that would fall off unless `force` is 1 ([levels.md](levels.md)). |
 | `tune` | `path`, `action` (`make`, `play`, or `export`), `mood`, `chip` | A tune of the Music tab: `make` writes a song for a mood (happy, sad, spooky, fast, or calm) and plays it ([music.md](music.md)). |
 | `avatar` | `action`: `get`, `set`, or `reset`; `fields` for `set` | Bit's own look, when the child asks Bit to change itself ([avatars.md](avatars.md)). |
 | `voice` | `action`: `get`, `set`, or `reset`; `fields` for `set` | Bit's own voice: the base voice, pitch, speed, and character. |
@@ -26,7 +26,7 @@
 The person clicks the platform at (19, 8) of `levels/garden-1.level` and types "make this longer". The agent calls `selection`:
 
 ```text
-levels/garden-1.level: platform #3 3x1 at (19,8)
+levels/garden-1.level: platform #3 3x1 (moves up-down 3 tiles, speed 1 of 5) at (19,8)
 
 editor level
 x 19

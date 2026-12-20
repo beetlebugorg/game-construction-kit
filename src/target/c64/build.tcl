@@ -150,6 +150,56 @@ proc gk::c64::exportLevel {rel} {
     append out "    for {set i 0} {\$i < 1000} {incr i} {\n"
     append out "        ztcl::board::poke \[expr {-10240 + \$i}\] \[lindex \$level_${id}_colors \[ztcl::board::peek \[expr {-15360 + \$i}\]\]\]\n"
     append out "    }\n}\n"
+    append out [exportThings $d $id]
+    return $out
+}
+
+# The objects of level D as a list table for the game, 7 numbers for
+# each: kind (0 spawn, 1 enemy, 2 coin, 3 door, 4 platform, 5 other), x
+# and y in tiles, moves (0 stays, 1 left and right, 2 up and down),
+# speed, range in tiles, and the last setting: the points of a coin, 1
+# for a locked door, else 0. `level_ID_where I FRAME` gives the place of
+# object I at frame FRAME in pixels, as x * 256 + y: a thing that moves
+# goes RANGE tiles each way and back, SPEED pixels in 2 frames.
+proc gk::c64::exportThings {d id} {
+    set table {}
+    set n 0
+    foreach o [dict get $d objects] {
+        set kind [dict get $o kind]
+        set code [expr {[dict exists {spawn 0 enemy 1 coin 2 door 3 platform 4} $kind] ? [dict get {spawn 0 enemy 1 coin 2 door 3 platform 4} $kind] : 5}]
+        set moves 0
+        set speed 0
+        set range 0
+        set last 0
+        if {[llength [gk::things::names $kind]]} {
+            set s [gk::things::settings $o]
+            if {[dict exists $s moves]} {
+                set moves [dict get {walk 1 left-right 1 fly 2 up-down 2 stay 0 still 0} [dict get $s moves]]
+                set speed [dict get $s speed]
+                set range [dict get $s range]
+            }
+            if {$kind eq "coin"} {set last [dict get $s points]}
+            if {$kind eq "door"} {set last [expr {[dict get $s locked] eq "yes"}]}
+        }
+        lappend table $code [dict get $o x] [dict get $o y] $moves $speed $range $last
+        incr n
+    }
+    set out "# $n objects: kind x y moves speed range points-or-locked, 7 for each.\n"
+    append out "set level_${id}_things {$table}\n"
+    append out "proc level_${id}_where {i frame} {\n"
+    append out "    global level_${id}_things\n"
+    append out "    set b \[expr {\$i * 7}\]\n"
+    append out "    set x \[expr {\[lindex \$level_${id}_things \[expr {\$b + 1}\]\] * 8}\]\n"
+    append out "    set y \[expr {\[lindex \$level_${id}_things \[expr {\$b + 2}\]\] * 8}\]\n"
+    append out "    set moves \[lindex \$level_${id}_things \[expr {\$b + 3}\]\]\n"
+    append out "    set r \[expr {\[lindex \$level_${id}_things \[expr {\$b + 5}\]\] * 8}\]\n"
+    append out "    if {\$moves > 0 && \$r > 0} {\n"
+    append out "        set p \[expr {(\$frame * \[lindex \$level_${id}_things \[expr {\$b + 4}\]\] / 2) % (\$r * 4)}\]\n"
+    append out "        if {\$p < \$r * 2} {set off \[expr {\$p - \$r}\]} else {set off \[expr {\$r * 3 - \$p}\]}\n"
+    append out "        if {\$moves == 1} {set x \[expr {\$x + \$off}\]} else {set y \[expr {\$y + \$off}\]}\n"
+    append out "    }\n"
+    append out "    return \[expr {\$x * 256 + \$y}\]\n"
+    append out "}\n"
     return $out
 }
 
