@@ -50,6 +50,7 @@ proc gk::files::write {rel text} {
     try {puts -nonewline $f $text} finally {close $f}
     variable stamps
     dict set stamps $rel [stamp $rel]
+    if {[llength [info commands ::gk::agent::touched]]} {gk::agent::touched $rel}
 }
 
 proc gk::files::readBytes {rel} {

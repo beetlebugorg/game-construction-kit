@@ -80,7 +80,7 @@ proc gk::mcp::handle {line} {
     variable version
     variable instructions
     if {[string trim $line] eq ""} return
-    if {[catch {ztcl::json parse $line} msg]} {
+    if {[catch {ztcl::json parse -null {} $line} msg]} {
         replyError null -32700 "parse error"
         return
     }

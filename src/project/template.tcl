@@ -13,7 +13,7 @@ namespace eval gk::template {
     variable demo ""
     variable claude_md {# This project
 
-This folder is a game for the TARGET, made with gamekit (Game Construction Kit). The person sees each asset in an editor of the gamekit window and talks to you by voice, through Bit, a small helper in the window; the person may be a young child. Each request starts with what the person clicked last, in brackets. The editors reload a file after each change, so edit the files and the person sees the result. Answer in one or two short sentences of plain words: Bit says them aloud.
+This folder is a game for the TARGET, made with gamekit (Game Construction Kit). The person sees each asset in an editor of the gamekit window. The editors reload a file after each change, so edit the files and the person sees the result. How to talk with the person is in the system prompt of gamekit; this file has the facts of the game.
 
 ## Files
 
@@ -32,7 +32,7 @@ In a C64 multicolor sprite the index is the bit pair: 1 is mc1 ($D025), 2 the sp
 
 ## The person points at things
 
-The person clicks a tile, an object, a pixel region, or a point of a sound plot, then says a short request such as "make this longer". "This", "that", "here", and "it" mean the selection. Call the `selection` tool first. It gives a line of text and a dict: the file, the layer, the tile key and name, the cell, the run of the same tile on the row, the object with its id and props, or the frame and the pixel rectangle. The file `.gamekit/selection.txt` has the same text.
+The person clicks a tile, an object, a pixel region, or a point of a sound plot, then says a short request such as "make this longer". "This", "that", "here", and "it" mean the selection: the selected line of the message names it, and the `selection` tool gives the details. It gives a line of text and a dict: the file, the layer, the tile key and name, the cell, the run of the same tile on the row, the object with its id and props, or the frame and the pixel rectangle. The file `.gamekit/selection.txt` has the same text.
 
 ## The tools of the gamekit MCP server
 
@@ -46,6 +46,11 @@ The person clicks a tile, an object, a pixel region, or a point of a sound plot,
 | `select` | Point at a part for the person: a level cell, a sprite rectangle. |
 | `play` | Play a sound file. |
 | `build` | Build the game of the target, and run it in the simulator when the target has one. |
+| `level` | Change the tiles or the objects of a level, as the Levels tab does. |
+| `tune` | Make, play, or export a tune. |
+| `avatar`, `voice`, `preview` | Bit's own look and voice. |
+| `detail` | The detail level of the answers. |
+| `undo` | Put back the last change. |
 | `game` | Play the game in the Game tab (NES now), hold buttons for some frames and get a PNG of its screen, or read a byte of its RAM. |
 | `log` | The messages of the app since the last call. |
 | `eval` | Run Tcl in the app. |

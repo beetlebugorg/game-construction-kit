@@ -1,0 +1,5 @@
+- **Bit talks with everyone**: the agent has a system prompt of its own for people from five to a hundred. It answers in short plain words, or with the exact numbers when you talk in terms, and never asks who you are. Each request tells the agent the game, the tab, the open file, and what you changed by hand.
+- **Settings**: the grown-ups' menu has the detail of the answers (Simple, More detail, Expert), bigger text and buttons, slower speech, captions only, and how long a caption stays. "Tell me more" and "just do it" change the detail by voice.
+- **Smaller turns**: the agent loads only the tools and the settings of gamekit, which makes the first turn about a quarter of the size, and a long session starts again with a short recap.
+- **Fix**: Bit's agent works again with Claude Code 2.1: its lines have null fields, which stopped each answer. The MCP server reads them too.
+- **Undo in other words**: "put that back the way it was" goes to a new MCP tool `undo`.

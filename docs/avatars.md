@@ -1,6 +1,6 @@
 # Bit's look and voice
 
-A child changes Bit by talking to Bit: "Bit, give yourself a hat", "Bit, make yourself green", "Bit, talk like a robot", "Bit, go back to normal". Bit asks its agent to make the change through the MCP tools below. Then it shows the change and talks in its new look and voice. You need no editor and no file. A grown-up can open the same files in the editors to fine-tune them.
+You change Bit by talking to Bit: "Bit, give yourself a hat", "Bit, make yourself green", "Bit, talk like a robot", "Bit, go back to normal". Bit asks its agent to make the change through the MCP tools below. Then it shows the change and talks in its new look and voice. You need no editor and no file. A grown-up can open the same files in the editors to fine-tune them.
 
 ## What Bit keeps
 

@@ -50,6 +50,7 @@ pub const editors =
     @embedFile("ui/drawer.tcl") ++
     @embedFile("ui/looked.tcl") ++
     @embedFile("ui/grownups.tcl") ++
+    @embedFile("ui/access.tcl") ++
     @embedFile("voice/talk.tcl") ++
     @embedFile("ui/firstrun.tcl") ++
     @embedFile("ui/app.tcl");

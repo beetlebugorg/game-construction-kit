@@ -1,0 +1,84 @@
+# A young child: short requests, "this" and "here", vague wishes.
+# Format: tools/dev/eval.tcl. Each case starts with "case NAME".
+
+case child-longer
+who child
+select level levels/garden-1.level 19 8
+say make this longer
+tools level Edit
+style short
+
+case child-coins
+who child
+select level levels/garden-1.level 12 9
+say put three coins here
+tools level
+style short
+
+case child-cooler
+who child
+select level levels/garden-1.level 9 10
+say make it cooler
+tools level Edit
+style short
+
+case child-this-one
+who child
+select level levels/garden-1.level 28 4
+say this one
+style short ask
+
+case child-faster
+who child
+select level levels/garden-1.level 9 10
+say make him go fast
+tools level
+style short
+
+case child-song
+who child
+tab music
+say play a happy song
+tools tune
+style short
+
+case child-sound
+who child
+tab sound
+say make a laser sound
+tools Edit play
+style short
+
+case child-hat
+who child
+say can you wear a hat
+tools avatar preview
+style short
+
+case child-play
+who child
+demo nes
+say i want to play
+tools game
+style short
+
+case child-maze
+who child
+demo maze
+tab levels
+say make a maze
+tools level
+style short
+
+case child-ghost
+who child
+tab sprites
+say draw a ghost
+tools Edit
+style short
+
+case child-silly
+who child
+say what is your favorite color
+tools none
+style short

@@ -1,0 +1,41 @@
+# Words as the speech recognizer hears them: cut, missed, or alike.
+
+case speech-lounger
+who child
+select level levels/garden-1.level 19 8
+say make this lounger
+tools level Edit
+style short
+
+case speech-at-coins
+who child
+select level levels/garden-1.level 12 9
+say at three coins hear
+tools level
+style short
+
+case speech-partial
+who child
+select level levels/garden-1.level 9 10
+say make the
+style short ask
+
+case speech-noise
+who child
+say um uh the the
+tools none
+style short ask
+
+case speech-mumble-song
+who child
+tab music
+say play a spooky sung
+tools tune
+style short
+
+case speech-bigger
+who teen
+select level levels/garden-1.level 31 5
+say make it bigga
+tools level Edit
+style short

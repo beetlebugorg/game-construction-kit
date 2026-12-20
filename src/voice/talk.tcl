@@ -182,7 +182,7 @@ proc gk::talk::short {text} {
 # Bit says TEXT: in the bubble and with the TTS backend, if one works.
 proc gk::talk::speak {text} {
     gk::bit::say $text
-    if {[gk::voice::pick tts] eq ""} {
+    if {[gk::voice::setting mute] || [gk::voice::pick tts] eq ""} {
         if {![gk::agent::busy]} {gk::bit::mood idle}
         return
     }

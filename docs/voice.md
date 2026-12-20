@@ -25,6 +25,7 @@ With no microphone, press Return and type a line, then Return again.
 
 The menu of the grown-ups opens from the small **Grown-ups** button at the bottom right: hold it for 3 seconds (it counts down). A shorter press does nothing. The menu has:
 
+- **Settings**: how much Bit explains (Simple, More detail, or Expert), bigger text and buttons, slower speech, captions only (Bit does not talk aloud), and how long a caption stays. You can also ask Bit: "tell me more", "just do it", "talk slower".
 - **Voice settings**: the backend that listens and the backend that talks, and the switch for voice services on the internet (off by default).
 - **Show or hide the log** (Ctrl+L): the turns of the talk, with the tools that the agent used and the errors.
 - **Type instead of talking**, **Download the speech model**, and **Restart the helper**.
@@ -75,4 +76,4 @@ The state of a backend is the state of Bit: `gk::talk` sets it from the calls an
 
 ## The agent
 
-The agent is `claude -p` with JSON lines in and out (`--input-format stream-json --output-format stream-json`), one long session for each project: the id of the session is in `.gamekit/session`, and the next launch resumes it. Each request carries what you clicked last. The agent may read and edit the files of the project and use the MCP tools of gamekit; it runs no shell command. Its answers are one or two short sentences of plain words, for a young child. A request runs in the background: the window and the game never wait for it. `--agent PROGRAM` names another program, and `--agent -` none.
+The agent is `claude -p` with JSON lines in and out (`--input-format stream-json --output-format stream-json`), one long session for each project: the id of the session is in `.gamekit/session`, and the next launch resumes it. Each request has a state line, what you clicked last, and your words ([prompting.md](dev/prompting.md)). The agent may read and edit the files of the project and use the MCP tools of gamekit; it runs no shell command. Its answers are one or two short spoken sentences, in plain words or, when you ask for it, with the numbers of the hardware. A request runs in the background: the window and the game never wait for it. `--agent PROGRAM` names another program, and `--agent -` none.

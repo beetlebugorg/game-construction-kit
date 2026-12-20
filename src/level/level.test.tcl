@@ -265,7 +265,7 @@ test level-tool-colors {
         lappend r $attr0 [expr {$set3 eq [lmap n [lindex [gk::level::palettes $d] 2] {expr {[gk::sprite::num $n] & 63}}]}]
     }
     lappend r [catch {gk::tools::level {path levels/garden-1.level action colors args {x 0 y 0 set 2}}} m] $m
-} {2 2 0 10 1 1 {only NES levels have color sets}}
+} {2 2 0 10 1 1 {Only NES levels have color sets. This level is for the C64.}}
 
 # The Colors tool of the editor: a click on a set, then on the map.
 test level-editor-colors {
@@ -437,7 +437,7 @@ test fp-tool-maze {
     set c [catch {gk::tools::level {path levels/garden-1.level action maze args {x 0 y 0 key B}}} m]
     file delete [gk::files::abs levels/fp.level]
     list [lindex $a 0 1] [lindex $b 0 1] [lindex $rows 0] [regexp {B} [join $rows ""]] $c $m
-} {{maze in levels/fp.level at 0,0; problems: a first person level needs one start (spawn): it has 0} {replace in levels/fp.level at 0,0; problems: a first person level needs one start (spawn): it has 0} DDDDDDDDD 0 1 {a maze is for a first person level}}
+} {{maze in levels/fp.level at 0,0; problems: a first person level needs one start (spawn): it has 0} {replace in levels/fp.level at 0,0; problems: a first person level needs one start (spawn): it has 0} DDDDDDDDD 0 1 {A maze works only in a first person level, and this one is side.}}
 
 # A group: the objects in a box, a move that stays in the map, a delete.
 test group-model {

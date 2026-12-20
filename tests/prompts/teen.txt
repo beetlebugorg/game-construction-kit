@@ -1,0 +1,41 @@
+# A teen: casual words, some terms, wants it quick.
+
+case teen-patrol
+who teen
+select level levels/garden-1.level 9 10
+say make the beetle patrol further and faster
+tools level
+style short
+
+case teen-all-coins
+who teen
+say make all the coins worth 50
+tools level
+style short has:50
+
+case teen-move-group
+who teen
+select objects levels/garden-1.level 2 4
+say move them up two
+tools level
+style short
+
+case teen-delete
+who teen
+select level levels/garden-1.level 28 4
+say get rid of the moth
+tools level
+style short
+
+case teen-just-do-it
+who teen
+say just do it, less talking
+tools detail
+style short
+
+case teen-boss
+who teen
+select level levels/garden-1.level 40 10
+say add a boss here that shoots fireballs
+tools level Edit
+style short

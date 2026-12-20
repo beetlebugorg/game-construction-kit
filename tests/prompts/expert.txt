@@ -1,0 +1,42 @@
+# A retro expert: terms, numbers, registers. Answers in exact terms.
+
+case expert-cutoff
+who expert
+tab sound
+say set the SID filter cutoff on zap to 1200 and resonance to 12
+tools Edit
+style exact has:1200
+
+case expert-patrol
+who expert
+select level levels/garden-1.level 9 10
+say make the enemy patrol 6 tiles at speed 3
+tools level
+style exact has:6
+
+case expert-sprite-pointer
+who expert
+detail expert
+say what sprite pointer does the beetle use
+tools none Read
+style exact
+
+case expert-attr
+who expert
+demo nes
+tab levels
+say use palette 2 for the top four rows of the keep
+tools level
+style exact
+
+case expert-chars
+who expert
+say how many characters does the garden tile set use, and where do they go in memory
+tools none Read
+style exact
+
+case expert-detail
+who expert
+say switch to expert mode
+tools detail
+style short

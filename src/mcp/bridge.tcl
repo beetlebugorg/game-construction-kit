@@ -200,7 +200,7 @@ proc gk::tools::game {a} {
             return [list [list text "the game: $action"]]
         }
         press {
-            if {$::gk::play::kind eq ""} {error "no game runs: use action play first"}
+            if {$::gk::play::kind eq ""} {error "The game is not running. Use action play first."}
             set frames [arg $a frames 30]
             if {![string is integer -strict $frames] || $frames < 1 || $frames > 600} {error "frames must be 1 to 600"}
             set was $::gk::play::running
@@ -216,7 +216,7 @@ proc gk::tools::game {a} {
             return [list [list text "held {[arg $a buttons ""]} for $frames frames"] [list image $png]]
         }
         peek {
-            if {$::gk::play::kind eq ""} {error "no game runs: use action play first"}
+            if {$::gk::play::kind eq ""} {error "The game is not running. Use action play first."}
             set addr [arg $a address]
             return [list [list text "\$[format %04X $addr] = [gamekit::machine peek $addr]"]]
         }
@@ -248,7 +248,7 @@ proc gk::tools::resizeLevel {rel d f} {
 proc gk::tools::which {d f sel rel} {
     if {[dict exists $f which]} {return [gk::things::pick $d [dict get $f which]]}
     set ids [gk::group::ids $sel $rel]
-    if {![llength $ids]} {error "say which: click an object first, or give which (an id, a kind like coins, or all)"}
+    if {![llength $ids]} {error "Which objects? The person picked none. Give which: an id, a kind like coins, or all."}
     return $ids
 }
 
@@ -316,7 +316,7 @@ proc gk::tools::level {a} {
     set here [expr {[dict exists $sel file] && [dict get $sel file] eq $rel && [dict exists $sel x]}]
     foreach k {x y} {
         if {![dict exists $f $k]} {
-            if {!$here} {error "say where: click a cell of the level first, or give x and y"}
+            if {!$here} {error "Where? The person has not clicked a cell of this level. Give x and y."}
             dict set f $k [dict get $sel $k]
         }
     }
@@ -330,7 +330,7 @@ proc gk::tools::level {a} {
         box {set d [gk::level::box $d $layer $x $y [apply $g x1 $x] [apply $g y1 $y] [apply $g key] [apply $g filled 0]]}
         paste {set d [gk::level::paste $d $layer $x $y [apply $g rows]]}
         maze {
-            if {[dict get $d kind] ne "firstperson"} {error "a maze is for a first person level"}
+            if {[dict get $d kind] ne "firstperson"} {error "A maze works only in a first person level, and this one is [dict get $d kind]."}
             set d [gk::fp::maze $d $x $y [apply $g w [dict get $d width]] [apply $g h [dict get $d height]] [apply $g key] [apply $g seed [clock milliseconds]]]
         }
         replace {
@@ -346,7 +346,7 @@ proc gk::tools::level {a} {
         }
         place {set d [gk::level::place $d [apply $g kind item] [apply $g type] [apply $g n 1] $x $y [apply $g props]]}
         colors {
-            if {[gk::sprite::target [gk::level::tileset $d]] ne "nes"} {error "only NES levels have color sets"}
+            if {[gk::sprite::target [gk::level::tileset $d]] ne "nes"} {error "Only NES levels have color sets. This level is for the C64."}
             set set [apply $g set 1]
             if {$set ni {1 2 3 4}} {error "the color set is 1 to 4"}
             for {set ty $y} {$ty < $y + [apply $g h 1]} {incr ty} {
@@ -417,6 +417,19 @@ proc gk::tools::voice {a} {
         }
     }
     error "bad action \"[arg $a action]\": must be get, set, or reset"
+}
+
+proc gk::tools::detail {a} {
+    set level [gk::access::detail [arg $a level]]
+    return [list [list text "The detail level is $level now."]]
+}
+
+proc gk::tools::undo {a} {
+    set n [gk::undo::oops]
+    gk::files::poll
+    if {!$n} {return [list [list text "There was no change to put back."]]}
+    gk::drawer::add bit "(undo)"
+    return [list [list text "The last change is back the way it was."]]
 }
 
 proc gk::tools::preview {a} {

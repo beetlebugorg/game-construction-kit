@@ -259,8 +259,9 @@ proc gk::bit::progress {f} {
 }
 
 # Shows TEXT in the bubble. KIND: say (Bit talks), heard (the words of
-# the child, dim), or hint. A text fades after a time for its length;
-# a heard text stays until the next one.
+# the person, dim), or hint. A text fades after a time for its length,
+# three times as long with the setting captions long; a heard text, and
+# each text with the setting captions stay, stays until the next one.
 proc gk::bit::say {text {kind say}} {
     variable bubble
     variable fade
@@ -268,8 +269,10 @@ proc gk::bit::say {text {kind say}} {
     after cancel $fade
     set fg [expr {$kind eq "say" ? [gk::theme::color text] : [gk::theme::color dim]}]
     $bubble configure -text $text -foreground $fg
-    if {$kind ne "heard" && $text ne ""} {
+    set stay [gk::voice::setting captions]
+    if {$kind ne "heard" && $text ne "" && $stay ne "stay"} {
         set ms [expr {max(4000, 300 * [llength [regexp -all -inline {\S+} $text]])}]
+        if {$stay eq "long"} {set ms [expr {$ms * 3}]}
         set fade [after $ms [list gk::bit::fade 0]]
     }
 }

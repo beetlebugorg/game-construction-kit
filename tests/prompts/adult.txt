@@ -1,0 +1,42 @@
+# An adult beginner: full sentences, plain words, curious.
+
+case adult-explain
+who adult
+select level levels/garden-1.level 19 8
+say what does this platform do
+tools none
+style short
+
+case adult-door
+who adult
+select level levels/garden-1.level 46 9
+say lock this door
+tools level
+style short
+
+case adult-more
+who adult
+say tell me more about how this works
+tools detail
+style short
+
+case adult-colors
+who adult
+tab sprites
+say why can't the moth have more colors
+tools none
+style kind
+
+case adult-build
+who adult
+say does the game work
+tools build game
+style short
+
+case adult-walls
+who adult
+demo maze
+tab levels
+say make the walls red bricks
+tools level Edit
+style short

@@ -20,6 +20,7 @@ namespace eval gk::grownups {
 proc gk::grownups::build {corner} {
     variable button $corner
     ::menu .grownups -tearoff 0
+    .grownups add command -label "Settings..." -command gk::access::show
     .grownups add command -label "Voice settings..." -command gk::grownups::settings
     .grownups add command -label "Show or hide the log" -accelerator Ctrl+L -command gk::drawer::toggle
     .grownups add command -label "Type instead of talking" -accelerator Return -command gk::talk::type

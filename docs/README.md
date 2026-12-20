@@ -23,6 +23,7 @@ The pages of gamekit, for the people who use it and for the people who work on i
 | Page | What it covers |
 |---|---|
 | [Architecture](dev/architecture.md) | The layers, the areas of `src/`, and where a feature goes. |
+| [Prompting](dev/prompting.md) | How the agent of Bit is prompted: the system prompt, the message of each turn, the settings, and the eval set. |
 | [Plan](dev/plan.md) | The decisions, the milestones, and the next items. |
 | [Releases](dev/release.md) | How a release is built, and the targets. |
 | [Research: VICE in the Game tab](dev/research/vice-embed.md) | How x64sc builds and runs in the window. |

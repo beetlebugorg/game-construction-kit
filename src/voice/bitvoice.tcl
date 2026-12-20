@@ -98,6 +98,7 @@ proc gk::voice::bit::shaped {v} {
         tiny {set p [expr {$p + 7 * $k}]; set s [expr {$s * (1 + 0.25 * $k)}]}
         giant {set p [expr {$p - 7 * $k}]; set s [expr {$s * (1 - 0.2 * $k)}]}
     }
+    if {[gk::voice::setting slow]} {set s [expr {$s * 0.8}]}
     return [list [expr {max(-12, min(12, $p))}] [expr {max(0.5, min(2.0, $s))}]]
 }
 

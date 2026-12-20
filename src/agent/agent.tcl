@@ -3,17 +3,27 @@
 # MCP tools of gamekit (.mcp.json of the project).
 #
 # The program starts at the first request and stays: each request is one
-# line `{"type":"user",...}` on its stdin, with the selection of the
-# person before the words, so "make this longer" names the thing. Its
-# stdout gives one JSON line for each event: `system` (the id of the
-# session, kept in .gamekit/session so the next start resumes it),
-# `assistant` (text and tool calls, for the log and the caption), and
-# `result` (the end of the turn, with the answer that Bit says). The
+# line `{"type":"user",...}` on its stdin. Its stdout gives one JSON line
+# for each event: `system` (the id of the session), `assistant` (text and
+# tool calls, for the log and the caption), and `result` (the end of the
+# turn, with the answer that Bit says, and the count of tokens). The
 # reads run on the event loop, so the window and the game never wait.
+#
+# docs/dev/prompting.md explains the prompt. In short: the system prompt
+# is the file assets/agent/system.md, added to the prompt of Claude Code
+# with --append-system-prompt-file. Claude Code keeps the system prompt
+# of the first turn for the whole session, so .gamekit/session has the
+# id of the session and the version of the file, and a new version
+# starts a new session. Each request has a state line, the selection,
+# and the words of the person (`message`). When the context of a turn
+# passes `limit` tokens, the next request starts a new session with the
+# last turns as a short recap.
 #
 # The program may use only the tools that read and edit files and the
 # MCP tools of gamekit, and takes the edits with no question
-# (`--permission-mode acceptEdits`). It runs no shell command.
+# (`--permission-mode acceptEdits`). It runs no shell command, and reads
+# no settings, MCP servers, or commands of the user: only the folder of
+# the project.
 #
 # Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: GPL-3.0-or-later
@@ -29,8 +39,17 @@ namespace eval gk::agent {
     # Called with an event: text TEXT, tool NAME, done TEXT, error TEXT.
     variable listener ""
     variable turns {}
-    variable prompt {You talk with a young child by voice, through a small helper named Bit in the window of gamekit. The child sees the editors and the game, not a terminal. Each message starts with what the child clicked last, in brackets. Do the change with the tools first; then answer in one or two short sentences of plain, friendly words a five-year-old knows. Say what you changed. No code, no file names, no numbers they did not say, no jargon, no lists, no emoji. If you cannot do it, say so kindly and give one thing to try. Ask one short question only when you must. You are Bit. When the child asks you to change yourself (your look, your colors, a hat, your voice, to sound like a robot), use the tools avatar and voice of gamekit, then the tool preview to show and say the result in your new look and voice. Always keep your mouth and your six states; if a tool says no, tell the child why in plain words. "Go back to normal" means action reset of both tools. For "put 3 coins here" or "fill this with water" on a level, use the tool level at the cell the child clicked. For "play a happy song", use the tool tune with action make and the mood; to change a song, write its notes, then action play.}
+    # The tools of Claude Code that the program has, and the ones it may
+    # use with no question.
+    variable builtin {Read Edit Write Glob Grep}
     variable tools {Read Edit Write Glob Grep mcp__gamekit}
+    # The version of the system prompt of the session, and the tokens of
+    # context after which a new session starts.
+    variable version ""
+    variable limit 60000
+    variable renew 0
+    # The files that the person changed in an editor since the last request.
+    variable changed {}
 }
 
 proc gk::agent::program {} {
@@ -42,16 +61,105 @@ proc gk::agent::available {} {
     expr {[program] ne "" && [program] ne "-"}
 }
 
+# The file of the system prompt, and its version: the number after
+# "version" on its first line.
+proc gk::agent::promptFile {} {
+    return [gk::files::asset agent/system.md]
+}
+
+proc gk::agent::promptVersion {} {
+    set f [promptFile]
+    if {$f eq ""} {return 0}
+    set ch [open $f r]
+    set line [gets $ch]
+    close $ch
+    if {[regexp {version (\d+)} $line -> v]} {return $v}
+    return 0
+}
+
 proc gk::agent::argv {} {
     variable session
-    variable prompt
+    variable builtin
     variable tools
     set cmd [concat [program] [::list -p --input-format stream-json --output-format stream-json --verbose \
-        --permission-mode acceptEdits --allowedTools [join $tools ,] --append-system-prompt $prompt]]
+        --permission-mode acceptEdits --tools [join $builtin ,] --allowedTools [join $tools ,] \
+        --strict-mcp-config --setting-sources project --disable-slash-commands \
+        --exclude-dynamic-system-prompt-sections]]
+    set f [promptFile]
+    if {$f ne ""} {lappend cmd --append-system-prompt-file $f}
     if {[file exists [gk::files::abs .mcp.json]]} {lappend cmd --mcp-config [gk::files::abs .mcp.json]}
-    if {$session eq ""} {catch {set session [string trim [gk::files::read .gamekit/session]]}}
+    if {$session eq ""} {set session [saved]}
     if {$session ne ""} {lappend cmd --resume $session}
     return $cmd
+}
+
+# The id of the session in .gamekit/session, when it has the version of
+# the system prompt now; else "".
+proc gk::agent::saved {} {
+    if {[catch {gk::files::read .gamekit/session} text]} {return ""}
+    lassign [split [string trim $text]] id v
+    if {$v ne [promptVersion]} {return ""}
+    return $id
+}
+
+# The state line of a request: the game type, the target, the open tab
+# and file, the detail level, and the files that the person changed in
+# an editor since the last request.
+proc gk::agent::state {} {
+    variable changed
+    set p [gk::files::project]
+    set tab [gk::app::currentTab]
+    set file ""
+    switch $tab {
+        sprites {set file $::gk::sprited::path}
+        levels {set file $::gk::leveled::path}
+        sound {set file $::gk::sounded::path}
+        music {set file $::gk::tuned::path}
+    }
+    set level [expr {[string match *.level $file] ? $file : [lindex [gk::files::assets level] 0]}]
+    set kind side
+    if {$level ne ""} {catch {set kind [dict getdef [gk::files::readDict $level] kind side]}}
+    set type [dict getdef {side "side scroller" topdown rooms firstperson "first person maze"} $kind $kind]
+    set parts [::list "game $type" "target [dict get $p target]" "tab $tab"]
+    if {$file ne ""} {lappend parts "file $file"}
+    lappend parts "detail [gk::voice::setting detail]"
+    if {[llength $changed]} {lappend parts "the person changed [join $changed { and }]"}
+    return "\[state: [join $parts {, }]\]"
+}
+
+# A file was written: the person changed it when the agent is not at work.
+proc gk::agent::touched {rel} {
+    variable busy
+    variable changed
+    if {$busy || $rel in $changed} return
+    if {[gk::files::kindOf $rel] eq "" && $rel ni {game.tcl project.gk}} return
+    lappend changed $rel
+}
+
+# The text of a request: the state line, the selection line, and the
+# words, each on its own line; RECAP, when not "", before the words.
+proc gk::agent::message {text selection {recap ""}} {
+    set sel [expr {$selection eq "" ? "\[nothing is selected\]" : "\[selected: $selection\]"}]
+    set lines [::list [state] $sel]
+    if {$recap ne ""} {lappend lines "\[before: $recap\]"}
+    lappend lines $text
+    return [join $lines \n]
+}
+
+# The last turns of the session as a short recap: at most 4 requests
+# and answers, each cut at 120 characters.
+proc gk::agent::recap {} {
+    variable turns
+    set out {}
+    foreach t [lrange $turns end-7 end] {
+        lassign $t kind text
+        set text [string range [string map {\n " " \[ ( \] )} $text] 0 119]
+        switch $kind {
+            you {lappend out "the person said \"$text\""}
+            done {lappend out "you said \"$text\""}
+        }
+    }
+    return [join $out "; "]
 }
 
 proc gk::agent::start {} {
@@ -96,11 +204,22 @@ proc gk::agent::ask {text {selection ""}} {
         lappend queue $text $selection
         return
     }
+    variable renew
+    variable changed
+    set recap ""
+    if {$renew} {
+        # The context is long: a new session, with a recap.
+        set recap [recap]
+        stop
+        variable session ""
+        catch {file delete [gk::files::abs .gamekit/session]}
+        set renew 0
+    }
     if {$chan eq ""} start
     set busy 1
-    set sel [expr {$selection eq "" ? "\[nothing is selected\]" : "\[selected: $selection\]"}]
+    set content [ztcl::json array [ztcl::json object type [ztcl::json string text] text [ztcl::json string [message $text $selection $recap]]]]
+    set changed {}
     lappend turns [::list you $text [clock milliseconds]]
-    set content [ztcl::json array [ztcl::json object type [ztcl::json string text] text [ztcl::json string "$sel $text"]]]
     set msg [ztcl::json object role [ztcl::json string user] content $content]
     set line [ztcl::json object type [ztcl::json string user] message $msg]
     if {[catch {puts $chan $line; flush $chan} m]} {
@@ -138,12 +257,13 @@ proc gk::agent::line {line} {
     variable session
     variable busy
     variable queue
-    set d [ztcl::json parse $line]
+    # Claude Code gives null for an empty field (stop_sequence).
+    set d [ztcl::json parse -null {} $line]
     switch -- [dict getdef $d type ""] {
         system {
             if {[dict exists $d session_id] && $session ne [dict get $d session_id]} {
                 set session [dict get $d session_id]
-                gk::files::write .gamekit/session $session\n
+                gk::files::write .gamekit/session "$session [promptVersion]\n"
             }
         }
         assistant {
@@ -156,6 +276,13 @@ proc gk::agent::line {line} {
         }
         result {
             set busy 0
+            variable limit
+            variable renew
+            set used 0
+            foreach k {input_tokens cache_read_input_tokens cache_creation_input_tokens} {
+                set used [expr {$used + [dict getdef $d usage $k 0]}]
+            }
+            if {$used > $limit} {set renew 1}
             set text [dict getdef $d result ""]
             if {[dict getdef $d is_error false] in {true 1}} {
                 emit error $text

@@ -113,7 +113,7 @@ test agent-turn-fake {
     ::gk::test::beat
     set ok [gk::test::until {![gk::agent::busy]} 8000]
     set answer [gk::bit::text]
-    set session [string trim [gk::files::read .gamekit/session]]
+    set session [lindex [gk::files::read .gamekit/session] 0]
     gk::agent::stop
     set ::gk::agent $old
     set asked [lindex [lsearch -inline -index 0 $gk::agent::turns you] 1]

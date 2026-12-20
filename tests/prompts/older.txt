@@ -1,0 +1,32 @@
+# An older user: polite, sometimes unsure, may ask for slower or bigger.
+
+case older-please
+who older
+select level levels/garden-1.level 19 8
+say could you please make this platform a little bit longer, thank you
+tools level Edit
+style short
+
+case older-undo
+who older
+say oh dear, please put that back the way it was
+tools undo
+style short
+
+case older-slow
+who older
+say you talk too fast for me
+tools voice none detail
+style kind
+
+case older-what-now
+who older
+say I don't know what to do now
+tools none
+style short
+
+case older-grandchild
+who older
+say my grandson wants a game with a dog in it
+tools Edit level
+style short

@@ -9,6 +9,7 @@ namespace eval dev {
     variable root [file normalize [file join [file dirname [info script]] ../..]]
     variable help {
         check   "check list | check run ?-changed REF? ?NAME ...?: the checks of tools/dev/check.tcl"
+        eval    "eval prompts ?-real? ?-agent CMD? ?-j N? ?-keep? ?NAME ...?: the eval set of the prompt of Bit's agent"
         land    "land ?-dry? BRANCH | land -watch: rebase on origin/main, run the checks, push to main"
         release "release VERSION ?-build TARGETS?: the changelog, the version, the tag, and the programs"
         shots   "shots ?FOLDER?: the screenshots of the docs, light and dark, in docs/images/"
@@ -18,7 +19,7 @@ namespace eval dev {
 
 cd $::dev::root
 set ::gk::project $::dev::root
-foreach f {check.tcl land.tcl release.tcl} {source [file join $::dev::root tools/dev $f]}
+foreach f {check.tcl eval.tcl land.tcl release.tcl} {source [file join $::dev::root tools/dev $f]}
 
 proc dev::sh {args} {
     exec {*}$args 2>@1

@@ -64,6 +64,7 @@ proc gk::app::start {{demo c64}} {
     ttk::label .status.sel -text $hint -anchor w -foreground [gk::theme::color dim]
     ttk::label .status.bridge -text "" -anchor e -foreground [gk::theme::color dim]
     gk::grownups::build .status.grownups
+    gk::access::apply
     pack .status.grownups -side right -padx 8
     pack .status.bridge -side right -padx 8
     pack .status.sel -side left -fill x -expand 1 -padx 8
