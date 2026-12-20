@@ -95,6 +95,8 @@ proc dev::pixelVars {} {
     set at [string first ".ztk = ." $zon]
     regexp -start $at {\.hash = "([^"]+)"} $zon -> hash
     set css zig-pkg/$hash/src/themes/pixel.css
+    # A new worktree (the lander's) has no zig-pkg yet: fetch it.
+    if {![file exists $css]} {catch {exec zig build --fetch 2>@1}}
     if {![file exists $css]} {error "no $css: run zig build first"}
     set text [dev::readFile $css]
     set at [string first "@media (prefers-color-scheme: dark)" $text]
