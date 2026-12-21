@@ -129,6 +129,7 @@ proc gk::tune::check {d} {
     }
     set max [expr {$chip eq "sid" ? 3 : 4}]
     if {[llength [dict get $d tracks]] > $max} {lappend out "a [string toupper $chip] tune has at most $max tracks"}
+    if {![llength [dict get $d tracks]]} {lappend out "the tune has no track"}
     set k 0
     foreach t [dict get $d tracks] {
         incr k
@@ -215,10 +216,17 @@ proc gk::tune::putNote {d track step note {len 1}} {
     return $d
 }
 
+# The track of a number from 0, or the error of a track that is not in the tune.
+proc gk::tune::trackAt {d track} {
+    set tracks [dict get $d tracks]
+    if {$track < 0 || $track >= [llength $tracks]} {error "no track [expr {$track + 1}]"}
+    return [lindex $tracks $track]
+}
+
 # Takes away the note of a track that plays at a step.
 proc gk::tune::takeNote {d track step} {
     set tracks [dict get $d tracks]
-    set t [lindex $tracks $track]
+    set t [trackAt $d $track]
     set keep {}
     foreach {s n l} [dict get $t notes] {
         if {$step >= $s && $step < $s + $l} continue
@@ -232,7 +240,7 @@ proc gk::tune::takeNote {d track step} {
 
 # The note of a track at a step: {STEP NOTE LENGTH}, or "".
 proc gk::tune::noteAt {d track step} {
-    foreach {s n l} [dict get [lindex [dict get $d tracks] $track] notes] {
+    foreach {s n l} [dict get [trackAt $d $track] notes] {
         if {$step >= $s && $step < $s + $l} {return [list $s $n $l]}
     }
     return ""

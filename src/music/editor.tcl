@@ -80,14 +80,17 @@ proc gk::tuned::build {w} {
     ttk::spinbox $w.main.bar.bpm -from 40 -to 300 -increment 10 -width 5 -textvariable gk::tuned::bpm -command gk::tuned::setBpm
     bind $w.main.bar.bpm <Return> gk::tuned::setBpm
     ttk::label $w.main.bar.unit -text "beats a minute"
+    bind $w.main.bar.bpm <FocusOut> gk::tuned::setBpm
     pack $w.main.bar.tracks -side top -fill x
     pack $w.main.bar.unit $w.main.bar.bpm $w.main.bar.sl $w.main.bar.down $w.main.bar.up -side right -padx 2
 
     ttk::frame $w.main.view
     canvas $w.main.view.c -background [gk::theme::color canvas] -highlightthickness 0 -width 200 -height 160 \
-        -xscrollcommand [list $w.main.view.x set]
+        -xscrollcommand [list $w.main.view.x set] -yscrollcommand [list $w.main.view.y set]
     ttk::scrollbar $w.main.view.x -orient horizontal -command [list $w.main.view.c xview]
+    ttk::scrollbar $w.main.view.y -orient vertical -command [list $w.main.view.c yview]
     pack $w.main.view.x -side bottom -fill x
+    pack $w.main.view.y -side right -fill y
     pack $w.main.view.c -side top -fill both -expand 1
     bind $w.main.view.c <Configure> {
         if {%h != $gk::tuned::drawnHeight} {set gk::tuned::drawnHeight %h; gk::tuned::draw}
@@ -204,7 +207,12 @@ proc gk::tuned::stopReveal {} {
 }
 
 proc gk::tuned::open {rel} {
-    variable path $rel
+    variable playing
+    variable path
+    # Another tune stops the audio of the tune that plays. The same tune
+    # reloads while it plays, when the speed is saved.
+    if {$playing && $rel ne $path} {stop}
+    set path $rel
     variable d
     variable problems
     variable track
@@ -224,9 +232,31 @@ proc gk::tuned::reload {rel} {
     variable path
     if {$rel eq $path && [file exists [gk::files::abs $rel]]} {
         open $rel
+    } elseif {$rel eq $path && $path ne ""} {
+        clear
     } elseif {[gk::files::kindOf $rel] eq "tune"} {
         refreshList
     }
+}
+
+# Closes the tune of the editor when its file is gone: the grid, the
+# speed, and the audio go, so the next edit cannot write the file back.
+proc gk::tuned::clear {} {
+    variable w
+    variable path
+    variable d
+    variable playing
+    variable problems
+    if {$playing} {stop}
+    set path ""
+    set d {}
+    set problems {}
+    refreshList
+    if {$w eq ""} return
+    $w.main.title configure -text ""
+    $w.main.view.c delete all
+    foreach c [winfo children $w.main.bar.tracks] {destroy $c}
+    $w.main.info configure -text "The tune file is gone."
 }
 
 proc gk::tuned::trackButtons {} {
@@ -249,8 +279,12 @@ proc gk::tuned::fitTrack {} {
     variable track
     variable low
     set nums {}
-    foreach {s n l} [dict get [lindex [dict get $d tracks] $track] notes] {
-        if {![catch {gk::tune::number $n} k]} {lappend nums $k}
+    # A tune with no track has no notes: the grid starts at the default.
+    set t [lindex [dict get $d tracks] $track]
+    if {$t ne ""} {
+        foreach {s n l} [dict get $t notes] {
+            if {![catch {gk::tune::number $n} k]} {lappend nums $k}
+        }
     }
     if {[llength $nums]} {
         set low [expr {12 * ([tcl::mathfunc::min {*}$nums] / 12)}]
@@ -259,12 +293,22 @@ proc gk::tuned::fitTrack {} {
     }
 }
 
+# Moves the grid by k rows. The grid stays within the notes 0 to 127, and
+# a move never goes against its direction when the grid is already past
+# the end.
 proc gk::tuned::shift {k} {
     variable low
-    set low [expr {max(12, min(84, $low + $k))}]
+    variable rows
+    set top [expr {127 - $rows + 1}]
+    if {$k > 0} {
+        set low [expr {max($low, min($top, $low + $k))}]
+    } else {
+        set low [expr {min($low, max(0, $low + $k))}]
+    }
     draw
 }
 
+# Takes the speed of the box into the tune and saves it when it changed.
 proc gk::tuned::setBpm {} {
     variable d
     variable bpm
@@ -274,6 +318,7 @@ proc gk::tuned::setBpm {} {
         set bpm [dict get $d bpm]
         return
     }
+    if {$bpm == [dict get $d bpm]} return
     dict set d bpm $bpm
     gk::tune::save $path $d
 }
@@ -323,7 +368,7 @@ proc gk::tuned::draw {} {
     # The other tracks first, then the track.
     set order {}
     for {set i 0} {$i < [llength [dict get $d tracks]]} {incr i} {if {$i != $track} {lappend order $i}}
-    lappend order $track
+    if {$track < [llength [dict get $d tracks]]} {lappend order $track}
     set limit [expr {$shown >= 0 ? $shown : $steps}]
     foreach i $order {
         foreach {s n l} [dict get [lindex [dict get $d tracks] $i] notes] {
@@ -377,8 +422,9 @@ proc gk::tuned::cellAt {x y} {
     if {![dict size $d]} {return ""}
     set c $w.main.view.c
     set cx [$c canvasx $x]
+    set cy [$c canvasy $y]
     set s [expr {int(floor(($cx - $left) / double($cw)))}]
-    set r [expr {int(floor($y / double($ch)))}]
+    set r [expr {int(floor($cy / double($ch)))}]
     if {$s < 0 || $s >= [dict get $d steps] || $r < 0 || $r >= $rows} {return ""}
     return [list $s [gk::tune::name [expr {$low + $rows - 1 - $r}]]]
 }
@@ -430,8 +476,11 @@ proc gk::tuned::release {} {
     variable path
     variable drag
     variable problems
+    variable bpm
     set drag {}
-    if {$path eq "" || ![dict size $d]} return
+    if {$path eq "" || ![dict size $d] || ![file exists [gk::files::abs $path]]} return
+    # The speed of the box counts even when Return was not pressed.
+    if {[string is integer -strict $bpm] && $bpm >= 40 && $bpm <= 300} {dict set d bpm $bpm}
     gk::tune::save $path $d
     set problems [gk::tune::check $d]
     draw
@@ -464,7 +513,15 @@ proc gk::tuned::togglePlay {} {
         stop
         return
     }
-    if {![dict size $d] || [llength [gk::tune::check $d]]} return
+    setBpm
+    if {![dict size $d]} {
+        $w.main.info configure -text "Open a tune or make one first, then press Play."
+        return
+    }
+    if {[llength [gk::tune::check $d]]} {
+        $w.main.info configure -text "Fix the problems first: [join [gk::tune::check $d] {; }]"
+        return
+    }
     stopReveal
     set playing 1
     $w.main.top.play configure -text "Stop!" -style Stop.TButton

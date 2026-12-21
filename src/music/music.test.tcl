@@ -224,3 +224,43 @@ test tune-legend-speed {
     file delete [gk::files::abs music/lg.tune]
     set r
 } {1 {beats a minute}}
+
+# The grid moves within the notes, and a tune with no track opens with
+# the problem of the tune as its message.
+test tune-shift-range {
+    gk::tune::save music/shift.tune [gk::tune::new sid]
+    gk::app::openFile music/shift.tune
+    set gk::tuned::low 96
+    gk::tuned::shift 12
+    set up $gk::tuned::low
+    set gk::tuned::low 0
+    gk::tuned::shift -12
+    set r [list $up $gk::tuned::low]
+    gk::tuned::stop
+    file delete [gk::files::abs music/shift.tune]
+    set r
+} {103 0}
+
+test tune-no-track {
+    gk::tune::save music/empty.tune [dict replace [gk::tune::new sid] tracks {}]
+    gk::app::openFile music/empty.tune
+    set r [list $gk::tuned::path $gk::tuned::problems]
+    file delete [gk::files::abs music/empty.tune]
+    set r
+} {music/empty.tune {{the tune has no track}}}
+
+test tune-no-track-note {
+    list [catch {gk::tune::takeNote [gk::tune::new sid] 7 0} m] $m [catch {gk::tune::noteAt [gk::tune::new sid] 9 0} n] $n
+} {1 {no track 8} 1 {no track 10}}
+
+# The speed in the box counts when Play is pressed, and it is saved.
+test tune-speed-typed {
+    gk::tune::save music/speed.tune [gk::tune::new sid]
+    gk::app::openFile music/speed.tune
+    set gk::tuned::bpm 180
+    gk::tuned::togglePlay
+    gk::tuned::stop
+    set r [dict get [gk::tune::load music/speed.tune] bpm]
+    file delete [gk::files::abs music/speed.tune]
+    set r
+} 180
