@@ -69,9 +69,21 @@ proc gk::voice::save {} {
     set f [settingsFile]
     if {$f eq "" || $::gk::headless} return
     file mkdir [file dirname $f]
-    set ch [open $f w]
-    puts $ch $settings
-    close $ch
+    # The settings go to a temp file that then replaces the old one, so a
+    # failed write keeps the old settings.
+    set tmp $f.tmp
+    if {[catch {
+        set ch [open $tmp w]
+        try {
+            puts $ch $settings
+        } finally {
+            close $ch
+        }
+        file rename -force $tmp $f
+    } err]} {
+        catch {file delete -force $tmp}
+        gk::log "voice: the settings are not saved: $err"
+    }
 }
 
 # The backends of KIND (stt or tts) in their order, each with its reason

@@ -133,10 +133,10 @@ proc gk::voice::stt::speech::start {command} {
     if {$listener ne ""} quit
     set m [warmup]
     set listener [uplevel #0 [::list $m stream {*}[options] -final {gk::voice::stt::speech::got final}]]
-    if {[catch {ztcl::audio listen -rate 16000 -command [::list $listener feed]} mic opts]} {
+    if {[catch {ztcl::audio listen -rate 16000 -command [::list $listener feed]} err opts]} {
         set mic ""
         quit
-        return -options $opts $mic
+        return -options $opts $err
     }
 }
 

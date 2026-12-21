@@ -230,3 +230,50 @@ test tts-slow {
         [expr {[lindex $slower 1 end] < [lindex $normal 1 end]}] \
         [expr {$slower ne $normal}]
 } {1 1 1}
+
+# A failed listen gives its reason: the caller logs it. The stream and the
+# model are fakes, and the microphone fails with "no mic".
+test stt-start-error {
+    rename ::gk::voice::stt::speech::warmup ::gk::test::sttWarm
+    proc ::gk::voice::stt::speech::warmup {} {return ::gk::test::fakeModel}
+    proc ::gk::test::fakeModel {args} {return ::gk::test::fakeListener}
+    proc ::gk::test::fakeListener {args} {return ""}
+    set had [llength [info commands ::ztcl::audio]]
+    if {$had} {rename ::ztcl::audio ::gk::test::audioOld}
+    proc ::ztcl::audio {args} {error "no mic"}
+    set msg ""
+    try {
+        gk::voice::stt::speech::start {}
+    } on error {m o} {
+        set msg $m
+    } finally {
+        rename ::ztcl::audio {}
+        if {$had} {rename ::gk::test::audioOld ::ztcl::audio}
+        rename ::gk::voice::stt::speech::warmup {}
+        rename ::gk::test::sttWarm ::gk::voice::stt::speech::warmup
+        rename ::gk::test::fakeModel {}
+        rename ::gk::test::fakeListener {}
+    }
+    set msg
+} {no mic}
+
+# A save that fails keeps the settings file of the last save: the temp
+# file of the save is a folder here, so the write fails.
+test settings-save-keeps-old {
+    set saved $::gk::voice::settings
+    set oldFile $::gk::voice::file
+    set oldHead $::gk::headless
+    set f [file join [gk::test::tempdir] settings.tcl]
+    set ::gk::voice::file $f
+    set ::gk::headless 0
+    gk::voice::setting slow 1
+    file mkdir $f.tmp
+    gk::voice::setting slow 0
+    gk::voice::load
+    set slow [gk::voice::setting slow]
+    file delete -force $f.tmp
+    set ::gk::voice::file $oldFile
+    set ::gk::headless $oldHead
+    set ::gk::voice::settings $saved
+    set slow
+} 1
