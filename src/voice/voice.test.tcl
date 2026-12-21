@@ -158,12 +158,15 @@ test latency-first-word {
     if {[gk::voice::pick tts] ne "system" || [file tail [gk::voice::tts::system::program]] ne "say"} {
         set r skipped
     } else {
-        set out [file join [gk::test::tempdir] ack.wav]
+        # The file is in the project, since the project files do not reach
+        # outside the project folder.
+        set rel .gamekit/ack-test.wav
+        file mkdir [gk::files::abs .gamekit]
         set ms 100000
         for {set i 0} {$i < 3 && $ms >= 2000} {incr i} {
             set t0 [clock milliseconds]
-            exec {*}[gk::voice::tts::system::argvFile [gk::ack::phrase "make this longer"] $out]
-            gk::lipsync::envelope [gk::files::readBytes $out] 20
+            exec {*}[gk::voice::tts::system::argvFile [gk::ack::phrase "make this longer"] [gk::files::abs $rel]]
+            gk::lipsync::envelope [gk::files::readBytes $rel] 20
             set ms [expr {min($ms, [clock milliseconds] - $t0)}]
         }
         set r [expr {$ms < 2000 ? "ok" : "slow: $ms ms"}]

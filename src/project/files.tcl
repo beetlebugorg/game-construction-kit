@@ -23,16 +23,30 @@ namespace eval gk::files {
     variable listeners {}
 }
 
+# The path of REL in the project, with the links and the ".." of REL
+# resolved. An absolute REL, or one that resolves outside the project
+# folder, is an error, so no proc of the project reads or writes a file
+# outside it.
 proc gk::files::abs {rel} {
-    if {[file pathtype $rel] eq "absolute"} {return $rel}
-    return [file join $::gk::project $rel]
+    if {[file pathtype $rel] eq "absolute"} {error "\"$rel\" is outside the project"}
+    set root [file normalize $::gk::project]
+    set p [file normalize [file join $root $rel]]
+    if {[string first $root/ $p] != 0} {error "\"$rel\" is outside the project"}
+    return $p
 }
 
+# The path relative to the project of PATH. PATH is a path in the project
+# or a path relative to it. Resolves the links and the ".." first, and
+# is an error when the result is outside the project.
 proc gk::files::rel {path} {
-    set root [file normalize $::gk::project]/
-    set p [file normalize $path]
-    if {[string first $root $p] == 0} {return [string range $p [string length $root] end]}
-    return $path
+    set root [file normalize $::gk::project]
+    if {[file pathtype $path] eq "absolute"} {
+        set p [file normalize $path]
+    } else {
+        set p [file normalize [file join $root $path]]
+    }
+    if {[string first $root/ $p] != 0} {error "\"$path\" is outside the project"}
+    return [string range $p [string length $root/] end]
 }
 
 proc gk::files::read {rel} {
@@ -45,9 +59,7 @@ proc gk::files::write {rel text} {
     if {[llength [info commands ::gk::undo::before]]} {gk::undo::before}
     set path [abs $rel]
     file mkdir [file dirname $path]
-    set f [open $path w]
-    fconfigure $f -encoding utf-8 -translation lf
-    try {puts -nonewline $f $text} finally {close $f}
+    save $path w $text
     variable stamps
     dict set stamps $rel [stamp $rel]
     if {[llength [info commands ::gk::agent::touched]]} {gk::agent::touched $rel}
@@ -61,21 +73,40 @@ proc gk::files::readBytes {rel} {
 proc gk::files::writeBytes {rel bytes} {
     set path [abs $rel]
     file mkdir [file dirname $path]
-    set f [open $path wb]
-    try {puts -nonewline $f $bytes} finally {close $f}
+    save $path wb $bytes
+}
+
+# Writes DATA to the file PATH through a temp file beside it, then renames
+# the temp file over PATH. The file has the old or the new text, never a
+# part of each, when a write fails. MODE is w (text) or wb (bytes).
+proc gk::files::save {path mode data} {
+    set tmp $path.tmp
+    try {
+        set f [open $tmp $mode]
+        try {
+            if {$mode eq "w"} {fconfigure $f -encoding utf-8 -translation lf}
+            puts -nonewline $f $data
+        } finally {close $f}
+        file rename -force $tmp $path
+    } on error {msg opts} {
+        catch {file delete $tmp}
+        return -options $opts $msg
+    }
 }
 
 # The dict of a file, with an error that names the file when the text is
 # no dict.
 proc gk::files::readDict {rel} {
     set text [read $rel]
-    # Lines that start with # are comments.
-    set lines {}
+    # A line that starts with # is a comment when it is outside a value:
+    # `info complete` is false inside a braced or quoted value, so a
+    # # line in a value stays.
+    set kept ""
     foreach line [split $text \n] {
-        if {[string match "#*" [string trimleft $line]]} continue
-        lappend lines $line
+        if {[string match "#*" [string trimleft $line]] && [info complete $kept]} continue
+        append kept $line \n
     }
-    set text [join $lines \n]
+    set text $kept
     if {[catch {dict size $text}]} {
         error "$rel is not a Tcl dict"
     }

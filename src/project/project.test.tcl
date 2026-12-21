@@ -120,3 +120,43 @@ test script-path-real-folder {
     }
     string trim $out
 } here
+
+# A path that leaves the project folder, by ".." or by an absolute
+# path, is an error in each tool, and no file is written outside it.
+test files-stay-in-project {
+    set outside [file join [file dirname [file normalize $::gk::project]] escape-test.tune]
+    file delete $outside
+    set tune [catch {gk::bridge::call tune {path music/../../escape-test.tune action make}} m1]
+    set level [catch {gk::bridge::call level {path /etc/passwd action fill x 0 y 0 key G}} m2]
+    set read [catch {gk::files::read $outside} m3]
+    set wrote [file exists $outside]
+    file delete $outside
+    list $tune $level $read $wrote [string match "*outside the project*" $m1] [string match "*outside the project*" $m3]
+} {1 1 1 0 1 1}
+
+test files-rel-inside {
+    list [gk::files::rel music/x.tune] [gk::files::rel music/../levels/a.level] [gk::files::rel [file join $::gk::project levels a.level]]
+} {music/x.tune levels/a.level levels/a.level}
+
+# A # line inside a braced value is part of the value; a # line between
+# the entries of the dict is a comment.
+test files-dict-comments {
+    set rel comments-test.txt
+    gk::files::write $rel "# top comment\nname demo\nnote {\n# inside the value\nline two\n}\n"
+    set d [gk::files::readDict $rel]
+    file delete [gk::files::abs $rel]
+    list [dict get $d name] [string match "*\n# inside the value\n*" [dict get $d note]] [dict exists $d top]
+} {demo 1 0}
+
+# A write that fails before the new text is complete leaves the old text
+# in the file: the temp file of the write cannot be opened here.
+test files-write-keeps-old {
+    set rel write-test.txt
+    gk::files::write $rel old-text
+    file mkdir [gk::files::abs $rel.tmp]
+    set failed [catch {gk::files::write $rel new-text} m]
+    set kept [gk::files::read $rel]
+    file delete [gk::files::abs $rel.tmp]
+    file delete [gk::files::abs $rel]
+    list $failed $kept
+} {1 old-text}
