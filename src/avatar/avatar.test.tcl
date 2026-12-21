@@ -20,6 +20,15 @@ test lipsync-levels {
     lmap v $levels {gk::lipsync::shape $v}
 } {rest rest E A open}
 
+test lipsync-extensible {
+    set plain [gk::lipsync::envelope [gk::test::wav {0 1000 4000 9000 20000}] 20]
+    set fmt [binary format ssiiss 65534 1 1000 2000 2 16][binary format ss 22 16][binary format i 4][binary format su 1][string repeat \x00 14]
+    set w [gk::test::wav {0 1000 4000 9000 20000}]
+    set data [string range $w [expr {12 + 8 + 16 + 8}] end]
+    set ext RIFF[binary format i [expr {4 + 8 + 40 + 8 + [string length $data]}]]WAVEfmt\x20[binary format i 40]${fmt}data[binary format i [string length $data]]$data
+    expr {[gk::lipsync::envelope $ext 20] eq $plain}
+} 1
+
 test lipsync-not-wav {
     catch {gk::lipsync::envelope "hello"} m
     set m

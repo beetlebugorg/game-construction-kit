@@ -29,6 +29,12 @@ proc gk::lipsync::wav {bytes} {
         set body [string range $bytes [expr {$at + 8}] [expr {$at + 7 + $size}]]
         if {$id eq "fmt "} {
             binary scan $body susuiuiusus format channels rate - - bits
+            # WAVE_FORMAT_EXTENSIBLE (0xFFFE) keeps the format in the
+            # sub-format GUID: its first 2 bytes, after the 24 bytes of
+            # the cbSize, validBits, channelMask fields and the 16 base bytes.
+            if {[expr {$format & 0xFFFF}] == 0xFFFE && [string length $body] >= 26} {
+                binary scan $body @24su format
+            }
             set fmt [dict create format $format channels $channels rate $rate bits $bits]
         } elseif {$id eq "data"} {
             if {![dict size $fmt]} {error "a WAV file with no format"}
