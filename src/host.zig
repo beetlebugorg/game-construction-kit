@@ -90,6 +90,27 @@ pub fn setup(it: *ztcl.Interp, arena: std.mem.Allocator, io: Io, environ: *const
     try ztcl.fsroot.setHost(it);
 }
 
+/// The search path of the agent program: the PATH of the launch, then
+/// the folders where the installers put `claude`. A launch from Finder
+/// or the Dock on macOS has only /usr/bin and /bin in its PATH.
+pub fn agentSearchPath(arena: std.mem.Allocator, path: []const u8, home: []const u8) ![]const u8 {
+    const user = if (home.len > 0)
+        try std.fmt.allocPrint(arena, "{s}/.local/bin:{s}/.claude/local", .{ home, home })
+    else
+        "";
+    return std.fmt.allocPrint(arena, "{s}:{s}:/opt/homebrew/bin:/usr/local/bin", .{ path, user });
+}
+
+test "agent search path adds the install folders after the PATH of the launch" {
+    const alloc = std.testing.allocator;
+    const got = try agentSearchPath(alloc, "/usr/bin:/bin", "/Users/x");
+    defer alloc.free(got);
+    try std.testing.expectEqualStrings("/usr/bin:/bin:/Users/x/.local/bin:/Users/x/.claude/local:/opt/homebrew/bin:/usr/local/bin", got);
+    const none = try agentSearchPath(alloc, "/usr/bin:/bin", "");
+    defer alloc.free(none);
+    try std.testing.expectEqualStrings("/usr/bin:/bin::/opt/homebrew/bin:/usr/local/bin", none);
+}
+
 /// The full path of `name` in the folders of `path`, or null.
 pub fn findProgram(arena: std.mem.Allocator, io: Io, path: []const u8, name: []const u8) !?[]const u8 {
     const sep: u8 = if (builtin.os.tag == .windows) ';' else ':';

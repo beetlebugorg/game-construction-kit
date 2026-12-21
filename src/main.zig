@@ -199,8 +199,10 @@ pub fn main(init: std.process.Init) !void {
     }
 
     const path_env = init.environ_map.get("PATH") orelse "/usr/bin:/bin";
+    const search = try host.agentSearchPath(arena, path_env, init.environ_map.get("HOME") orelse "");
+    try it.setVar("::gk::agent_searched", .{ .str = search });
     // A script (the tests) talks to no agent unless --agent names one.
-    const found = if (script_file != null) null else host.findProgram(arena, io, path_env, "claude") catch null;
+    const found = if (script_file != null) null else host.findProgram(arena, io, search, "claude") catch null;
     var agent_prog = agent orelse found orelse "";
     if (std.mem.eql(u8, agent_prog, "-")) agent_prog = "";
     try it.setVar("::gk::agent", .{ .str = agent_prog });
