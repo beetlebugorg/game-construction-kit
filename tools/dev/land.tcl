@@ -84,6 +84,10 @@ proc dev::land::locked {ref} {
     set tree [file join [dev::git rev-parse --git-common-dir] land-tree]
     set tree [file normalize $tree]
     catch {dev::git worktree remove --force $tree}
+    # A land that stopped before its end can leave the folder with no
+    # worktree of git: delete it and prune, so worktree add can make it.
+    file delete -force $tree
+    catch {dev::git worktree prune}
     dev::git worktree add -q --detach $tree $ref
     set old [pwd]
     cd $tree
