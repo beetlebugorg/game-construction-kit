@@ -60,6 +60,8 @@ proc gk::undo::checkpoint {} {
 }
 
 # Before a write of an editor: one checkpoint for each second of edits.
+# `checked` is the time of the last checkpoint, so a steady stream of
+# writes takes a checkpoint each second and never none.
 proc gk::undo::before {} {
     variable checked
     variable restoring

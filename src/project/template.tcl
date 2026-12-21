@@ -103,8 +103,14 @@ proc gk::template::setup {{demo c64}} {
     if {![file exists $path]} {
         gk::files::write CLAUDE.md $text
     } else {
+        # A file of gamekit has the text of a target, so a switch of the
+        # target rewrites it; other files are kept.
         set have [gk::files::readBytes CLAUDE.md]
-        if {[zlib crc32 $have] in $old && $have ne [encoding convertto utf-8 $text]} {
+        set texts {}
+        foreach t {{Commodore 64} NES} {
+            lappend texts [encoding convertto utf-8 [string map [list TARGET $t] $claude_md]]
+        }
+        if {([zlib crc32 $have] in $old || $have in $texts) && $have ne [encoding convertto utf-8 $text]} {
             gk::files::write CLAUDE.md $text
         }
     }

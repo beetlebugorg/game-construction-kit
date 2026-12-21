@@ -39,6 +39,7 @@ proc gk::files::abs {rel} {
 # or a path relative to it. Resolves the links and the ".." first, and
 # is an error when the result is outside the project.
 proc gk::files::rel {path} {
+    if {$path eq ""} {error "a path is needed"}
     set root [file normalize $::gk::project]
     if {[file pathtype $path] eq "absolute"} {
         set p [file normalize $path]
@@ -55,7 +56,16 @@ proc gk::files::read {rel} {
     try {return [::read $f]} finally {close $f}
 }
 
+# The project folder must exist. A write after the folder was moved or
+# deleted would make it again, so the write is an error instead.
+proc gk::files::needRoot {} {
+    if {![file isdirectory $::gk::project]} {
+        error "the project folder is gone or was moved; open it again to save"
+    }
+}
+
 proc gk::files::write {rel text} {
+    needRoot
     if {[llength [info commands ::gk::undo::before]]} {gk::undo::before}
     set path [abs $rel]
     file mkdir [file dirname $path]
@@ -71,6 +81,7 @@ proc gk::files::readBytes {rel} {
 }
 
 proc gk::files::writeBytes {rel bytes} {
+    needRoot
     set path [abs $rel]
     file mkdir [file dirname $path]
     save $path wb $bytes

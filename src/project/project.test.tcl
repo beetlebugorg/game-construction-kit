@@ -35,6 +35,20 @@ test template-mcp-json {
     dict get [ztcl::json parse [gk::files::read .mcp.json]] mcpServers gamekit args
 } {--mcp .}
 
+# A CLAUDE.md with the text of the other target is rewritten for this target.
+test template-claude-md-other-target {
+    set now [gk::files::read CLAUDE.md]
+    set nes [string map [list TARGET NES] $::gk::template::claude_md]
+    try {
+        gk::files::write CLAUDE.md $nes
+        gk::template::setup
+        set a [expr {[gk::files::read CLAUDE.md] eq $now}]
+    } finally {
+        gk::files::write CLAUDE.md $now
+    }
+    list $a
+} {1}
+
 test template-claude-md {
     string match "*Commodore 64*selection*" [gk::files::read CLAUDE.md]
 } 1
@@ -133,6 +147,50 @@ test files-stay-in-project {
     file delete $outside
     list $tune $level $read $wrote [string match "*outside the project*" $m1] [string match "*outside the project*" $m3]
 } {1 1 1 0 1 1}
+
+# A write into a project folder that is gone is an error, and the folder
+# is not made again.
+test files-root-gone {
+    set saved $::gk::project
+    set ::gk::project [file join [file dirname [file normalize $saved]] gone-[pid]]
+    set e [catch {gk::files::write sprites/x.sprite "hi\n"} m]
+    set made [file isdirectory $::gk::project]
+    set ::gk::project $saved
+    list $e $made [string match "*gone or was moved*" $m]
+} {1 0 1}
+
+# An empty path is an error that says a path is needed.
+test files-rel-empty {
+    list [catch {gk::files::rel ""} m] [string match "*a path is needed*" $m]
+} {1 1}
+
+# A line of the undo that writes a file makes the next poll report it.
+test undo-oops-poll {
+    set before [gk::files::read sounds/jump.sound]
+    gk::files::poll
+    gk::undo::checkpoint
+    gk::files::write sounds/jump.sound "chip sid wave noise freq 100\n"
+    gk::files::poll
+    gk::undo::oops
+    set changed [gk::files::poll]
+    list [expr {"sounds/jump.sound" in $changed}] [expr {[gk::files::read sounds/jump.sound] eq $before}]
+} {1 1}
+
+# A step of undo for each second of writes: a write within a second of the
+# last checkpoint takes none, so the time of the last one does not move.
+test undo-group-by-checkpoint {
+    set keep [expr {[info exists ::gk::undo::checked] ? $::gk::undo::checked : 0}]
+    set ::gk::undo::checked [expr {[clock milliseconds] - 500}]
+    set fake $::gk::undo::checked
+    gk::undo::before
+    set quick [expr {$::gk::undo::checked eq $fake}]
+    set ::gk::undo::checked [expr {[clock milliseconds] - 1500}]
+    set old [set ::gk::undo::checked]
+    gk::undo::before
+    set late [expr {$::gk::undo::checked ne $old}]
+    set ::gk::undo::checked $keep
+    list $quick $late
+} {1 1}
 
 test files-rel-inside {
     list [gk::files::rel music/x.tune] [gk::files::rel music/../levels/a.level] [gk::files::rel [file join $::gk::project levels a.level]]
