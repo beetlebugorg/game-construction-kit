@@ -105,7 +105,9 @@ proc gk::voice::stt::speech::fetchLine {} {
     if {![eof $fetch]} return
     catch {close $fetch}
     set fetch ""
-    if {$onprogress ne ""} {uplevel #0 [::list {*}$onprogress -1]}
+    # The hook hears only a model that is on disk: a download that failed
+    # (no network) leaves no model, and the hook would say that Bit can hear.
+    if {[cached] && $onprogress ne ""} {uplevel #0 [::list {*}$onprogress -1]}
     after idle {catch gk::voice::stt::speech::warmup}
 }
 

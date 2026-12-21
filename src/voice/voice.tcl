@@ -44,13 +44,19 @@ proc gk::voice::load {} {
     variable settings $defaults
     set f [settingsFile]
     if {$f eq "" || ![file exists $f]} return
-    catch {
+    if {[catch {
         set ch [open $f r]
         set d [::read $ch]
         close $ch
+        # A text that is no dict fails here (dict exists would read it as no key).
+        dict size $d
         foreach k [dict keys $defaults] {
             if {[dict exists $d $k]} {dict set settings $k [dict get $d $k]}
         }
+    } err]} {
+        # The next save replaces the file: keep the bad copy, and log why.
+        gk::log "voice: the settings are not read: $err"
+        catch {file copy -force $f $f.bak}
     }
 }
 
