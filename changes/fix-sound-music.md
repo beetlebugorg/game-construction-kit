@@ -1,0 +1,5 @@
+- **Sound editor values.** A sound file with no `release`, `gate_ms`, `constant`, or `envelope` key shows the value that the synth plays.
+- **Sweep from 0 Hz.** A sweep that starts at 0 Hz or below begins the sweep at 1 Hz instead of giving a NaN.
+- **Tune check.** A tune with a step that is not a number reports `step X is outside the tune`, and a short note inside a long one reports the overlaps that follow it.
+- **Tune export.** A tune name with a line break stays in the comment of the export, and two tune files with the same export name stop the export with an error.
+- **Put note.** A note of length 0 or less stops with an error and keeps the notes of the track.
