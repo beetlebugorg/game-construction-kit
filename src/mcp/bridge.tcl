@@ -21,22 +21,38 @@ namespace eval gk::bridge {
     variable server ""
     variable token ""
     variable port 0
+    # The source of the random bytes of the token. A test sets a path
+    # that does not exist.
+    variable randomDevice /dev/urandom
+    # The largest body of a request, in bytes.
+    variable maxBody 16777216
+    # Milliseconds that a connection may take to send its request.
+    variable idle 5000
+    # True while a tool runs: a request that arrives then gets an error.
+    variable busy 0
+    # The state of each connection that has not sent its request: a dict
+    # from the channel to len (the body length, -1 before the header),
+    # body (the bytes so far), and timer (the id of the idle timer).
+    variable conns {}
 }
 
+# A random token of 32 hex digits from the system random source. There is
+# no fallback: when the source is missing, this is an error, and the
+# bridge stays off, so no predictable token is ever written.
 proc gk::bridge::newToken {} {
-    if {![catch {
-        set f [open /dev/urandom rb]
-        set raw [read $f 16]
-        close $f
-    }]} {
-        binary scan $raw H* hex
-        return $hex
+    variable randomDevice
+    if {[catch {open $randomDevice rb} f]} {
+        error "no system random source for the bridge token: $f"
     }
-    set out ""
-    for {set i 0} {$i < 32} {incr i} {append out [format %x [expr {int(rand() * 16)}]]}
-    return $out
+    try {set raw [read $f 16]} finally {close $f}
+    if {[string length $raw] != 16} {error "the system random source gave no 16 bytes for the bridge token"}
+    binary scan $raw H* hex
+    return $hex
 }
 
+# Starts the server, and writes the port and the token to .gamekit/bridge.
+# The folder is private to the user, and so is the file: no other user
+# can read the token.
 proc gk::bridge::start {} {
     variable server
     variable token
@@ -44,48 +60,89 @@ proc gk::bridge::start {} {
     set token [newToken]
     set server [socket -server gk::bridge::accept -myaddr 127.0.0.1 0]
     set port [lindex [fconfigure $server -sockname] 2]
+    set dir [gk::files::abs .gamekit]
+    file mkdir $dir
+    catch {file attributes $dir -permissions 0700}
     gk::files::write .gamekit/bridge "$port $token\n"
+    catch {file attributes [gk::files::abs .gamekit/bridge] -permissions 0600}
     return $port
 }
 
 proc gk::bridge::accept {ch addr p} {
+    variable conns
+    variable idle
     fconfigure $ch -blocking 0 -translation binary
+    dict set conns $ch [dict create len -1 body "" timer [after $idle [list gk::bridge::expire $ch]]]
     fileevent $ch readable [list gk::bridge::readHead $ch]
 }
 
+# Closes a connection that did not send its request in time.
+proc gk::bridge::expire {ch} {
+    forget $ch
+    answer $ch error "timed out: the request was not sent in time"
+}
+
+# Drops the state of a connection and its idle timer.
+proc gk::bridge::forget {ch} {
+    variable conns
+    if {[dict exists $conns $ch]} {
+        after cancel [dict get $conns $ch timer]
+        set conns [dict remove $conns $ch]
+    }
+}
+
+# Reads what the channel has of the request, without blocking: the header
+# line, then the body. The body is read in the event loop too (readBody),
+# so a slow or stopped client never holds the window. The request runs
+# when the body is complete.
 proc gk::bridge::readHead {ch} {
+    variable conns
+    variable token
+    variable maxBody
+    if {![dict exists $conns $ch]} {close $ch; return}
+    set st [dict get $conns $ch]
     if {[gets $ch line] < 0} {
-        if {[eof $ch]} {close $ch}
+        if {[eof $ch]} {forget $ch; close $ch}
         return
     }
     lassign $line tok len
-    variable token
-    if {$tok ne $token || ![string is integer -strict $len]} {
+    if {$tok ne $token} {
+        forget $ch
         answer $ch error "bad token"
         return
     }
-    # The body comes in the event loop too, so a slow or stopped client
-    # never holds the window.
-    fileevent $ch readable [list gk::bridge::readBody $ch $len ""]
-    readBody $ch $len ""
-}
-
-proc gk::bridge::readBody {ch len got} {
-    append got [read $ch [expr {$len - [string length $got]}]]
-    if {[string length $got] < $len} {
-        if {[eof $ch]} {
-            close $ch
-            return
-        }
-        fileevent $ch readable [list gk::bridge::readBody $ch $len $got]
+    if {![string is integer -strict $len] || $len < 0 || $len > $maxBody} {
+        forget $ch
+        answer $ch error "bad length: a request is 0 to $maxBody bytes"
         return
     }
+    dict set st len $len
+    dict set conns $ch $st
+    readBody $ch
+}
+
+# Reads the body that the channel has. A body not yet complete waits for
+# the next readable event. When it is complete, the request runs.
+proc gk::bridge::readBody {ch} {
+    variable conns
+    if {![dict exists $conns $ch]} {close $ch; return}
+    set st [dict get $conns $ch]
+    set body [dict get $st body]
+    append body [read $ch [expr {[dict get $st len] - [string length $body]}]]
+    dict set st body $body
+    dict set conns $ch $st
+    if {[string length $body] < [dict get $st len]} {
+        if {[eof $ch]} {forget $ch; close $ch; return}
+        fileevent $ch readable [list gk::bridge::readBody $ch]
+        return
+    }
+    forget $ch
     fileevent $ch readable {}
     # The answer is written with the channel blocking, as before.
     fconfigure $ch -blocking 1
-    set body [encoding convertfrom utf-8 $got]
-    if {[catch {call {*}$body} result]} {
-        gk::log "tool [lindex $body 0]: $result"
+    set req [encoding convertfrom utf-8 $body]
+    if {[catch {call {*}$req} result]} {
+        gk::log "tool [lindex $req 0]: $result"
         answer $ch error $result
     } else {
         answer $ch ok $result
@@ -102,13 +159,18 @@ proc gk::bridge::answer {ch status text} {
     catch {close $ch}
 }
 
-# Runs one tool. Gives the list of parts.
+# Runs one tool. Gives the list of parts. A tool may run the event loop
+# (update), so a request of another connection can arrive during a call:
+# it gets an error, and the call in progress keeps the game state.
 proc gk::bridge::call {tool {args_ {}}} {
     variable dev
+    variable busy
+    if {$busy} {error "the window is busy with another call"}
     if {[llength [info commands ::gk::tools::$tool]] == 0 || ($tool eq "eval" && !$dev)} {
         error "unknown tool \"$tool\""
     }
-    return [::gk::tools::$tool $args_]
+    set busy 1
+    try {return [::gk::tools::$tool $args_]} finally {set busy 0}
 }
 
 namespace eval gk::tools {}
@@ -129,7 +191,12 @@ proc gk::tools::project {a} {
     foreach kind {sprite tiles level sound tune} {
         append text "\n$kind files:\n"
         foreach rel [gk::files::assets $kind] {
-            set probs [gk::tools::problems $rel]
+            # A file that does not load is listed with its error, and the
+            # other files are still listed.
+            if {[catch {gk::tools::problems $rel} probs]} {
+                append text "  $rel (cannot load: $probs)\n"
+                continue
+            }
             append text "  $rel[expr {[llength $probs] ? " ([llength $probs] problems)" : ""}]\n"
         }
     }
@@ -225,11 +292,14 @@ proc gk::tools::game {a} {
             if {![string is integer -strict $frames] || $frames < 1 || $frames > 600} {error "frames must be 1 to 600"}
             set was $::gk::play::running
             gk::play::pause
-            gamekit::machine pad 1 [arg $a buttons ""]
-            gk::play::step $frames
-            gamekit::machine pad 1 0
-            set ::gk::play::bits 0
-            if {$was} {gk::play::resume}
+            try {
+                gamekit::machine pad 1 [arg $a buttons ""]
+                gk::play::step $frames
+            } finally {
+                catch {gamekit::machine pad 1 0}
+                set ::gk::play::bits 0
+                if {$was} {gk::play::resume}
+            }
             gk::app::show game
             update idletasks
             set png [ztk::snapshot $::gk::game::w.body.screen]
@@ -410,8 +480,8 @@ proc gk::tools::tune {a} {
     switch $action {
         export {return [list [list text "wrote [join [gk::tune::export] { and }]"]]}
         default {
-            catch {gk::app::openFile $rel}
-            catch {gk::tuned::stop; gk::tuned::togglePlay}
+            if {[catch {gk::app::openFile $rel} err]} {error "cannot open $rel in the Music editor: $err"}
+            if {[catch {gk::tuned::stop; gk::tuned::togglePlay} err]} {error "cannot play $rel: $err"}
             return [list [list text "playing $rel: [dict get $d name], [format %.1f [expr {[gk::tune::duration $d] / 1000.0}]] s"]]
         }
     }

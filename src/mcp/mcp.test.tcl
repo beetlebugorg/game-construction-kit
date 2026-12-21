@@ -115,4 +115,117 @@ test mcp-eval-off {
     list [dict get $a result isError] [gk::test::mcp::text $a] $c $m $on
 } {true {unknown tool "eval"} 1 {unknown tool "eval"} {{text 42}}}
 
+test bridge-token-fails-closed {
+    set saved $::gk::bridge::randomDevice
+    set before $::gk::bridge::token
+    set ::gk::bridge::randomDevice /nonexistent/random
+    try {
+        set c [catch {gk::bridge::start} m]
+    } finally {
+        set ::gk::bridge::randomDevice $saved
+    }
+    list $c [string match "no system random source*" $m] [expr {$::gk::bridge::token eq $before}]
+} {1 1 1}
+
+test bridge-file-private {
+    set p [gk::files::abs .gamekit/bridge]
+    set ref [gk::files::abs .gamekit/mode-probe]
+    gk::files::write .gamekit/mode-probe probe
+    file attributes $ref -permissions 0600
+    set same [expr {[file attributes $p -permissions] eq [file attributes $ref -permissions]}]
+    file delete $ref
+    set same
+} 1
+
+test bridge-busy-refuses {
+    set ::gk::bridge::busy 1
+    set c [catch {gk::bridge::call preview {text hi}} m]
+    set ::gk::bridge::busy 0
+    list $c $m
+} {1 {the window is busy with another call}}
+
+# A client that sends a header and no body: the window keeps running,
+# and the connection gets an error when its idle time is over.
+test bridge-stalled-client {
+    set ::gk::bridge::idle 200
+    lassign [split [string trim [gk::files::read .gamekit/bridge]] " "] port token
+    set s [socket 127.0.0.1 $port]
+    fconfigure $s -translation binary -buffering none -blocking 0
+    puts -nonewline $s "$token 1000000\n"
+    flush $s
+    after 50 {set ::gk::test::bridgeTick ticked}
+    vwait ::gk::test::bridgeTick
+    after 600 {set ::gk::test::bridgeTick done}
+    vwait ::gk::test::bridgeTick
+    set got [read $s]
+    close $s
+    set ::gk::bridge::idle 5000
+    string match "error *timed out*" $got
+} 1
+
+test bridge-bad-length {
+    lassign [split [string trim [gk::files::read .gamekit/bridge]] " "] port token
+    set s [socket 127.0.0.1 $port]
+    fconfigure $s -translation binary -buffering none -blocking 0
+    puts -nonewline $s "$token -1\n"
+    flush $s
+    after 200 {set ::gk::test::bridgeTick bad}
+    vwait ::gk::test::bridgeTick
+    set got [read $s]
+    close $s
+    string match "error *bad length*" $got
+} 1
+
+# The press of a game with a step that fails: the pad is released and the
+# game runs again, as it did before the press.
+test game-press-restores-pad {
+    set ::gk::play::kind c64
+    set ::gk::play::running 1
+    set ::gk::test::pressLog {}
+    rename gk::play::pause ::gk::test::savedPause
+    rename gk::play::resume ::gk::test::savedResume
+    rename gk::play::step ::gk::test::savedStep
+    try {
+        proc gk::play::pause {} {set ::gk::play::running 0; lappend ::gk::test::pressLog pause}
+        proc gk::play::resume {} {set ::gk::play::running 1; lappend ::gk::test::pressLog resume}
+        proc gk::play::step {n} {error "step failed"}
+        set err [catch {gk::bridge::call game {action press buttons "" frames 5}} m]
+        list $err $::gk::play::running [lindex $::gk::test::pressLog end]
+    } finally {
+        rename gk::play::pause ""
+        rename ::gk::test::savedPause gk::play::pause
+        rename gk::play::resume ""
+        rename ::gk::test::savedResume gk::play::resume
+        rename gk::play::step ""
+        rename ::gk::test::savedStep gk::play::step
+        set ::gk::play::kind ""
+    }
+} {1 1 resume}
+
+# A file of a kind that does not load is listed with its error.
+test mcp-project-broken-file {
+    gk::files::write sprites/broken-test.sprite "\{"
+    set a [gk::test::mcp::tool 12 project]
+    file delete [gk::files::abs sprites/broken-test.sprite]
+    list [dict exists $a result isError] [string match "*sprites/broken-test.sprite (cannot load:*" [gk::test::mcp::text $a]]
+} {0 1}
+
+test mcp-tools-call-no-name {
+    dict get [gk::test::mcp::call 13 tools/call] error code
+} -32602
+
+test mcp-tune-play-error {
+    gk::bridge::call tune {path music/play-error-test.tune action make mood happy}
+    rename gk::app::openFile ::gk::test::savedOpen
+    try {
+        proc gk::app::openFile {rel} {error "no editor"}
+        set err [catch {gk::bridge::call tune {path music/play-error-test.tune action play}} m]
+    } finally {
+        rename gk::app::openFile ""
+        rename ::gk::test::savedOpen gk::app::openFile
+        file delete [gk::files::abs music/play-error-test.tune]
+    }
+    list $err [string match "cannot open*" $m]
+} {1 1}
+
 catch {close $gk::test::mcp::ch}

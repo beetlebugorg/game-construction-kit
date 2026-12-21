@@ -97,7 +97,10 @@ proc gk::mcp::handle {line} {
         ping {reply $id "\{\}"}
         tools/list {reply $id [gk::mcp::toolsJson]}
         tools/call {
-            set name [dict get $m params name]
+            if {[catch {dict get $m params name} name]} {
+                replyError $id -32602 "invalid params: tools/call needs params.name"
+                return
+            }
             set a {}
             if {[dict exists $m params arguments]} {set a [dict get $m params arguments]}
             if {!$::gk::mcp::dev && $name in $::gk::mcp::devTools} {
