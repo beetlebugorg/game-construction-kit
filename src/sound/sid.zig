@@ -64,7 +64,9 @@ pub fn freqAt(p: Params, t: f64) f64 {
     var f = p.freq;
     if (p.freq_end > 0 and p.sweep_ms > 0) {
         const k = @min(t / p.sweep_ms, 1);
-        f = p.freq * std.math.pow(f64, p.freq_end / p.freq, k);
+        // A frequency of 0 or less has no ratio: the base is at least 1 Hz.
+        const f0 = @max(p.freq, 1);
+        f = f0 * std.math.pow(f64, p.freq_end / f0, k);
     }
     if (p.vibrato_hz > 0 and p.vibrato_cents != 0) {
         const c = p.vibrato_cents * @sin(2 * std.math.pi * p.vibrato_hz * t / 1000);
@@ -267,4 +269,13 @@ test "sweep" {
     const p: Params = .{ .freq = 1000, .freq_end = 250, .sweep_ms = 100 };
     try std.testing.expectApproxEqAbs(@as(f64, 500), freqAt(p, 50), 0.01);
     try std.testing.expectApproxEqAbs(@as(f64, 250), freqAt(p, 500), 0.01);
+}
+
+test "sweep from a frequency of zero or less stays finite" {
+    for ([_]f64{ 0, -1 }) |f| {
+        const p: Params = .{ .freq = f, .freq_end = 500, .sweep_ms = 100 };
+        const v = freqAt(p, 50);
+        try std.testing.expect(std.math.isFinite(v));
+        try std.testing.expect(v >= 1 and v <= 3995);
+    }
 }
