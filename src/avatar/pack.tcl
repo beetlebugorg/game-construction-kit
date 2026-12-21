@@ -77,6 +77,9 @@ proc gk::avatar::check {p} {
     } else {
         lassign [dict get $p mouth anchor] ax ay
         dict for {shape g} [dict get $p mouth shapes] {
+            if {![regexp {^[a-zA-Z0-9_-]+$} $shape]} {
+                lappend out "the mouth shape \"$shape\" has a name that is not a plain file name"
+            }
             set mw [string length [lindex $g 0]]
             set mh [llength $g]
             if {!$mw || !$mh} {

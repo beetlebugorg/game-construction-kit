@@ -63,6 +63,16 @@ test avatar-round-trip {
     list $same [dict get $q mouth anchor] [llength [dict get $q states thinking frames]]
 } {1 {6 10} 8}
 
+test avatar-save-bad-shape-keeps-files {
+    set p [gk::avatar::load [gk::files::asset bit]]
+    set dir [file join [gk::test::tempdir] badshape]
+    gk::avatar::save $p $dir
+    set before [glob -directory $dir *.png]
+    dict set p mouth shapes x/y [dict get $p mouth shapes open]
+    catch {gk::avatar::save $p $dir} m
+    list [string match "*plain file name*" $m] [expr {[glob -directory $dir *.png] eq $before}]
+} {1 1}
+
 # Bit changes itself through the MCP tools: a hat on each frame, a new
 # color, a refused change, the undo of a change, and the reset.
 test avatar-tool-hat {
