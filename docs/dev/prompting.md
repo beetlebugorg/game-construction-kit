@@ -14,7 +14,7 @@ The prompt has three parts:
 
 The file `assets/agent/system.md` is installed with the assets (`share/gamekit/agent/system.md`). Its first line has a version number. gamekit adds it to the system prompt of Claude Code with `--append-system-prompt-file`.
 
-Why append, and not `--system-prompt`: the prompt of Claude Code has the rules of its tools (how to read a file before an edit, how an edit fails), and the agent edits the asset files with those tools. A replaced prompt saves about 1,200 tokens and loses those rules. Our file comes after them, so it can narrow them: no shell, no web, no files outside the project.
+Why append rather than replace with `--system-prompt`: the prompt of Claude Code has the rules of its tools (how to read a file before an edit, how an edit fails), and the agent edits the asset files with those tools. A replaced prompt saves about 2,700 tokens (9,000 minus 6,300 in the table below) and loses those rules. Our file comes after them, so it can narrow them: no shell, no web, no files outside the project.
 
 Claude Code keeps the system prompt of the first turn of a session (`--system-prompt-snapshot`, on by default), also when a later run gives a new file. So `.gamekit/session` has the id of the session and the version of the prompt (`SESSION-ID VERSION`), and gamekit resumes only a session with the version of the file now. A new version starts a new session.
 
@@ -50,7 +50,7 @@ claude -p --input-format stream-json --output-format stream-json --verbose
 | `--disable-slash-commands` | No skills of the user. |
 | `--exclude-dynamic-system-prompt-sections` | The folder and the machine go into the first message, so the system prompt is the same text in each project, for the cache. |
 
-The context of the first turn, measured with `claude -p` 2.1.353 on the demo project:
+The context of the first turn, measured with `claude -p` 2.1.353 on the demo project, for the flags of each row:
 
 | Flags | Tokens of context | Cost of the first turn |
 |---|---|---|
@@ -77,7 +77,7 @@ make this longer
 - **The words**: as the speech recognizer gave them, or as the person typed them.
 - After a new session for a long context, a fourth line before the words: `[before: the person said "..."; you said "..."]`, with the last four requests and answers.
 
-The state is in the message and not in the system prompt, so the system prompt stays in the cache. The message is small: about 60 tokens.
+The state is in the message and not in the system prompt, so the system prompt stays in the cache. The message is small: about 60 tokens (an estimate; no command measured it).
 
 ## Tool descriptions and errors
 
@@ -89,7 +89,7 @@ The tool `detail` sets the detail level; the next state line shows it. The tool 
 
 - A session for each project: `.gamekit/session` is in the folder of the project, so a new project starts a new session.
 - Each turn is small: the message has three lines, and the selection is text of one line.
-- A long session starts again: `result` gives the tokens of the turn (`usage`), and past 60,000 tokens of context (`gk::agent::limit`) the next request starts a new session with the recap line. The auto-compact of Claude Code starts later (at least 100,000 tokens) and costs a turn of summary.
+- A long session starts again: `result` gives the tokens of the turn (`usage`), and past 60,000 tokens of context (`gk::agent::limit`) the next request starts a new session with the recap line. The auto-compact of Claude Code starts later (at least 100,000 tokens, a figure of Claude Code that this repository does not check) and costs a turn of summary.
 
 ## Settings for each person
 
@@ -115,7 +115,7 @@ Each part of the window also works with the voice or with big buttons, and the c
 ./dev eval prompts -real teen    # one file, or the name of a case
 ```
 
-Each case runs in a headless gamekit window on a new demo project, through `gk::talk::request`, the same code as the voice. The fake run checks the flags and the three lines of each message. The real run checks the tools, and the answer: short (at most 35 words; 45 for an expert, a detail level above simple, or a call of `detail`), no markdown, file name, link, or emoji, and the kind of the case (a number for an expert, a question for a vague request, a kind pointer to someone for a worry, no repeat of a name). The checks of the answer are rules of text and no judge: a failed case is a line to read, not proof of a bad answer.
+Each case runs in a headless gamekit window on a new demo project, through `gk::talk::request`, the same code as the voice. The fake run checks the flags and the three lines of each message. The real run checks the tools, and the answer: short (at most 35 words; 45 for an expert, a detail level above simple, or a call of `detail`), no markdown, file name, link, or emoji, and the kind of the case (a number for an expert, a question for a vague request, a kind pointer to someone for a worry, no repeat of a name). The checks of the answer are rules of text and no judge: a failed case is a line to read. It does not prove a bad answer.
 
 ### Scores
 
