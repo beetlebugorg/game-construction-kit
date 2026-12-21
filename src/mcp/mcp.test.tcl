@@ -228,4 +228,29 @@ test mcp-tune-play-error {
     list $err [string match "cannot open*" $m]
 } {1 1}
 
+# A level change that adds a problem is refused, and the file keeps
+# its text. A place with no kind, or a kind that is no thing, is an error.
+test mcp-level-refuses-bad-change {
+    set rel [lindex [gk::files::assets level] 0]
+    set before [gk::files::read $rel]
+    set e1 [catch {gk::bridge::call level [list path $rel action fill args "x 0 y 0 key zzzz"]} m1]
+    set e2 [catch {gk::bridge::call level [list path $rel action place args "x 0 y 0"]} m2]
+    set e3 [catch {gk::bridge::call level [list path $rel action place args "x 0 y 0 kind item"]} m3]
+    list $e1 [expr {[gk::files::read $rel] eq $before}] $e2 [string match "*a thing needs a kind*" $m2] $e3 [string match "*kinds are*" $m3]
+} {1 1 1 1 1 1}
+
+# A resize with args that have no w or h is an error, not a silent no-op.
+test mcp-resize-args-dict {
+    set rel [lindex [gk::files::assets level] 0]
+    set before [gk::files::read $rel]
+    set e [catch {gk::bridge::call level [list path $rel action resize args "{w 60}"]} m]
+    list $e [string match "args is a dict like*" $m] [expr {[gk::files::read $rel] eq $before}]
+} {1 1 1}
+
+# Bad fields of voice set are an error with the form of the dict.
+test mcp-voice-fields-dict {
+    set e [catch {gk::bridge::call voice [list action set fields "{pitch 2 speed 1.5}"]} m]
+    list $e [string match "fields is a dict like*" $m]
+} {1 1}
+
 catch {close $gk::test::mcp::ch}

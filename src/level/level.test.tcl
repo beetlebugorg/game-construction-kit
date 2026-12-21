@@ -139,7 +139,7 @@ test level-tool-here {
     gk::app::openFile levels/garden-1.level
     gk::leveled::selectCell 10 4
     set n0 [llength [dict get [gk::level::load levels/garden-1.level] objects]]
-    gk::tools::level {path levels/garden-1.level action place args {kind item type coin n 3}}
+    gk::tools::level {path levels/garden-1.level action place args {kind coin n 3}}
     set objs [dict get [gk::level::load levels/garden-1.level] objects]
     set r [list [expr {[llength $objs] - $n0}] [dict get [lindex $objs end] y]]
     gk::undo::oops

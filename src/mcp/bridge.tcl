@@ -319,6 +319,7 @@ proc gk::tools::game {a} {
 # and says what it would take away.
 proc gk::tools::resizeLevel {rel d f} {
     set g {{k {default ""}} {upvar 1 f f; expr {[dict exists $f $k] ? [dict get $f $k] : $default}}}
+    if {[llength $f] && ![dict exists $f w] && ![dict exists $f h]} {error "args is a dict like: w 60 h 14"}
     set w [apply $g w [dict get $d width]]
     set h [apply $g h [dict get $d height]]
     lassign [gk::level::resize $d $w $h [apply $g left 0] [apply $g top 0]] new dropped
@@ -414,6 +415,9 @@ proc gk::tools::level {a} {
     set x [dict get $f x]
     set y [dict get $f y]
     set g {{k {default ""}} {upvar 1 f f; expr {[dict exists $f $k] ? [dict get $f $k] : $default}}}
+    # The problems of the level before the change: a change that adds
+    # a problem is not saved.
+    set before [gk::level::check $d]
     switch [arg $a action] {
         fill {set d [gk::level::fill $d $layer $x $y [apply $g key]]}
         line {set d [gk::level::line $d $layer $x $y [apply $g x1 $x] [apply $g y1 $y] [apply $g key]]}
@@ -434,7 +438,11 @@ proc gk::tools::level {a} {
             if {!$n} {error "no tile '$from' on the layer $layer"}
             dict set d layers $layer $rows
         }
-        place {set d [gk::level::place $d [apply $g kind item] [apply $g type] [apply $g n 1] $x $y [apply $g props]]}
+        place {
+            set kind [apply $g kind ""]
+            if {$kind ni [gk::things::kinds]} {error "a thing needs a kind: the kinds are [join [gk::things::kinds] {, }]"}
+            set d [gk::level::place $d $kind [apply $g type] [apply $g n 1] $x $y [apply $g props]]
+        }
         colors {
             if {[gk::sprite::target [gk::level::tileset $d]] ne "nes"} {error "Only NES levels have color sets. This level is for the C64."}
             set set [apply $g set 1]
@@ -447,6 +455,9 @@ proc gk::tools::level {a} {
         }
         default {error "bad action \"[arg $a action]\": must be fill, line, box, paste, place, colors, maze, replace, resize, set, select, move, or delete"}
     }
+    set fresh {}
+    foreach pr [gk::level::check $d] {if {$pr ni $before} {lappend fresh $pr}}
+    if {[llength $fresh]} {error "no change saved: [join $fresh {; }]"}
     gk::undo::checkpoint
     gk::level::save $rel $d
     gk::undo::checkpoint
@@ -500,6 +511,7 @@ proc gk::tools::voice {a} {
     switch [arg $a action] {
         get {return [list [list text "voice: [gk::voice::bit::get]\nvoices of this computer: [gk::voice::bit::voices]"]]}
         set - reset {
+            if {[arg $a action] eq "set" && [catch {dict size [arg $a fields]}]} {error "fields is a dict like: pitch 2 speed 1.5"}
             gk::undo::checkpoint
             set v [gk::voice::bit::change [expr {[arg $a action] eq "reset" ? {} : [arg $a fields]}]]
             gk::undo::checkpoint
