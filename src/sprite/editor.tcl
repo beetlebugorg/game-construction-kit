@@ -38,6 +38,8 @@ namespace eval gk::sprited {
     variable timer ""
     variable playing 0
     variable fps 8
+    # The text of the Speed label: the speed of the sprite, in words.
+    variable speedText ""
 }
 
 proc gk::sprited::build {w} {
@@ -48,7 +50,7 @@ proc gk::sprited::build {w} {
     bind $w.side.list <<ListboxSelect>> gk::sprited::pick
     ttk::menubutton $w.side.new -text "New" -menu $w.side.new.m
     menu $w.side.new.m -tearoff 0
-    foreach {label fmt} {"C64 multicolor sprite" c64multi "C64 hires sprite" c64hires "NES sprite" nes "Tile set" tiles "C64 character set" chars} {
+    foreach {label fmt} {"Monster or hero (8 colors)" c64multi "Simple picture (1 color)" c64hires "NES monster or hero" nes "Tile pictures for a world" tiles "Letters and numbers" chars} {
         $w.side.new.m add command -label $label -command [list gk::sprited::create $fmt]
     }
     pack $w.side.new -side bottom -fill x -padx 4 -pady 4
@@ -58,12 +60,12 @@ proc gk::sprited::build {w} {
     ttk::frame $w.main.bar
     ttk::label $w.main.bar.name -text "" -font [gk::theme::font bold]
     ttk::frame $w.main.bar2
-    ttk::button $w.main.bar2.prev -text "<" -width 2 -command {gk::sprited::step -1}
+    ttk::button $w.main.bar2.prev -text "Back" -command {gk::sprited::step -1}
     ttk::label $w.main.bar2.frame -text "" -anchor center
-    ttk::button $w.main.bar2.next -text ">" -width 2 -command {gk::sprited::step 1}
-    ttk::button $w.main.bar2.add -text "Add" -command gk::sprited::addFrame
-    ttk::button $w.main.bar2.dup -text "Copy" -command {gk::sprited::addFrame 1}
-    ttk::button $w.main.bar2.del -text "Delete" -command gk::sprited::deleteFrame
+    ttk::button $w.main.bar2.next -text "Next" -command {gk::sprited::step 1}
+    ttk::button $w.main.bar2.add -text "+ New picture" -command gk::sprited::addFrame
+    ttk::button $w.main.bar2.dup -text "Copy picture" -command {gk::sprited::addFrame 1}
+    ttk::button $w.main.bar2.del -text "Delete picture" -command gk::sprited::deleteFrame
     pack $w.main.bar.name -side left -padx {0 12}
     foreach b {prev frame next add dup del} {pack $w.main.bar2.$b -side left -padx 1}
 
@@ -76,25 +78,30 @@ proc gk::sprited::build {w} {
     ttk::radiobutton $w.main.body.tb.c.f.mode.select -text Select -value select -variable gk::sprited::tool
     pack $w.main.body.tb.c.f.mode.paint $w.main.body.tb.c.f.mode.select -side left -padx 4
     ttk::label $w.main.body.tb.c.f.mode.zl -text "Zoom"
-    ttk::button $w.main.body.tb.c.f.mode.zin -text "+" -width 2 -command {gk::sprited::zoomBy 2}
-    ttk::button $w.main.body.tb.c.f.mode.zout -text "-" -width 2 -command {gk::sprited::zoomBy 0.5}
+    ttk::button $w.main.body.tb.c.f.mode.zin -text "Bigger" -command {gk::sprited::zoomBy 2}
+    ttk::button $w.main.body.tb.c.f.mode.zout -text "Smaller" -command {gk::sprited::zoomBy 0.5}
     pack $w.main.body.tb.c.f.mode.zin $w.main.body.tb.c.f.mode.zout -side right -padx 1
     pack $w.main.body.tb.c.f.mode.zl -side right -padx {12 4}
     canvas $w.main.body.tb.c.f.sw -width 200 -height 70 -highlightthickness 0 -background [gk::theme::color canvas]
-    ttk::label $w.main.body.tb.c.f.help -text "Click an index, then a color:" -font [gk::theme::font small]
+    ttk::label $w.main.body.tb.c.f.help -text "1. Click a box.  2. Click a color." -font [gk::theme::font body]
     canvas $w.main.body.tb.c.f.pal -width 200 -height 120 -highlightthickness 0 -background [gk::theme::color canvas]
-    ttk::label $w.main.body.tb.c.f.problems -text "" -wraplength 200 -justify left -font [gk::theme::font small]
+    ttk::label $w.main.body.tb.c.f.hint -text "Click a box to paint it. Try Play to see it move." -wraplength 200 -justify left -font [gk::theme::font body]
+    ttk::label $w.main.body.tb.c.f.problems -text "" -wraplength 200 -justify left -font [gk::theme::font body]
     pack $w.main.body.tb.c.f.mode $w.main.body.tb.c.f.sw $w.main.body.tb.c.f.help $w.main.body.tb.c.f.pal -side top -anchor w -pady 2
+    pack $w.main.body.tb.c.f.hint -side top -anchor w -pady 2
     pack $w.main.body.tb.c.f.problems -side top -anchor w -pady 8 -fill x
     ttk::frame $w.main.body.tb.c.f.anim
-    image create photo gk_sprite_preview -width 96 -height 96
+    image create photo gk_sprite_backdrop -width 192 -height 192
+    makeBackdrop
+    image create photo gk_sprite_preview -width 192 -height 192
     ttk::label $w.main.body.tb.c.f.anim.img -image gk_sprite_preview
     ttk::button $w.main.body.tb.c.f.anim.play -text "Play" -style Big.TButton -command gk::sprited::togglePlay
-    ttk::label $w.main.body.tb.c.f.anim.sl -text "Speed"
     ttk::spinbox $w.main.body.tb.c.f.anim.fps -from 1 -to 30 -width 4 -textvariable gk::sprited::fps -command gk::sprited::setFps
     bind $w.main.body.tb.c.f.anim.fps <Return> gk::sprited::setFps
-    grid $w.main.body.tb.c.f.anim.img - - -sticky w
-    grid $w.main.body.tb.c.f.anim.play $w.main.body.tb.c.f.anim.sl $w.main.body.tb.c.f.anim.fps -sticky w -padx 2 -pady 4
+    ttk::label $w.main.body.tb.c.f.anim.sl -textvariable gk::sprited::speedText
+    grid $w.main.body.tb.c.f.anim.img - -sticky w
+    grid $w.main.body.tb.c.f.anim.play $w.main.body.tb.c.f.anim.fps -sticky w -padx 2 -pady 4
+    grid $w.main.body.tb.c.f.anim.sl - -sticky w -padx 2
     pack $w.main.body.tb.c.f.anim -side top -anchor w -pady 8
     pack $w.main.body.tb -side right -fill y -padx 8
     pack $w.main.body.c -side left -fill both -expand 1
@@ -103,6 +110,8 @@ proc gk::sprited::build {w} {
     pack $w.main.bar -side top -fill x -padx 6 -pady {6 2}
     pack $w.main.bar2 -side top -fill x -padx 6 -pady {0 6}
     pack $w.main.strip -side bottom -fill x -padx 6 -pady 6
+    ttk::label $w.main.stripl -text "Pictures that make the movie" -font [gk::theme::font body]
+    pack $w.main.stripl -side bottom -anchor w -padx 6
     pack $w.main.body -side top -fill both -expand 1 -padx 6
 
     pack $w.side -side left -fill y
@@ -151,6 +160,7 @@ proc gk::sprited::open {rel {frame 0}} {
     set problems [gk::sprite::check $d]
     set ::gk::sprited::fps [expr {[dict exists $d fps] ? [dict get $d fps] : 8}]
     set ::gk::sprited::anim 0
+    setSpeedText
     refreshList
     variable fit 1
     fitZoom
@@ -271,14 +281,16 @@ proc gk::sprited::draw {} {
     markSelection
     set n [llength [gk::sprite::frames $d]]
     set kind [expr {[dict exists $d tiles] ? "tile" : "frame"}]
-    $w.main.bar2.frame configure -text "$kind $frame of $n"
+    set word [expr {$kind eq "tile" ? "Tile" : "Picture"}]
+    $w.main.bar2.frame configure -text "$word [expr {$frame + 1}] of $n"
     set label "$path  [expr {[dict exists $d tiles] ? "tiles [dict get $d target]" : [dict get $d format]}]"
     if {[dict exists $d tiles]} {
         set t [lindex [dict get $d tiles] $frame]
         append label "  key [dict get $t key] [dict get $t name][expr {[dict get $t solid] ? " solid" : ""}]"
     }
     $w.main.bar.name configure -text $label
-    $w.main.body.tb.c.f.problems configure -text [expr {[llength $problems] ? "Problems:\n[join [lrange $problems 0 5] \n]" : "No problems."}]
+    $w.main.body.tb.c.f.problems configure -text [expr {[llength $problems] ? "Oops, look here:\n[join [lrange $problems 0 5] \n]" : "Looks good!"}]
+    $w.main.body.tb.c.f.hint configure -text [expr {[isEmpty] ? "Click a box to paint it. Try Play to see it move." : ""}]
     drawSwatches
     drawPalette
     drawStrip
@@ -307,8 +319,49 @@ proc gk::sprited::drawSwatches {} {
     for {set i 0} {$i < [llength $names]} {incr i} {
         set x [expr {4 + $i * 48}]
         $c create rectangle $x 4 [expr {$x + 40}] 40 -fill [lindex $colors $i] -outline [expr {$i == $index ? [gk::theme::color select] : [gk::theme::color grid]}] -width [expr {$i == $index ? 3 : 1}]
-        $c create text [expr {$x + 20}] 52 -text [lindex [lindex $names $i] 0] -fill [gk::theme::color text] -font [gk::theme::font small]
     }
+    # The name of the selected index: the names are too long for a box.
+    $c create text 4 52 -text "Color: [plainName [lindex $names $index]]" -anchor nw -fill [gk::theme::color text] -font [gk::theme::font small]
+}
+
+# The name of a color index, in words a child reads. The
+# file keeps the model name of the index (gk::sprite::indexNames).
+proc gk::sprited::plainName {key} {
+    switch -- $key {
+        bg {return "Background"}
+        mc1 {return "Shared 1"}
+        mc2 {return "Shared 2"}
+        sprite {return "Sprite color"}
+        {color RAM} {return "Character color"}
+    }
+    return [lindex $key 0]
+}
+
+# True while every pixel of the sprite is index 0.
+proc gk::sprited::isEmpty {} {
+    variable d
+    foreach f [gk::sprite::frames $d] {
+        foreach row $f {
+            if {[string trim $row {0.}] ne ""} {return 0}
+        }
+    }
+    return 1
+}
+
+# The checkered backdrop of the preview: 8 pixel squares of the canvas
+# and panel colors, drawn once.
+proc gk::sprited::makeBackdrop {} {
+    set a [gk::theme::color canvas]
+    set b [gk::theme::color panel]
+    set rows {}
+    for {set y 0} {$y < 192} {incr y} {
+        set line {}
+        for {set x 0} {$x < 192} {incr x} {
+            lappend line [expr {((($x / 8) + ($y / 8)) % 2) ? $a : $b}]
+        }
+        lappend rows $line
+    }
+    gk_sprite_backdrop put $rows
 }
 
 # The color numbers of the palette grid of the target.
@@ -357,7 +410,7 @@ proc gk::sprited::drawStrip {} {
         $img put [scaled $f [gk::sprite::colors $d $i] $s $wide]
         $c create image $x 8 -image $img -anchor nw -tags [list frame f$i]
         if {$i == $frame} {
-            $c create rectangle [expr {$x - 3}] 5 [expr {$x + $fw * $s + 2}] [expr {11 + $fh * $s}] -outline [gk::theme::color select] -width 2
+            $c create rectangle [expr {$x - 3}] 5 [expr {$x + $fw * $s + 2}] [expr {11 + $fh * $s}] -outline [gk::theme::color select] -width 3
         }
         incr x [expr {$fw * $s + 12}]
         incr i
@@ -445,6 +498,7 @@ proc gk::sprited::paintAt {px py} {
     lset frames $frame [gk::sprite::setPixel $f $px $py $index]
     set d [gk::sprite::withFrames $d $frames]
     set dirty 1
+    $w.main.body.tb.c.f.hint configure -text ""
     $w.main.body.c itemconfigure p$px,$py -fill [lindex [gk::sprite::colors $d $::gk::sprited::frame] $index]
 }
 
@@ -563,7 +617,7 @@ proc gk::sprited::paletteClick {x y} {
         # The color RAM of a multicolor character: 0 to 7 only.
         if {$n > 7} {
             variable w
-            $w.main.body.tb.c.f.problems configure -text "A multicolor character can use only the first 8 colors (0 to 7) for its own color."
+            $w.main.body.tb.c.f.problems configure -text "Only colors 0 to 7 can be the sprite's own color."
             return
         }
         variable frame
@@ -625,15 +679,27 @@ proc gk::sprited::tick {} {
 proc gk::sprited::showPreview {} {
     variable d
     variable anim
-    if {![dict exists $d frames]} {gk_sprite_preview blank; return}
+    if {![dict exists $d frames]} {gk_sprite_preview copy gk_sprite_backdrop; return}
     set frames [gk::sprite::frames $d]
     set f [lindex $frames [expr {$anim % max(1, [llength $frames])}]]
     set wide [gk::sprite::wide $d]
     set fw [expr {[string length [lindex $f 0]] * $wide}]
-    set s [expr {max(1, 96 / max([llength $f], $fw, 1))}]
-    gk_sprite_preview blank
-    gk_sprite_preview configure -width [expr {$fw * $s}] -height [expr {[llength $f] * $s}]
-    gk_sprite_preview put [scaled $f [gk::sprite::colors $d [expr {$anim % max(1, [llength $frames])}]] $s $wide]
+    # The picture is as big as fits in 192 pixels, in whole pixels, and
+    # it is centered on the checkered backdrop.
+    set s [expr {max(1, 192 / max([llength $f], $fw, 1))}]
+    set x0 [expr {(192 - $fw * $s) / 2}]
+    set y0 [expr {(192 - [llength $f] * $s) / 2}]
+    gk_sprite_preview copy gk_sprite_backdrop
+    gk_sprite_preview put [scaled $f [gk::sprite::colors $d [expr {$anim % max(1, [llength $frames])}]] $s $wide] -to $x0 $y0
+}
+
+# The Speed label reads the speed of the sprite.
+proc gk::sprited::setSpeedText {} {
+    variable d
+    variable fps
+    variable speedText
+    set n [expr {[dict exists $d fps] ? [dict get $d fps] : $fps}]
+    set speedText "Speed: $n pictures a second"
 }
 
 # The speed of the Speed box goes in the file.
@@ -642,9 +708,11 @@ proc gk::sprited::setFps {} {
     variable fps
     if {![string is integer -strict $fps] || $fps < 1 || $fps > 30} {
         set fps [expr {[dict exists $d fps] ? [dict get $d fps] : 8}]
+        setSpeedText
         return
     }
     if {![dict exists $d frames]} return
     dict set d fps $fps
+    setSpeedText
     save
 }

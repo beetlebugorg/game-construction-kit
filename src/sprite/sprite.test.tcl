@@ -150,7 +150,37 @@ test sprite-preview {
     set gk::sprited::fps 99
     gk::sprited::setFps
     list $a0 $a1 $p $fps $gk::sprited::fps [image width gk_sprite_preview]
-} {0 1 1 12 12 96}
+} {0 1 1 12 12 192}
+
+# The words of the editor: the swatches show the plain names of the
+# indexes, the frame label counts from 1, and the Speed label reads the
+# speed of the sprite.
+test sprited-plain-names {
+    list [gk::sprited::plainName bg] [gk::sprited::plainName mc1] [gk::sprited::plainName sprite] \
+        [gk::sprited::plainName mc2] [gk::sprited::plainName {color RAM}] [gk::sprited::plainName {0 (transparent)}]
+} {Background {Shared 1} {Sprite color} {Shared 2} {Character color} 0}
+
+test sprited-picture-label {
+    gk::sprited::open sprites/moth.sprite 1
+    set ::gk::sprited::frame 0
+    gk::sprited::draw
+    $gk::sprited::w.main.bar2.frame cget -text
+} {Picture 1 of 2}
+
+test sprited-speed-label {
+    gk::sprited::open sprites/moth.sprite
+    set gk::sprited::fps 12
+    gk::sprited::setFps
+    set gk::sprited::speedText
+} {Speed: 12 pictures a second}
+
+# The first-use hint is for an empty sprite only.
+test sprited-empty {
+    set ::gk::sprited::d [gk::sprite::new c64multi]
+    set a [gk::sprited::isEmpty]
+    gk::sprited::open sprites/moth.sprite
+    list $a [gk::sprited::isEmpty]
+} {1 0}
 
 # A C64 character set: 4 x 8 multicolor characters, 3 shared colors,
 # and the color RAM of each character (0 to 7).
@@ -198,7 +228,7 @@ test chars-editor {
     set msg [$gk::sprited::w.main.body.tb.c.f.problems cget -text]
     file delete [gk::files::abs $rel]
     list [string match tilesets/new-*.tiles $rel] $c1 $c2 $msg
-} {1 5 5 {A multicolor character can use only the first 8 colors (0 to 7) for its own color.}}
+} {1 5 5 {Only colors 0 to 7 can be the sprite's own color.}}
 
 # A level drawn from a character set exports the characters, the
 # screen codes, and the color RAM of each character with bit 3 set.
