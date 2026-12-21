@@ -8,7 +8,6 @@ The Levels tab shows a level as the game draws it: the tiles of each layer from 
 
 - `side`: a side scroller. The map is wide, with layers from the back to the front, and objects: the spawn point, enemies, items, moving platforms, doors, and triggers.
 - `topdown`: a grid of rooms, as in a game of rooms and screens. The map is a whole number of rooms. The dashed lines show the rooms, and the arrows show the exits of the `links`.
-
 - `firstperson`: a maze seen from the inside. The map is a grid of walls, and a 3D view beside it shows the maze as the player sees it ([First person](#first-person)).
 
 ![A top-down level of four rooms, in the dark scheme, with a selected key](images/rooms-dark.png)
@@ -43,9 +42,9 @@ An enemy or a platform that moves shows its trip on the map: a dashed line with 
 
 ## Several objects at once
 
-With the Select tool, drag a box over the map: the objects in the box are the selection, each with a black and white mark. Shift and a click adds an object to the group, or takes it away. Bit picks a group by words: "all the coins", "the enemies".
+With the Select tool, drag a box over the map: the objects in the box are the selection, each with a black and white mark. Shift and a click adds an object to the group, or removes it from the group. Bit picks a group by words: "all the coins", "the enemies".
 
-The row under the map has big buttons for the selection, one object or a group: Left, Right, Up, and Down move it a cell, and Delete takes it away. A group of one kind also shows its settings; a setting whose values differ says "mixed". Bit does the same by voice: "move them up", "take away all the coins", "make the enemies faster". A group stays inside the map: when one object reaches the edge, the whole group stops.
+The row under the map has big buttons for the selection, one object or a group: Left, Right, Up, and Down move it a cell, and Delete removes it. A group of one kind also shows its settings. A setting whose values differ shows "mixed". Bit does the same by voice: "move them up", "take away all the coins", "make the enemies faster". The group is kept inside the map: when one object reaches the edge, the whole group stops.
 
 ![Two objects picked with a drag box](images/group-light.png)
 
@@ -66,17 +65,17 @@ You can ask Bit too: click a cell, then say "put 3 coins here" or "fill this wit
 
 ## Colors of an NES level
 
-The NES has 4 color sets for the background, and each square of 2 x 2 tiles uses one of them. All 4 tiles of a square change together, and color 0 is the same in every set: that is the rule of the NES hardware (its attribute table).
+The NES has 4 color sets for the background, and each square of 2 x 2 tiles uses one of them. All 4 tiles of a square change together, because the attribute table of the NES gives each square one set. Color 0 is the same in every set, because the hardware reads it from one address, $3F00.
 
-Click a set in the row under the map: Set 1, Set 2, Set 3, or Set 4. The Colors tool turns on. Click or drag on the map, and each square under the pointer takes that set. With Colors on, the map shows the squares and the number of the set of each one, in white on black. You can ask Bit too: click a part, then say "make this part blue".
+Click a set in the row under the map: Set 1, Set 2, Set 3, or Set 4. The Colors tool turns on. Click or drag on the map, and each square under the pointer uses that set. With Colors on, the map shows the squares and the number of the set of each one, in white on black. You can ask Bit too: click a part, then say "make this part blue".
 
 ![The Levels tab with the Colors tool on an NES level: the squares of 2 x 2 tiles and the number of the set of each](images/colors-light.png)
 
 ## The size of a level
 
-Drag a black and white square at the right edge, the bottom edge, or the corner of the map. The edge goes to the cell under the pointer. New cells are empty. When the map gets smaller, the drag stops at the last thing on the map, so nothing falls off, and the text under the map says so. A topdown level grows and shrinks by whole rooms.
+Drag a black and white square at the right edge, the bottom edge, or the corner of the map. The edge goes to the cell under the pointer. New cells are empty. When the map gets smaller, the drag stops at the last thing on the map, so that no object or tile falls off, and the text under the map gives the reason. A topdown level grows and shrinks by whole rooms.
 
-You can ask Bit too: "make the level longer". If a smaller level would take away things or exits, Bit tells you which ones and asks first. Bit uses the tool `level` of the MCP server, and each change is one undo step.
+You can ask Bit too: "make the level longer". If a smaller level removes objects or exits, Bit names them and asks first. Bit uses the tool `level` of the MCP server, and each change is one undo step.
 
 ## First person
 
@@ -86,5 +85,5 @@ The 3D view beside the map shows the maze from the camera. Click it, then walk w
 
 ![The Star Maze demo with its map and its 3D view](images/maze-light.png)
 
-Bit makes a maze ("make a maze"), puts doors and keys ("put a door here"), and changes the walls ("make the walls red bricks"): the level tool actions `maze`, `place`, and `replace` ([mcp.md](mcp.md)). The New menu of the list has First person, a room of 16 x 16 with walls around and a start.
+Bit makes a maze ("make a maze"), puts doors and keys ("put a door here"), and changes the walls ("make the walls red bricks"): the level tool actions `maze`, `place`, and `replace` ([mcp.md](mcp.md)). The New menu of the list has First person, a map of 16 x 16 tiles with walls around and a start.
 
