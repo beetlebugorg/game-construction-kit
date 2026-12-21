@@ -105,7 +105,7 @@ proc gk::game::run {what} {
             return $text
         }
         c64,export {
-            set text "Wrote [join [gk::c64::export] {, }]. Build puts these files before game.tcl in the .prg file."
+            set text "Wrote [join [gk::c64::export] {, }]. Build puts the sprites, levels, tunes, and sounds before game.tcl with no paste: these files are for reading."
             foreach n $::gk::c64::notes {append text "\n$n"}
             return $text
         }

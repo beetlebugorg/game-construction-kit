@@ -1,0 +1,1 @@
+- **C64 library.** The C64 build puts the sprites, the levels, the tunes, and the sound effects of the project before game.tcl, so a game calls their procs with no paste. A part that game.tcl already defines is left out, so a game with the old paste still builds. The first person levels of one project take their sprite frames one after another, after the frames of the sprites.

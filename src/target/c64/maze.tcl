@@ -50,12 +50,16 @@ proc gk::c64::dataLines {addr bytes} {
     return $out
 }
 
-# The text of the export of the first person level REL.
-proc gk::c64::exportMaze {rel} {
+# The text of the export of the first person level REL. Its sprite frames
+# start at frame BASE, after the frames of the other sprites of the
+# library: frame F is at $C000 + 64 * F, and the pointer of the frame is F.
+# `mazeFrames` gets the number of frames of the level.
+proc gk::c64::exportMaze {rel {base 0}} {
+    variable mazeFrames 0
     set d [gk::level::load $rel]
     set ts [gk::level::tileset $d]
     set name [file rootname [file tail $rel]]
-    if {![gk::sprite::chars $ts]} {error "the level $name has no C64 character set: its tile set needs mode chars"}
+    if {![gk::sprite::chars $ts]} {error "the tile set of level $name has no pictures for the C64: pick a tile set with the C64 characters"}
     set w [dict get $d width]
     set h [dict get $d height]
     if {$w > 16 || $h > 16} {error "the level $name is $w x $h cells: the C64 first person view takes at most 16 x 16"}
@@ -108,7 +112,11 @@ proc gk::c64::exportMaze {rel} {
             lappend map $code
         }
     }
-    set things [mazeThings $d]
+    set things [mazeThings $d $base]
+    if {$base + [dict get $things frames] > 16} {
+        error "the level $name needs [dict get $things frames] sprite frames after frame $base: the C64 has 16 frames at \$C000 in all"
+    }
+    set mazeFrames [dict get $things frames]
     foreach {x y code} [dict get $things doors] {
         if {$x < 16 && $y < 16} {lset map [expr {$y * 16 + $x}] $code}
     }

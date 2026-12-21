@@ -188,11 +188,10 @@ test c64-vice-maze {
         gk::test::calibrate
         set dir [gk::test::project maze]
         gk::test::in $dir {
-            set text [gk::c64::exportMaze levels/maze.level]
             set ts [gk::level::tileset [gk::level::load levels/maze.level]]
             lassign [lmap n [dict get $ts palette] {gk::sprite::num $n}] bg mc1
             set walls [lmap t [dict get $ts tiles] {expr {[gk::sprite::num [dict get $t color]] & 7}}]
-            gk::test::boot "$text\nlevel_maze_show\nset n 0\nwhile {1} {\n    if {\[level_maze_step\]} {level_maze_frame; incr n; ztcl::board::poke 2 \$n}\n}\n" 300
+            gk::test::boot "level_maze_show\nset n 0\nwhile {1} {\n    if {\[level_maze_step\]} {level_maze_frame; incr n; ztcl::board::poke 2 \$n}\n}\n" 300
             set r [list [expr {[gk::test::cell 25 0 1 1] == $bg}] [expr {[gk::test::cell 20 24] == $mc1}]]
             set mid {}
             for {set c 0} {$c < 40} {incr c} {
@@ -273,8 +272,12 @@ test c64-vice-maze-things {
         gk::test::calibrate
         set dir [gk::test::project maze]
         gk::test::in $dir {
+            # The library of the project would put the Star Maze in the
+            # same addresses ($5000 and $C800) as the room: the test has
+            # the room only.
+            file delete [gk::files::abs levels/maze.level]
             gk::level::save levels/room.level [gk::test::room]
-            gk::test::boot "[gk::c64::exportMaze levels/room.level]\nlevel_room_play\n" 300
+            gk::test::boot "level_room_play\n" 300
             set on [gamekit::machine peek 0xD015]
             set x [expr {[gamekit::machine peek 0xD000] - 24 + 12 + 32}]
             set y [expr {[gamekit::machine peek 0xD001] - 50 + 10 + 35}]
@@ -327,3 +330,39 @@ test c64-export-notes {
         list $files [lsort $gk::c64::notes]
     }
 } {{build/sprites-c64.tcl build/level-maze-c64.tcl build/level-wide-c64.tcl} {{The C64 sprites have room for 16 frames: 6 frames are not in the export.} {The level big is 20 x 15 cells: the C64 first person view takes at most 16 x 16, so it is not in the export.} {The level lost is not in the export: its tile set nothere is not a C64 character set.} {The level wide is 48 x 14 tiles: the export has its first screen, 40 x 25 from the top left.}}}
+
+# The C64 build puts the library of the project before game.tcl: the
+# sprites, the levels, the tunes, and the sound effects, so the game calls
+# their procs with no paste.
+test c64-library-in-build {
+    gk::test::in [gk::test::project c64] {
+        gk::sound::save sounds/beep.sound [gk::sound::new sid]
+        lassign [gk::c64::script] text n
+        list [string match "*proc sound_beep_play*" $text] [string match "*proc sprite_*_show*" $text] [string match "*The tunes of the project*" $text] [expr {$n > 0}]
+    }
+} {1 1 1 1}
+
+# A syntax error of game.tcl names game.tcl and its line, not the line of
+# the library.
+test c64-build-error-names-game {
+    if {[gk::c64::backend] eq ""} {
+        set r skipped
+    } else {
+        set r [gk::test::in [gk::test::project c64] {
+            gk::files::write [dict get [gk::files::project] main] "puts \[unclosed\n"
+            catch {gk::c64::build} m
+            string match "*line 1 of game.tcl*" $m
+        }]
+    }
+    set r
+} [expr {[gk::c64::backend] eq "" ? "skipped" : 1}]
+
+# A sound effect is a proc that sets voice 3 and gates it on, with the
+# values of the file.
+test c64-sound-proc {
+    gk::test::in [gk::test::project c64] {
+        gk::sound::save sounds/beep.sound [gk::sound::new sid]
+        set t [gk::c64::sound sounds/beep.sound]
+        list [string match "proc sound_beep_play \{\} \{*" $t] [string match "*ztcl::board::sid gate 3 1*" $t]
+    }
+} {1 1}

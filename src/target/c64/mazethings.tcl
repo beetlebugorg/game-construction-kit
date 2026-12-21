@@ -82,7 +82,8 @@ proc gk::c64::thingShape {kind} {
 #          the points of a coin
 #   count  the number of objects in list
 #   left   the number of objects past the eighth
-proc gk::c64::mazeThings {d} {
+#   frames the number of sprite frames, from frame BASE up
+proc gk::c64::mazeThings {d {base 0}} {
     set doors {}
     set frames {}
     set first {}
@@ -114,7 +115,7 @@ proc gk::c64::mazeThings {d} {
                 set sd [dict create format c64hires colors [list bg 0 sprite $color] frames [list [thingShape $kind]]]
             }
             binary scan [gamekit::sprite encode [dict get $sd format] [lindex [gk::sprite::frames $sd] 0]] cu* bytes
-            dict set first $key [list [llength $frames] $sd]
+            dict set first $key [list [expr {$base + [llength $frames]}] $sd]
             lappend frames $bytes
         }
         lassign [dict get $first $key] frame sd
@@ -155,14 +156,14 @@ proc gk::c64::mazeThings {d} {
         lappend xs [expr {$x < -12 || $x > 332 ? 255 : max(0, int(round($x / 2)))}]
     }
     set data ""
-    set addr 0xC000
+    set addr [expr {0xC000 + 64 * $base}]
     foreach f $frames {
         append data [dataLines $addr $f]
         incr addr 64
     }
     append data [dataLines 0x5400 $atan]
     append data [dataLines 0x5600 $xs]
-    dict create doors $doors data $data setup $setup list $list count $n left $left
+    dict create doors $doors data $data setup $setup list $list count $n left $left frames [llength $frames]
 }
 
 # The procs of the objects in the export of maze.tcl, with ID for the

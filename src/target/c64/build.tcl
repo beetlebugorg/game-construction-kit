@@ -3,7 +3,9 @@
 #
 # The game script (`game.tcl`, or the `main` of project.gk) is in the
 # 6502 subset of Tcl of `ztcl::c64` (docs/modules/c64.md of ztcl). The
-# build writes `build/NAME.prg`. The run gives the text of `puts`, the
+# build puts the library of the project before it (gk::c64::library: the
+# sprites, the levels, the tunes, and the sound effects), so game.tcl
+# calls their procs with no paste, and writes `build/NAME.prg`. The run gives the text of `puts`, the
 # writes to the SID, and the cycles of the simulator; it has no picture
 # of the screen.
 #
@@ -71,9 +73,41 @@ proc gk::c64::noBackend {} {
     error "this build of gamekit has no ztcl::c64"
 }
 
+# The script of the game: the library, then game.tcl. Gives {text n}:
+# n is the number of lines of the library.
 proc gk::c64::script {} {
-    set p [gk::files::project]
-    return [gk::files::read [dict get $p main]]
+    set text [gk::files::read [dict get [gk::files::project] main]]
+    lassign [library $text] libText
+    return [list "$libText\n$text" [llength [split $libText \n]]]
+}
+
+# The text of an error of the compiler, with the line in its file: a line
+# past the library is a line of game.tcl.
+proc gk::c64::where {msg n} {
+    set main [dict get [gk::files::project] main]
+    set msg [lindex [split [string trim $msg] \n] 0]
+    if {[regexp {^\S*\.c64-script\.tcl:(\d+): (.*)$} $msg -> line rest] || [regexp {^line (\d+): (.*)$} $msg -> line rest]} {
+        if {$line > $n} {
+            return "line [expr {$line - $n}] of $main: $rest"
+        }
+        return "line $line of the library of the project: $rest"
+    }
+    return $msg
+}
+
+# The error of a build with the program PROG, in plain words, from the
+# message M of the program and the lines N of the library. ztcl gives line
+# 1 for a bracket or a quote that is not closed, so the game is checked
+# alone then: its own message has the line of game.tcl.
+proc gk::c64::buildError {m n prog} {
+    if {[string match "*missing*" $m]} {
+        set main [gk::files::abs [dict get [gk::files::project] main]]
+        if {[catch {gk::job::run [list $prog c64 check $main]} m2]} {
+            regsub {^\S*:(\d+): } [lindex [split $m2 \n] 0] {line \1: } m2
+            return [where $m2 0]
+        }
+    }
+    return [where $m $n]
 }
 
 proc gk::c64::prgName {} {
@@ -84,15 +118,18 @@ proc gk::c64::prgName {} {
 proc gk::c64::build {} {
     set rel [prgName]
     set b [backend]
+    lassign [script] s n
     switch [lindex $b 0] {
         module {
-            set bytes [ztcl::c64::build [script] -board c64]
+            if {[catch {ztcl::c64::build $s -board c64} bytes]} {error [where $bytes $n]}
             gk::files::writeBytes $rel $bytes
         }
         program {
-            gk::files::write build/.c64-script.tcl [script]
+            gk::files::write build/.c64-script.tcl $s
             try {
-                gk::job::run [list [lindex $b 1] c64 build [gk::files::abs build/.c64-script.tcl] -o [gk::files::abs $rel]]
+                if {[catch {gk::job::run [list [lindex $b 1] c64 build [gk::files::abs build/.c64-script.tcl] -o [gk::files::abs $rel]]} m]} {
+                    error [buildError $m $n [lindex $b 1]]
+                }
             } finally {
                 file delete [gk::files::abs build/.c64-script.tcl]
             }
@@ -106,14 +143,18 @@ proc gk::c64::build {} {
 # of the screen), `sid` (the writes: cycle register value), `status`,
 # and `cycles` when the backend gives them.
 proc gk::c64::run {{max_cycles 2000000} {text ""}} {
-    if {$text eq ""} {set text [script]}
+    # The line of an error names game.tcl when the script is the game's.
+    set n ""
+    if {$text eq ""} {lassign [script] text n}
     set b [backend]
     switch [lindex $b 0] {
         module {
-            return [ztcl::c64::run $text -board c64 -max-cycles $max_cycles]
+            if {[catch {ztcl::c64::run $text -board c64 -max-cycles $max_cycles} r]} {error [expr {$n eq "" ? $r : [where $r $n]}]}
+            return $r
         }
         program {
-            return [runProgram [lindex $b 1] $text -board c64 -max-cycles $max_cycles]
+            if {[catch {runProgram [lindex $b 1] $text -board c64 -max-cycles $max_cycles} r]} {error [expr {$n eq "" ? $r : [where $r $n]}]}
+            return $r
         }
     }
     noBackend
@@ -122,6 +163,7 @@ proc gk::c64::run {{max_cycles 2000000} {text ""}} {
 # The text of the export of the C64 sprites.
 proc gk::c64::exportText {} {
     variable notes
+    variable spriteFrames
     set addr 0xC000
     set left 0
     set out "# The sprites of the project, from gamekit. Each frame is 64 bytes.\n"
@@ -142,6 +184,7 @@ proc gk::c64::exportText {} {
         append out [spriteShow $d [file rootname [file tail $rel]] $first]
     }
     if {$left} {lappend notes "The C64 sprites have room for 16 frames: $left frames are not in the export."}
+    set spriteFrames [expr {($addr - 0xC000) / 64}]
     return $out
 }
 
@@ -294,14 +337,88 @@ proc gk::c64::exportThings {d id} {
 }
 
 # Writes the export files. Gives the files it wrote; `notes` gets a line
-# in plain words for each part that did not go in whole: a level with no
-# C64 character set, a first person level that does not fit, the cells
-# of a level past the first screen, and the frames of the sprites past
-# 16.
+# in plain words for each part that did not go in whole (see levels).
 proc gk::c64::export {} {
     variable notes {}
     gk::files::write build/sprites-c64.tcl [exportText]
     set out build/sprites-c64.tcl
+    foreach part [levels] {
+        gk::files::write [lindex $part 0] [lindex $part 1]
+        lappend out [lindex $part 0]
+    }
+    return $out
+}
+
+# The names of the procs that start a line of TEXT.
+proc gk::c64::procNames {text} {
+    set out {}
+    foreach {all name} [regexp -all -inline -line {^proc (\S+)} $text] {lappend out $name}
+    return $out
+}
+
+# The text of the library of the project, as the build puts it before
+# game.tcl: the sprites, the levels, the tunes (build/music-c64.tcl, from
+# gk::tune::export), and the sound effects. Gives {text lines}. `notes`
+# gets the parts that are not in it.
+#
+# A part whose proc is already defined in GAME (the text of game.tcl) is
+# left out, so each proc is defined once. A game written before the
+# library pastes the export lines into game.tcl, and it still builds.
+proc gk::c64::library {{game ""}} {
+    variable notes {}
+    set parts [list [exportText]]
+    variable spriteFrames
+    foreach part [levels $spriteFrames] {lappend parts [lindex $part 1]}
+    gk::tune::export
+    lappend parts [gk::files::read build/music-c64.tcl]
+    foreach rel [gk::files::assets sound] {lappend parts [sound $rel]}
+    set defined [procNames $game]
+    set out "# The C64 library of the project, from gamekit. The build puts it before game.tcl.\n"
+    foreach part $parts {
+        set clash 0
+        foreach name [procNames $part] {
+            if {$name in $defined} {set clash 1}
+        }
+        if {!$clash} {append out $part "\n"}
+    }
+    return [list $out [llength [split $out \n]]]
+}
+
+# The text of the sound effect REL, as a proc sound_ID_play of the 6502
+# subset. It sets voice 3 from the parameters of the file, and gates it on.
+# A sound with sustain 0 falls to silence after its decay. A sound with a
+# sustain above 0 goes on until the game gates the voice off, with
+# `ztcl::board::sid gate 3 0`. The pitch sweep of the file is not in it.
+# Gives "" for a sound that is not a SID sound.
+proc gk::c64::sound {rel} {
+    set d [gk::sound::load $rel]
+    if {[dict get $d chip] ne "sid"} {return ""}
+    set id [string map {- _} [file rootname [file tail $rel]]]
+    regsub -all {[^A-Za-z0-9_]} $id _ id
+    set v [gk::sound::value $d volume]
+    set out "proc sound_${id}_play {} {\n"
+    append out "    ztcl::board::sid volume $v\n"
+    append out "    ztcl::board::sid wave 3 [gk::sound::value $d wave]\n"
+    append out "    ztcl::board::sid pulse 3 [expr {int(round([gk::sound::value $d pw]))}]\n"
+    append out "    ztcl::board::sid adsr 3 [gk::sound::value $d attack] [gk::sound::value $d decay] [gk::sound::value $d sustain] [gk::sound::value $d release]\n"
+    append out "    ztcl::board::sid freq 3 [expr {int(round([gk::sound::value $d freq]))}]\n"
+    append out "    ztcl::board::sid gate 3 1\n}\n"
+    return $out
+}
+
+# The parts of the level exports: a list of {file text}, one for each
+# level that has a C64 character set. The first person levels take the
+# sprite frames from frame BASE, one after another, so no two of them share
+# an address. The files of export are copies that start at frame 0 each:
+# the library (gk::c64::library) gives the frames after the sprites.
+# `notes` gets a line in plain words
+# for each part that did not go in whole: a level with no C64 character
+# set, a first person level that does not fit, the cells of a level past
+# the first screen, and the frames of the sprites past 16.
+proc gk::c64::levels {{base 0}} {
+    variable notes
+    variable mazeFrames
+    set out {}
     foreach rel [gk::files::assets level] {
         set lname [file rootname [file tail $rel]]
         if {[catch {gk::level::load $rel} d]} {
@@ -315,18 +432,18 @@ proc gk::c64::export {} {
         }
         set name build/level-$lname-c64.tcl
         if {[dict get $d kind] eq "firstperson"} {
-            if {[catch {exportMaze $rel} text]} {
+            if {[catch {exportMaze $rel $base} text]} {
                 lappend notes "[string toupper $text 0 0], so it is not in the export."
                 continue
             }
-            gk::files::write $name $text
+            incr base $mazeFrames
         } else {
-            gk::files::write $name [exportLevel $rel]
+            set text [exportLevel $rel]
             if {[dict get $d width] > 40 || [dict get $d height] > 25} {
                 lappend notes "The level $lname is [dict get $d width] x [dict get $d height] tiles: the export has its first screen, 40 x 25 from the top left."
             }
         }
-        lappend out $name
+        lappend out [list $name $text]
     }
     return $out
 }
