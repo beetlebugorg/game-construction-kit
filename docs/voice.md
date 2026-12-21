@@ -29,6 +29,8 @@ The menu of the grown-ups opens from the small **Grown-ups** button at the botto
 - **Voice settings**: the backend that listens and the backend that talks, and the switch for voice services on the internet (off by default).
 - **Show or hide What Bit did** (Ctrl+L): the turns of the talk, with the tools that the agent used and the errors.
 - **Type instead of talking**, **Download the speech model**, and **Restart the agent program**.
+- **Bit's look** and **Bit's voice**: how Bit looks and sounds.
+- **C64 ROMs folder**: the folder of the KERNAL, BASIC, and character ROMs. A folder without the three ROMs clears the setting.
 
 The settings go in `settings.tcl` in the data folder of gamekit (on macOS, `~/Library/Application Support/gamekit`). The project does not hold them.
 

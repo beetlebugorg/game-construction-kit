@@ -197,3 +197,17 @@ test settings-colors {
     destroy .voice
     lappend r [.grownups entrycget 9 -label]
 } {1 1 dark 0 {Restart the agent program}}
+
+# Each entry of the grown-ups' menu has a line in docs/voice.md.
+test grownups-docs-list-each-entry {
+    set f [open [file join [file dirname $::gk::test::root] docs voice.md]]
+    set doc [read $f]
+    close $f
+    set missing {}
+    for {set i 0} {$i <= [.grownups index end]} {incr i} {
+        if {[.grownups type $i] ne "command"} continue
+        set label [string trimright [.grownups entrycget $i -label] .]
+        if {![string match "*$label*" $doc]} {lappend missing $label}
+    }
+    set missing
+} {}
