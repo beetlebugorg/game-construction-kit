@@ -36,7 +36,13 @@ proc gk::voice::bit::get {} {
     if {[file exists [gk::files::abs [path]]]} {
         catch {
             set d [ztcl::json parse [gk::files::read [path]]]
-            dict for {k x} $d {if {[dict exists $defaults $k]} {dict set v $k $x}}
+            # A field that the check refuses keeps its default, so a bad
+            # value in the file does not reach the speech.
+            dict for {k x} $d {
+                if {![dict exists $defaults $k]} continue
+                dict set v $k $x
+                if {[llength [check $v]]} {dict set v $k [dict get $defaults $k]}
+            }
         }
     }
     return $v

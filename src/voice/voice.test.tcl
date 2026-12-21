@@ -277,3 +277,83 @@ test settings-save-keeps-old {
     set ::gk::voice::settings $saved
     set slow
 } 1
+
+# A field of voice.json that the check refuses keeps its default: the
+# speech of Bit still builds its command.
+test voice-json-bad-field {
+    set d [gk::test::tempdir]
+    gk::test::in $d {
+        file mkdir [file dirname [gk::files::abs [gk::voice::bit::path]]]
+        gk::files::write [gk::voice::bit::path] {{"pitch": "high", "speed": 1.5}}
+        set v [gk::voice::bit::get]
+        set argv [expr {[catch {gk::voice::tts::system::argv hi}] ? "error" : "ok"}]
+        file delete [gk::files::abs [gk::voice::bit::path]]
+        list [dict get $v pitch] [dict get $v speed] $argv
+    }
+} {0 1.5 ok}
+
+# The PowerShell text of a voice has each single-quote character doubled,
+# so a typographic quote does not end the string.
+test tts-powershell-quote {
+    set saved $::gk::voice::tts::system::prog
+    set ::gk::voice::tts::system::prog powershell.exe
+    set cmd [lindex [gk::voice::tts::system::argv "x\u2019; Write-Output pwned; \u2018"] 3]
+    set ::gk::voice::tts::system::prog $saved
+    expr {[string first "Speak('x\u2019\u2019; Write-Output pwned; \u2018\u2018')" $cmd] >= 0}
+} 1
+
+# One program at a time: a say while a program runs does not start a
+# second one, and the queue waits.
+test tts-next-one-at-a-time {
+    set saved $::gk::voice::tts::system::chan
+    set ::gk::voice::tts::system::chan playing
+    set ::gk::voice::tts::system::queue {one {} two {}}
+    gk::voice::tts::system::next
+    set n [llength $::gk::voice::tts::system::queue]
+    set ::gk::voice::tts::system::chan $saved
+    set ::gk::voice::tts::system::queue {}
+    set n
+} 4
+
+# A say that fails leaves no words for play: the WAV file of an earlier
+# say is removed before the program runs. The stub of play fails on a
+# missing file, as the real play does when it opens the file.
+test tts-failed-say {
+    set d [gk::test::tempdir]
+    set prog [file join $d say]
+    set f [open $prog w]
+    puts $f "#!/bin/sh\nexit 1"
+    close $f
+    file attributes $prog -permissions 0755
+    set saved [list $::gk::voice::tts::system::prog $::gk::voice::tts::system::queue \
+        $::gk::voice::tts::system::chan $::gk::voice::tts::system::done]
+    set hadAudio [llength [info commands ::ztcl::audio]]
+    if {$hadAudio} {rename ::ztcl::audio ::gk::test::audioOld}
+    proc ::ztcl::audio {args} {}
+    rename gk::voice::tts::system::play ::gk::test::ttsPlay
+    set ::gk::test::played 0
+    proc gk::voice::tts::system::play {file} {
+        if {![file exists $file]} {error "no file"}
+        incr ::gk::test::played
+    }
+    set ::gk::voice::tts::system::prog $prog
+    set ::gk::voice::tts::system::chan ""
+    set ::gk::voice::tts::system::done ""
+    set out [gk::test::in $d {
+        set wav [file join $d .gamekit say.wav]
+        file mkdir [file dirname $wav]
+        set f [open $wav wb]
+        puts -nonewline $f "one"
+        close $f
+        gk::voice::tts::system::say two {}
+        gk::test::until {$::gk::voice::tts::system::chan eq "" && ![llength $::gk::voice::tts::system::queue]} 5000
+        list [file exists $wav] $::gk::test::played
+    }]
+    rename gk::voice::tts::system::play {}
+    rename ::gk::test::ttsPlay gk::voice::tts::system::play
+    rename ::ztcl::audio {}
+    if {$hadAudio} {rename ::gk::test::audioOld ::ztcl::audio}
+    lassign $saved ::gk::voice::tts::system::prog ::gk::voice::tts::system::queue \
+        ::gk::voice::tts::system::chan ::gk::voice::tts::system::done
+    set out
+} {0 0}

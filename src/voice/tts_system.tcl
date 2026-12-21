@@ -68,7 +68,7 @@ proc gk::voice::tts::system::options {kind} {
             lappend out -s [expr {int(165 * $speed)}] -p [expr {max(0, min(99, int(50 + 4 * $pitch)))}]
         }
         sapi {
-            set q [string map {' ''} $base]
+            set q [psquote $base]
             if {$base ne ""} {append out "\$s.SelectVoice('$q'); "}
             append out "\$s.Rate = [expr {max(-10, min(10, int(round(($speed - 1) * 10))))}]; "
         }
@@ -84,12 +84,20 @@ proc gk::voice::tts::system::pitched {text} {
     return "\[\[pbas [format %+.0f $pitch]\]\] $text"
 }
 
+# TEXT for a single-quoted string of PowerShell. PowerShell ends such a
+# string at each single-quote character: U+0027, and the typographic
+# quotes U+2018, U+2019, U+201A, and U+201B. Each one is doubled, which
+# PowerShell reads as that character.
+proc gk::voice::tts::system::psquote {text} {
+    string map [list ' '' \u2018 \u2018\u2018 \u2019 \u2019\u2019 \u201a \u201a\u201a \u201b \u201b\u201b] $text
+}
+
 proc gk::voice::tts::system::argv {text} {
     set p [program]
     switch -glob -- [file tail $p] {
         say {return [::list $p {*}[options say] -- [pitched $text]]}
         powershell* {
-            set q [string map {' ''} $text]
+            set q [psquote $text]
             return [::list $p -NoProfile -Command "Add-Type -AssemblyName System.Speech; \$s = New-Object System.Speech.Synthesis.SpeechSynthesizer; [options sapi]\$s.Speak('$q')"]
         }
         default {return [::list $p {*}[options espeak] -- $text]}
@@ -105,8 +113,8 @@ proc gk::voice::tts::system::argvFile {text path} {
     switch -glob -- [file tail $p] {
         say {return [::list $p {*}[options say] -o $path --file-format=WAVE --data-format=LEI16@22050 -- [pitched $text]]}
         powershell* {
-            set q [string map {' ''} $text]
-            set f [string map {' ''} [file nativename $path]]
+            set q [psquote $text]
+            set f [psquote [file nativename $path]]
             return [::list $p -NoProfile -Command "Add-Type -AssemblyName System.Speech; \$s = New-Object System.Speech.Synthesis.SpeechSynthesizer; [options sapi]\$s.SetOutputToWaveFile('$f'); \$s.Speak('$q'); \$s.Dispose()"]
         }
         espeak* {return [::list $p {*}[options espeak] -w $path -- $text]}
@@ -131,7 +139,9 @@ proc gk::voice::tts::system::next {} {
     variable queue
     variable done
     variable started
-    if {![llength $queue]} return
+    # One program at a time: a program that runs keeps its channel and
+    # its done command until finish.
+    if {$chan ne "" || ![llength $queue]} return
     lassign $queue text done
     set queue [lrange $queue 2 end]
     set started [clock milliseconds]
@@ -140,6 +150,8 @@ proc gk::voice::tts::system::next {} {
     if {[llength [info commands ::ztcl::audio]]} {
         set file [file join [file dirname [gk::files::abs .gamekit/x]] say.wav]
         file mkdir [file dirname $file]
+        # A WAV file of an earlier say is not the words of this one.
+        file delete -force $file
         set fcmd [argvFile $text $file]
         if {[llength $fcmd]} {set cmd $fcmd} else {set file ""}
     }
@@ -161,8 +173,10 @@ proc gk::voice::tts::system::readable {ch} {
     if {$ch ne $chan} return
     ::read $chan
     if {![eof $chan]} return
-    catch {::close $chan}
-    if {$file ne "" && ![catch {play $file}]} return
+    # A program that fails (a closed pipe with an error status) has no
+    # words in its file.
+    set failed [catch {::close $chan}]
+    if {!$failed && $file ne "" && ![catch {play $file}]} return
     set chan ""
     finish
 }
