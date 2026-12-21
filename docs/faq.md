@@ -14,7 +14,7 @@ Not by default. The speech model of ztcl runs on the computer. The voice of Bit 
 
 ## What does gamekit send over the network?
 
-gamekit sends no data over the network of its own. The bridge between the MCP server and the window listens only on the loopback address, with a token. The agent program sends your messages and the files that it reads to its own service.
+gamekit sends no data over the network of its own, except one download: the speech model, once, at the first launch, or with `gamekit --fetch-speech MODEL`. The download runs in a child process. The bridge between the MCP server and the window listens only on the loopback address, with a token. The agent program sends your messages and the files that it reads to its own service.
 
 ## Does the game run in the window?
 
