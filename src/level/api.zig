@@ -91,10 +91,20 @@ fn texturesOf(it: *Interp, v: Value) Error![]ray.Texture {
     return out;
 }
 
+/// A position in tiles: a finite real of at most 1e9, so the cell of it
+/// fits the i64 of raycast.zig and the rays stay finite.
+fn tileOf(it: *Interp, v: Value, what: []const u8) Error!f64 {
+    const x = try it.real(v);
+    if (!std.math.isFinite(x) or @abs(x) > 1e9) return it.fail("a {s} position is a finite number of at most 1e9 tiles", .{what});
+    return x;
+}
+
 fn cameraOf(it: *Interp, v: Value) Error!ray.Camera {
     const p = try it.list(v);
     if (p.len != 3 and p.len != 5) return it.fail("the camera is {{X Y ANGLE ?CEILING FLOOR?}}", .{});
-    var cam: ray.Camera = .{ .x = try it.real(p[0]), .y = try it.real(p[1]), .angle = try it.real(p[2]) };
+    const angle = try it.real(p[2]);
+    if (!std.math.isFinite(angle)) return it.fail("a camera angle is a finite number", .{});
+    var cam: ray.Camera = .{ .x = try tileOf(it, p[0], "camera"), .y = try tileOf(it, p[1], "camera"), .angle = angle };
     if (p.len == 5) {
         cam.ceiling = @intCast(std.math.clamp(try it.int(p[3]), 0, 0xffffff));
         cam.floor = @intCast(std.math.clamp(try it.int(p[4]), 0, 0xffffff));
@@ -110,7 +120,7 @@ fn spritesOf(it: *Interp, v: Value) Error![]ray.Sprite {
         if (p.len != 3) return it.fail("a sprite is {{X Y TEXTURE}}", .{});
         const t = try it.int(p[2]);
         if (t < 0) return it.fail("bad texture {d}", .{t});
-        out[i] = .{ .x = try it.real(p[0]), .y = try it.real(p[1]), .texture = @intCast(t) };
+        out[i] = .{ .x = try tileOf(it, p[0], "sprite"), .y = try tileOf(it, p[1], "sprite"), .texture = @intCast(t) };
     }
     return out;
 }

@@ -437,6 +437,17 @@ test things-guards {
     set r
 } {{} {} {speed more} 4 1 {this level has no things}}
 
+# A camera or a sprite with a position that is not a finite number is an
+# error. Before, the raycaster panicked on it in a Debug build.
+test fp-ray-bad-position {
+    set rows {SSSSS S...S S...R S...S SSSSS}
+    set red [gk::fp::rgba {11 11} {#000000 #c80000}]
+    list [catch {gamekit::ray rgba 8 8 $rows SR [list $red] {Inf 2 0}} m1] $m1 \
+        [catch {gamekit::ray rgba 8 8 $rows SR [list $red] {1e19 2 0}} m2] $m2 \
+        [catch {gamekit::ray rgba 8 8 $rows SR [list $red] {2 2 NaN}} m3] $m3 \
+        [catch {gamekit::ray rgba 8 8 $rows SR [list $red] {1 1 0} {{Inf 1 0}}} m4] $m4
+} {1 {a camera position is a finite number of at most 1e9 tiles} 1 {a camera position is a finite number of at most 1e9 tiles} 1 {a camera angle is a finite number} 1 {a sprite position is a finite number of at most 1e9 tiles}}
+
 # The Levels tab of a first person level: the 3D view, the keys, and a
 # click on a wall that selects its cell.
 test fp-editor {

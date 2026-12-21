@@ -1,0 +1,4 @@
+- **Levels:** the 3D view no longer stops the program on a camera or a sprite with an infinite or NaN position. It reports the bad value as an error.
+- **Levels:** "not faster" and "don't make it faster" no longer make an object faster. A negated word names no change.
+- **Levels:** "make all faster" on a level with no things reports that the level has no things.
+- **Levels:** a fill or a tile change with an empty key is an error, and a place outside the map is an error.
