@@ -85,7 +85,7 @@ proc gk::sprited::build {w} {
     canvas $w.main.body.tb.c.f.sw -width 200 -height 70 -highlightthickness 0 -background [gk::theme::color canvas]
     ttk::label $w.main.body.tb.c.f.help -text "1. Click a box.  2. Click a color." -font [gk::theme::font body]
     canvas $w.main.body.tb.c.f.pal -width 200 -height 120 -highlightthickness 0 -background [gk::theme::color canvas]
-    ttk::label $w.main.body.tb.c.f.hint -text "Click a box to paint it. Try Play to see it move." -wraplength 200 -justify left -font [gk::theme::font body]
+    ttk::label $w.main.body.tb.c.f.hint -text "Click a box to paint it. Right-click a box to take its color. Try Play to see it move." -wraplength 200 -justify left -font [gk::theme::font body]
     ttk::label $w.main.body.tb.c.f.problems -text "" -wraplength 200 -justify left -font [gk::theme::font body]
     pack $w.main.body.tb.c.f.mode $w.main.body.tb.c.f.sw $w.main.body.tb.c.f.help $w.main.body.tb.c.f.pal -side top -anchor w -pady 2
     pack $w.main.body.tb.c.f.hint -side top -anchor w -pady 2
@@ -122,6 +122,7 @@ proc gk::sprited::build {w} {
     bind $c <B1-Motion> {gk::sprited::motion %x %y}
     bind $c <ButtonRelease-1> {gk::sprited::release %x %y}
     bind $c <ButtonPress-3> {gk::sprited::eyedrop %x %y}
+    bind $c <ButtonPress-2> {gk::sprited::eyedrop %x %y}
     bind $c <Configure> gk::sprited::resized
     bind $w.main.body.tb.c.f.sw <ButtonPress-1> {gk::sprited::swatchClick %x %y}
     bind $w.main.body.tb.c.f.pal <ButtonPress-1> {gk::sprited::paletteClick %x %y}
@@ -154,10 +155,14 @@ proc gk::sprited::open {rel {frame 0}} {
     variable d
     set ::gk::sprited::frame $frame
     variable problems
+    variable index
     set d [gk::sprite::load $rel]
     set n [llength [gk::sprite::frames $d]]
     if {$frame >= $n} {set ::gk::sprited::frame [expr {max(0, $n - 1)}]}
     set problems [gk::sprite::check $d]
+    # A color index of the last sprite can be out of range for this one.
+    if {$index >= [llength [gk::sprite::indexNames $d]]} {set index 0}
+    if {![dict exists $d frames]} stopPlay
     set ::gk::sprited::fps [expr {[dict exists $d fps] ? [dict get $d fps] : 8}]
     set ::gk::sprited::anim 0
     setSpeedText
@@ -178,8 +183,17 @@ proc gk::sprited::resized {} {
 # Reads the file again after a change on the disk.
 proc gk::sprited::reload {rel} {
     variable path
+    variable d
+    variable dirty
+    # A stroke in progress keeps its pixels: release saves them.
+    if {$rel eq $path && $dirty} return
     if {$rel eq $path && [file exists [gk::files::abs $rel]]} {
         open $rel $::gk::sprited::frame
+    } elseif {$rel eq $path} {
+        # The open file is gone: no later stroke or Save may write it back.
+        set path ""
+        set d {}
+        refreshList
     } elseif {[gk::files::kindOf $rel] in {sprite tiles}} {
         refreshList
     }
@@ -376,8 +390,8 @@ proc gk::sprited::drawPalette {} {
     set c $w.main.body.tb.c.f.pal
     $c delete all
     set colors [targetColors]
-    set cols [expr {[llength $colors] == 16 ? 8 : 16}]
-    set size [expr {$cols == 8 ? 24 : 12}]
+    set cols 8
+    set size [expr {[llength $colors] == 16 ? 24 : 20}]
     set i 0
     foreach col $colors {
         set x [expr {2 + ($i % $cols) * $size}]
@@ -434,6 +448,8 @@ proc gk::sprited::scaled {f colors s {wide 1}} {
 
 # The pixel of a point of the canvas, or {} outside the frame.
 proc gk::sprited::pixelAt {x y} {
+    variable d
+    if {![dict size $d]} {return {}}
     lassign [cell] cw ch
     set f [current]
     set px [expr {int(floor(([$::gk::sprited::w.main.body.c canvasx $x] - 8) / $cw))}]
@@ -549,6 +565,7 @@ proc gk::sprited::selectRect {x0 y0 x1 y1} {
 proc gk::sprited::step {k} {
     variable frame
     variable d
+    if {![dict size $d]} return
     set n [llength [gk::sprite::frames $d]]
     if {!$n} return
     set frame [expr {($frame + $k + $n) % $n}]
@@ -559,6 +576,7 @@ proc gk::sprited::addFrame {{copy 0}} {
     variable d
     variable frame
     variable problems
+    if {![dict size $d]} return
     set frames [gk::sprite::frames $d]
     set f [lindex $frames $frame]
     if {!$copy} {set f [lrepeat [llength $f] [string repeat 0 [string length [lindex $f 0]]]]}
@@ -571,7 +589,7 @@ proc gk::sprited::addFrame {{copy 0}} {
             draw
             return
         }
-        set t [dict create key $key name tile[expr {$frame + 1}] solid 0]
+        set t [dict create key $key name [gk::sprite::nextName $tiles] solid 0]
         if {[gk::sprite::chars $d]} {dict set t color 1}
         dict set d tiles [linsert $tiles [expr {$frame + 1}] $t]
     }
@@ -584,8 +602,13 @@ proc gk::sprited::addFrame {{copy 0}} {
 proc gk::sprited::deleteFrame {} {
     variable d
     variable frame
+    if {![dict size $d]} return
     set frames [gk::sprite::frames $d]
-    if {[llength $frames] < 2} return
+    if {[llength $frames] < 2} {
+        variable w
+        $w.main.body.tb.c.f.problems configure -text "A sprite needs at least one picture."
+        return
+    }
     set frames [lreplace $frames $frame $frame]
     if {[dict exists $d tiles]} {
         dict set d tiles [lreplace [dict get $d tiles] $frame $frame]
@@ -608,10 +631,13 @@ proc gk::sprited::paletteClick {x y} {
     variable d
     variable index
     set colors [targetColors]
-    set cols [expr {[llength $colors] == 16 ? 8 : 16}]
-    set size [expr {$cols == 8 ? 24 : 12}]
-    set n [expr {int(($y - 2) / $size) * $cols + int(($x - 2) / $size)}]
-    if {$n < 0 || $n >= [llength $colors]} return
+    set cols 8
+    set size [expr {[llength $colors] == 16 ? 24 : 20}]
+    set col [expr {int(($x - 2) / $size)}]
+    set row [expr {int(($y - 2) / $size)}]
+    if {$col < 0 || $col >= $cols || $row < 0} return
+    set n [expr {$row * $cols + $col}]
+    if {$n >= [llength $colors]} return
     variable problems
     if {[gk::sprite::chars $d] && $index == 3} {
         # The color RAM of a multicolor character: 0 to 7 only.
@@ -658,6 +684,16 @@ proc gk::sprited::togglePlay {} {
     after cancel $timer
     $w.main.body.tb.c.f.anim.play configure -text [expr {$playing ? "Stop" : "Play"}]
     if {$playing} tick
+}
+
+# Stops the preview and sets the Play button to Play.
+proc gk::sprited::stopPlay {} {
+    variable w
+    variable playing
+    variable timer
+    set playing 0
+    after cancel $timer
+    $w.main.body.tb.c.f.anim.play configure -text Play
 }
 
 # Shows the next frame in the preview, and comes back after 1/fps s
@@ -707,6 +743,8 @@ proc gk::sprited::setFps {} {
     variable d
     variable fps
     if {![string is integer -strict $fps] || $fps < 1 || $fps > 30} {
+        variable w
+        $w.main.body.tb.c.f.problems configure -text "Speed is 1 to 30."
         set fps [expr {[dict exists $d fps] ? [dict get $d fps] : 8}]
         setSpeedText
         return

@@ -141,7 +141,7 @@ proc gk::sprite::withFrames {d frames} {
             if {$i < [llength $old]} {
                 set t [lindex $old $i]
             } else {
-                set t [dict create key [nextKey $tiles] name tile$i solid 0]
+                set t [dict create key [nextKey $tiles] name [nextName [concat $old $tiles]] solid 0]
                 if {[chars $d]} {dict set t color 1}
             }
             dict set t rows $f
@@ -163,6 +163,15 @@ proc gk::sprite::nextKey {tiles} {
         if {$c ni $used} {return $c}
     }
     error "no free tile key"
+}
+
+# A name for a new tile: the first tileN that no tile of the list has.
+proc gk::sprite::nextName {tiles} {
+    set used {}
+    foreach t $tiles {lappend used [dict get $t name]}
+    for {set n 1} {1} {incr n} {
+        if {"tile$n" ni $used} {return tile$n}
+    }
 }
 
 # A color number of a file: decimal, $NN, or 0xNN.

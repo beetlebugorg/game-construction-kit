@@ -206,6 +206,130 @@ test sprited-empty {
     list $a [gk::sprited::isEmpty]
 } {1 0}
 
+# A color index of a sprite opened before stays valid: a c64hires sprite
+# has two indexes, so a stale index 3 is reset and paints no 3.
+test sprited-index-range {
+    set rel sprites/w2-hires.sprite
+    gk::sprite::save $rel [gk::sprite::new c64hires]
+    set ::gk::sprited::index 3
+    gk::sprited::open $rel
+    gk::sprited::paintAt 0 0
+    gk::sprited::save
+    set rows [gk::sprite::frames [gk::sprite::load $rel]]
+    file delete [gk::files::abs $rel]
+    list $gk::sprited::index [string first 3 [join [lindex $rows 0] ""]]
+} {0 -1}
+
+# A file that is gone stops the editor: the next stroke writes nothing.
+test sprited-reload-deleted {
+    set rel sprites/w2-gone.sprite
+    gk::sprite::save $rel [gk::sprite::new c64multi]
+    gk::sprited::open $rel
+    file delete [gk::files::abs $rel]
+    gk::sprited::reload $rel
+    gk::sprited::press 8 8
+    gk::sprited::release 8 8
+    list $gk::sprited::path [file exists [gk::files::abs $rel]]
+} {{} 0}
+
+# A reload during a stroke keeps the pixels of the stroke.
+test sprited-reload-keeps-stroke {
+    set rel sprites/w2-stroke.sprite
+    gk::sprite::save $rel [gk::sprite::new c64multi]
+    gk::sprited::open $rel
+    set ::gk::sprited::index 3
+    gk::sprited::paintAt 0 0
+    gk::sprited::reload $rel
+    set px [string index [lindex [gk::sprite::frames $gk::sprited::d] 0 0] 0]
+    gk::sprited::save
+    file delete [gk::files::abs $rel]
+    set px
+} 3
+
+# With no sprite open, the frame buttons and the canvas do nothing.
+test sprited-no-sprite {
+    set ::gk::sprited::d {}
+    gk::sprited::addFrame 1
+    gk::sprited::deleteFrame
+    gk::sprited::step 1
+    gk::sprited::press 8 8
+    gk::sprited::release 8 8
+    dict size $gk::sprited::d
+} 0
+
+# Delete on the last picture leaves it and says why.
+test sprited-last-picture {
+    set rel sprites/w2-one.sprite
+    gk::sprite::save $rel [gk::sprite::new c64multi]
+    gk::sprited::open $rel
+    gk::sprited::deleteFrame
+    set n [llength [gk::sprite::frames [gk::sprite::load $rel]]]
+    file delete [gk::files::abs $rel]
+    list $n [$gk::sprited::w.main.body.tb.c.f.problems cget -text]
+} {1 {A sprite needs at least one picture.}}
+
+test sprited-speed-range {
+    gk::sprited::open sprites/moth.sprite
+    set gk::sprited::fps 99
+    gk::sprited::setFps
+    $gk::sprited::w.main.body.tb.c.f.problems cget -text
+} {Speed is 1 to 30.}
+
+# The preview stops when the file opened has no pictures.
+test sprited-tiles-stop-preview {
+    gk::sprited::open sprites/moth.sprite
+    gk::sprited::togglePlay
+    set rel tilesets/w2-stop.tiles
+    set t [list [dict create key a name A solid 0 rows [lrepeat 8 00000000]]]
+    gk::sprite::save $rel [dict create target c64 palette {0 1 2 3} tiles $t]
+    gk::sprited::open $rel
+    set out [list $gk::sprited::playing [$gk::sprited::w.main.body.tb.c.f.anim.play cget -text]]
+    file delete [gk::files::abs $rel]
+    set out
+} {0 Play}
+
+# The palette of a NES sprite has 8 columns of 20 pixels: the cell of
+# column 7, row 7 is color 63.
+test sprited-palette-nes {
+    set rel sprites/w2-nes.sprite
+    gk::sprite::save $rel [gk::sprite::new nes]
+    gk::sprited::open $rel
+    set ::gk::sprited::index 1
+    gk::sprited::paletteClick 147 147
+    set pal [dict get [gk::sprite::load $rel] palette]
+    file delete [gk::files::abs $rel]
+    lindex $pal 1
+} 63
+
+# A click in the margin right of the palette grid selects no color.
+test sprited-palette-margin {
+    gk::sprite::save sprites/w2-margin.sprite [gk::sprite::new c64multi]
+    gk::sprited::open sprites/w2-margin.sprite
+    set ::gk::sprited::index 1
+    set before [dict get [gk::sprite::load sprites/w2-margin.sprite] colors mc1]
+    gk::sprited::paletteClick 197 5
+    set after [dict get [gk::sprite::load sprites/w2-margin.sprite] colors mc1]
+    file delete [gk::files::abs sprites/w2-margin.sprite]
+    list $before $after
+} {2 2}
+
+# The right button of macOS (Button-2) picks a color too.
+test sprited-eyedrop-button {
+    expr {[bind $gk::sprited::w.main.body.c <ButtonPress-2>] ne ""}
+} 1
+
+# A tile set's new tile names stay unique after a frame is added.
+test tiles-names-unique {
+    set t [list [dict create key a name tile1 solid 0 rows [lrepeat 8 00000000]] \
+        [dict create key b name tile2 solid 0 rows [lrepeat 8 00000000]]]
+    set d [dict create target c64 palette {0 1 2 3} tiles $t]
+    set names {}
+    foreach x [dict get [gk::sprite::withFrames $d [lrepeat 3 [lrepeat 8 00000000]]] tiles] {
+        lappend names [dict get $x name]
+    }
+    set names
+} {tile1 tile2 tile3}
+
 # A C64 character set: 4 x 8 multicolor characters, 3 shared colors,
 # and the color RAM of each character (0 to 7).
 proc ::gk::test::charset {} {
