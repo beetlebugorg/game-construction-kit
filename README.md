@@ -4,14 +4,14 @@ Make Commodore 64 and NES games by talking to a little robot.
 
 ![The level editor of gamekit, with Bit at the bottom saying "OK, making it longer!"](docs/images/levels-light.png)
 
-gamekit is a desktop app for making retro games with your voice. The whole window is your game: the sprites, the levels, the sounds, the music, and the game itself, running. Bit, a small pixel robot, sits at the bottom. Click a thing, hold the space bar, and say what you want: "make this longer", "add three coins here", "make the enemy faster". An AI agent (Claude Code) works in the background and changes the game, and Bit tells you what it did. It's made for everyone from a five-year-old to a retro expert: no terminal, no settings to start, a big Oops button, and exact numbers when you ask for them.
+gamekit is a desktop app for making retro games with your voice. The whole window is your game: the sprites, the levels, the sounds, the music, and the game itself, running. Bit, a small pixel robot, is at the bottom. Click a thing, hold the space bar, and say what you want: "make this longer", "add three coins here", "make the enemy faster". An AI agent (Claude Code) works in the background and changes the game, and Bit tells you what it did. The app is made for everyone from a five-year-old to a retro expert. It needs no terminal and no settings to start. It has a big Oops button, and it gives exact numbers when you ask for them.
 
 ## Three game types
 
 | Side scroller | Rooms | First person |
 |---|---|---|
 | ![A side scroller with an enemy and its settings](docs/images/things-light.png) | ![A top-down game of four rooms with a key](docs/images/rooms-light.png) | ![A maze with its map and its 3D view](docs/images/maze-light.png) |
-| Run and jump. Layers from the back to the front, enemies, coins, doors, and moving platforms. | A grid of rooms seen from above, with exits between them. | A maze that you walk in, in 3D, with walls of your own tiles. |
+| Run and jump. It has layers from the back to the front, enemies, coins, doors, and moving platforms. | A grid of rooms seen from above, with exits between them. | A maze that you walk in, in 3D, with walls of your own tiles. |
 
 Each type has a demo to start from: Comet Garden (C64), Lantern Keep (NES), and Star Maze (C64).
 
@@ -58,7 +58,7 @@ zig build -Doptimize=ReleaseFast
 zig-out/bin/gamekit ~/games/my-game
 ```
 
-An empty folder gets a demo game (`--demo c64`, `nes`, or `maze`). gamekit writes a `CLAUDE.md` and a `.mcp.json` into the folder, so Claude Code knows the file formats and finds the tools. Bit needs [Claude Code](https://claude.com/claude-code) on the PATH to think; the editors and the game work without it.
+An empty folder gets a demo game (`--demo c64`, `nes`, or `maze`). gamekit writes a `CLAUDE.md` and a `.mcp.json` into the folder, so Claude Code knows the file formats and finds the tools. Bit needs [Claude Code](https://claude.com/claude-code) on the PATH to think. The editors and the game work without it.
 
 | Platform | State |
 |---|---|
@@ -80,6 +80,6 @@ gamekit is built on [ztk](https://github.com/beetlebugorg/ztk) and [ztcl](https:
 
 The code is GPL-3.0-or-later ([LICENSE](LICENSE)). The licenses of the code that the build includes are in [licenses/](licenses/).
 
-The assets in `assets/`, the demo games and Bit, are a separate work under CC BY-NC 4.0, not the GPL ([licenses/game-assets.txt](licenses/game-assets.txt)). What you make with gamekit is yours ([docs/faq.md](docs/faq.md#who-owns-what-i-make)).
+The assets in `assets/`, the demo games and Bit, are a separate work under CC BY-NC 4.0, and the GPL does not cover them ([licenses/game-assets.txt](licenses/game-assets.txt)). What you make with gamekit is yours ([docs/faq.md](docs/faq.md#who-owns-what-i-make)).
 
 To contribute, read [AGENTS.md](AGENTS.md) and [ISSUES.md](ISSUES.md).
