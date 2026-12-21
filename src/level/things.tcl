@@ -190,7 +190,9 @@ proc gk::things::pick {d which} {
     foreach o $objs {
         if {[dict get $o kind] eq $w || ([dict exists $o type] && [dict get $o type] eq $w)} {lappend out [dict get $o id]}
     }
-    if {![llength $out]} {error "this level has no $which"}
+    set what [string trim $which]
+    regsub {^an? } $what "" what
+    if {![llength $out]} {error "this level has no $what"}
     return $out
 }
 

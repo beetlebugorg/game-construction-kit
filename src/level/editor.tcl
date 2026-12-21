@@ -51,6 +51,7 @@ namespace eval gk::leveled {
     variable resizing ""
     variable note ""
     variable colorset 0
+    variable cursor {0 0}
 }
 
 proc gk::leveled::build {w} {
@@ -58,7 +59,7 @@ proc gk::leveled::build {w} {
     ttk::frame $w
     ttk::frame $w.side
     listbox $w.side.list -width 18 -exportselection 0 -activestyle none
-    bind $w.side.list <<ListboxSelect>> gk::leveled::pick
+    bind $w.side.list <<ListboxSelect>> gk::leveled::pickFile
     ttk::menubutton $w.side.new -text "New" -menu $w.side.new.m
     menu $w.side.new.m -tearoff 0
     $w.side.new.m add command -label "Side scroller" -command {gk::leveled::create side}
@@ -81,10 +82,12 @@ proc gk::leveled::build {w} {
     ttk::button $w.main.bar2.zin -text "+" -width 2 -command {gk::leveled::zoomBy 1}
     ttk::button $w.main.bar2.zout -text "-" -width 2 -command {gk::leveled::zoomBy -1}
     pack $w.main.bar.name -side left -padx {0 12}
+    # The layers are packed first, so Tk keeps their width when the
+    # window is narrow.
+    pack $w.main.bar2.layers -side left
     pack $w.main.bar2.zin $w.main.bar2.zout -side right -padx 1
     $w.main.bar2.colors configure -command gk::leveled::draw
     pack $w.main.bar2.colors $w.main.bar2.paste $w.main.bar2.copy $w.main.bar2.box $w.main.bar2.line $w.main.bar2.fill $w.main.bar2.paint $w.main.bar2.select $w.main.bar2.objs -side right -padx 4
-    pack $w.main.bar2.layers -side left
 
     ttk::frame $w.main.view
     canvas $w.main.view.c -background [gk::theme::color canvas] -highlightthickness 0 -width 200 -height 100 \
@@ -101,6 +104,8 @@ proc gk::leveled::build {w} {
     canvas $w.main.sets -height 64 -highlightthickness 0 -background [gk::theme::color panel]
     bind $w.main.sets <ButtonPress-1> {gk::leveled::setClick %x %y}
     ttk::label $w.main.info -text "Click a tile or an object to select it." -anchor w -justify left -wraplength 900
+    # The text wraps to the width of the window, which can be narrower than 900 px.
+    bind $w.main.info <Configure> {%W configure -wraplength [expr {max(100, %w - 16)}]}
     pack $w.main.bar -side top -fill x -padx 6 -pady {6 2}
     pack $w.main.bar2 -side top -fill x -padx 6 -pady {0 6}
     gk::thingsui::build $w.main.things
@@ -115,7 +120,10 @@ proc gk::leveled::build {w} {
     pack $w.main -side left -fill both -expand 1
 
     set c $w.main.view.c
-    bind $c <ButtonPress-1> {gk::leveled::press %x %y}
+    $c configure -takefocus 1
+    bind $c <ButtonPress-1> {focus %W; gk::leveled::press %x %y}
+    # The keys move a cursor cell; Return or space presses the tool there.
+    foreach k {Left Right Up Down Return space} {bind $c <KeyPress-$k> {gk::leveled::key %K}}
     bind $c <B1-Motion> {gk::leveled::motion %x %y}
     bind $c <ButtonRelease-1> {gk::leveled::release %x %y}
     bind $c <Shift-ButtonPress-1> {gk::leveled::shiftClick %x %y}
@@ -136,7 +144,7 @@ proc gk::leveled::refreshList {} {
     if {$i >= 0} {$w.side.list selection set $i}
 }
 
-proc gk::leveled::pick {} {
+proc gk::leveled::pickFile {} {
     variable w
     variable files
     set i [lindex [$w.side.list curselection] 0]
@@ -163,13 +171,23 @@ proc gk::leveled::create {kind} {
 }
 
 proc gk::leveled::open {rel} {
-    variable path $rel
+    variable path
     variable d
     variable ts
     variable layer
     variable problems
     variable paintkey
-    set d [gk::level::load $rel]
+    variable note
+    # Load first, so a file that is not a level leaves the open level and its path as they were.
+    if {[catch {gk::level::load $rel} nd]} {
+        gk::log "could not open $rel: $nd"
+        set note "I could not open [file tail $rel]. Its file is not a level."
+        showInfo
+        return
+    }
+    set note ""
+    set path $rel
+    set d $nd
     set ts [gk::level::tileset $d]
     if {$layer ni [gk::level::layerNames $d]} {set layer ""}
     set keys [dict keys [gk::level::tileIndex $ts]]
@@ -181,6 +199,7 @@ proc gk::leveled::open {rel} {
 }
 
 proc gk::leveled::reload {rel} {
+    variable w
     variable path
     variable d
     set kind [gk::files::kindOf $rel]
@@ -189,6 +208,16 @@ proc gk::leveled::reload {rel} {
     } elseif {$path ne "" && $kind in {tiles sprite}} {
         open $path
     } elseif {$kind eq "level"} {
+        # The open level is gone from the disk: it is closed, so that no
+        # save writes it back.
+        if {$rel eq $path} {
+            set path ""
+            set d {}
+            variable problems {}
+            variable dirty 0
+            variable start {}
+            $w.main.view.c delete all
+        }
         refreshList
     }
 }
@@ -535,6 +564,7 @@ proc gk::leveled::dragSize {x y} {
         set nw [expr {max($nw, $mw)}]
         set nh [expr {max($nh, $mh)}]
     }
+    if {$nw > 1024 || $nh > 1024} {set note "A level is 1 to 1024 tiles wide and high."}
     return [list [expr {min($nw, 1024)}] [expr {min($nh, 1024)}]]
 }
 
@@ -542,8 +572,10 @@ proc gk::leveled::press {x y} {
     variable tool
     variable start
     variable resizing
+    variable note
     set resizing [gripAt $x $y]
     if {$resizing ne ""} return
+    set note ""
     lassign [cellAt $x $y] cx cy
     set start [list $cx $cy]
     switch $tool {
@@ -592,6 +624,39 @@ proc gk::leveled::motion {x y} {
     }
 }
 
+# Moves the cursor cell of the keys by one cell, or presses the tool at
+# it. The cursor is drawn as a box of the selection color.
+proc gk::leveled::key {k} {
+    variable cursor
+    variable d
+    variable w
+    variable zoom
+    if {![dict size $d]} return
+    lassign $cursor cx cy
+    set cx [expr {max(0, min([dict get $d width] - 1, $cx))}]
+    set cy [expr {max(0, min([dict get $d height] - 1, $cy))}]
+    switch -- $k {
+        Left {incr cx -1}
+        Right {incr cx}
+        Up {incr cy -1}
+        Down {incr cy}
+        Return - space {
+            # The middle of the cell, in canvas pixels, presses and releases.
+            set s [expr {8 * $zoom}]
+            set x [expr {$cx * $s + $s / 2}]
+            set y [expr {$cy * $s + $s / 2}]
+            press $x $y
+            release $x $y
+            return
+        }
+    }
+    set cursor [list [expr {max(0, min([dict get $d width] - 1, $cx))}] [expr {max(0, min([dict get $d height] - 1, $cy))}]]
+    lassign $cursor cx cy
+    set s [expr {8 * $zoom}]
+    $w.main.view.c delete cursor
+    gk::theme::mark $w.main.view.c [expr {$cx * $s}] [expr {$cy * $s}] [expr {($cx + 1) * $s}] [expr {($cy + 1) * $s}] cursor {2 2}
+}
+
 # The layer of the tools: the layer of the buttons, or the top layer.
 proc gk::leveled::toolLayer {} {
     variable d
@@ -615,9 +680,20 @@ proc gk::leveled::useTool {tool cx cy} {
         box {if {$paintkey ne ""} {set d [gk::level::box $d $l $sx $sy $cx $cy $paintkey]}}
         copy {
             set clip [gk::level::copy $d $l $sx $sy $cx $cy]
+            variable note
+            set note "Copied [string length [lindex $clip 0]] x [llength $clip] cells. Click Paste, then a cell."
+            showInfo
             return
         }
-        paste {if {[llength $clip]} {set d [gk::level::paste $d $l $cx $cy $clip]}}
+        paste {
+            if {[llength $clip]} {
+                set d [gk::level::paste $d $l $cx $cy $clip]
+            } else {
+                variable note
+                set note "Copy some cells first."
+                showInfo
+            }
+        }
     }
     set dirty 1
     draw

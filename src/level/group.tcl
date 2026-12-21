@@ -69,12 +69,17 @@ proc gk::group::describe {sel} {
 }
 
 # D with the objects IDS moved by DX DY cells. An object stays inside
-# the map: the whole group moves less when one would go out.
+# the map: the whole group moves only as far as its first object can go
+# inside the map.
 proc gk::group::move {d ids dx dy} {
+    if {$dx == 0 && $dy == 0} {return $d}
     set w [dict get $d width]
     set h [dict get $d height]
     foreach o [dict get $d objects] {
         if {[dict get $o id] ni $ids} continue
+        # An object outside the map does not limit the move, so it is not
+        # clamped to the map edge.
+        if {[dict get $o x] < 0 || [dict get $o y] < 0 || [dict get $o x] >= $w || [dict get $o y] >= $h} continue
         set ow [expr {[dict exists $o w] ? [dict get $o w] : 1}]
         set oh [expr {[dict exists $o h] ? [dict get $o h] : 1}]
         set dx [expr {max(-[dict get $o x], min($w - $ow - [dict get $o x], $dx))}]

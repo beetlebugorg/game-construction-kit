@@ -387,11 +387,12 @@ test fp-walk {
     set d [gk::level::box $d walls 0 0 4 4 S]
     set cam {1.5 1.5 0}
     set a [gk::fp::step $d $cam 1]
-    # The wall at x 4 stops the camera 0.2 short of it.
+    # The wall at x 4 stops the camera at the last step that keeps 0.2
+    # cells clear of it.
     set b [gk::fp::step $d $a 1]
     set c [gk::fp::step $d $b 1]
     list $a $b $c [gk::fp::turn {1.5 1.5 0} -15] [gk::fp::turn {1.5 1.5 350} 15]
-} {{2.5 1.5 0} {3.5 1.5 0} {3.5 1.5 0} {1.5 1.5 345} {1.5 1.5 5}}
+} {{2.5 1.5 0} {3.5 1.5 0} {3.7 1.5 0} {1.5 1.5 345} {1.5 1.5 5}}
 
 # The words of the 3D view: the facing, the side of a click for the
 # camera, and the text of a click on a wall.
@@ -598,3 +599,157 @@ test fp-c64-export {
     }
     set r
 } [expr {[info exists ::env(GAMEKIT_ZTCL)] ? {1 1 1 {the level big is 20 x 15 cells: the C64 first person view takes at most 16 x 16} 40 fast fast} : {1 1 1 {the level big is 20 x 15 cells: the C64 first person view takes at most 16 x 16} skipped}}]
+
+# A box is the same as a setTile per cell, in one pass over the rows,
+# and a box with a key of more than one character is refused.
+test level-box-rows {
+    set d [gk::level::new side 5 3]
+    set a [gk::level::box $d ground -1 0 2 2 G]
+    set b [gk::level::box $d ground 1 1 3 1 H 1]
+    set c [gk::level::box $d ground 4 2 9 9 K 0]
+    list [dict get $a layers ground] [dict get $b layers ground] [dict get $c layers ground]
+} {{GGG.. ..G.. GGG..} {..... .HHH. .....} {..... ..... ....K}}
+
+test level-box-key-checked {
+    set d [gk::level::new side 5 3]
+    catch {gk::level::box $d ground 9 9 10 10 AB} m
+    set m
+} {a tile key is one character: got "AB"}
+
+# A walk stops at the first wall it meets on its way.
+test level-fp-step-stops-at-wall {
+    set d [gk::level::new firstperson 6 3]
+    dict set d layers walls {WWWWWW W.W..W WWWWWW}
+    lassign [gk::fp::step $d {1.5 1.5 0} 2] x y
+    expr {$x < 2 ? "before the wall" : "through the wall"}
+} {before the wall}
+
+# The map edge blocks the camera: a point past it is blocked.
+test level-fp-free-edge {
+    set d [gk::level::new firstperson 4 3]
+    dict set d layers walls {WWWW W..W WWWW}
+    list [gk::fp::free $d -0.5 1.5] [gk::fp::free $d 4.5 1.5] [gk::fp::free $d 1.5 1.5]
+} {0 0 1}
+
+# A turn keeps the angle in 0 to 360 for any number of degrees.
+test level-fp-turn-normal {
+    list [gk::fp::turn {1.25 1.5 120} -730] [gk::fp::turn {1 1 0} -90]
+} {{1.25 1.5 110} {1 1 270}}
+
+test level-fp-maze-seed-checked {
+    set d [gk::level::new firstperson 9 9]
+    catch {gk::fp::maze $d 0 0 9 9 W abc} m
+    set m
+} {the seed of a maze must be a whole number: got "abc"}
+
+# A topdown level is at least as big as the rooms of its exits, so a
+# resize by drag keeps the exits.
+test level-minsize-exits {
+    set d [gk::level::new topdown 32 22]
+    dict set d links [list [dict create from {0 0} side east to {1 0}]]
+    gk::level::minSize $d
+} {32 11}
+
+test level-new-kind-checked {
+    catch {gk::level::new platform} m
+    set m
+} {unknown level kind "platform": use side, topdown, or firstperson}
+
+test level-things-pick-article {
+    set d [gk::level::new side 8 4]
+    catch {gk::things::pick $d "a door"} m
+    set m
+} {this level has no door}
+
+# A move by 0 0 returns the map as it was. An object outside the map is
+# not clamped, so it moves by the full distance.
+test level-group-move-zero {
+    set d [gk::level::new side 8 4]
+    dict set d objects [list [dict create id 1 kind coin x -5 y -5]]
+    set m [gk::group::move $d {1} 0 0]
+    set n [gk::group::move $d {1} 1 0]
+    list [dict get [lindex [dict get $m objects] 0] x] [dict get [lindex [dict get $n objects] 0] x]
+} {-5 -4}
+
+test level-sel-open-broken {
+    gk::app::show levels
+    gk::leveled::open levels/garden-1.level
+    set before $gk::leveled::path
+    try {
+        gk::files::write levels/broken.level "this is not a dict \{"
+        gk::leveled::open levels/broken.level
+        set r [list [expr {$gk::leveled::path eq $before}] [string match "*I could not open broken.level*" [$gk::leveled::w.main.info cget -text]]]
+    } finally {
+        file delete [gk::files::abs levels/broken.level]
+    }
+    set r
+} {1 1}
+
+test level-list-pick-handler {
+    gk::app::show levels
+    bind $gk::leveled::w.side.list <<ListboxSelect>>
+} {gk::leveled::pickFile}
+
+test level-toolbar-layers-first {
+    gk::app::show levels
+    string match *.layers [lindex [pack slaves $gk::leveled::w.main.bar2] 0]
+} 1
+
+test level-keys-cursor {
+    gk::app::show levels
+    gk::leveled::open levels/garden-1.level
+    set ::gk::leveled::tool select
+    gk::leveled::key Right
+    gk::leveled::key Down
+    gk::leveled::key Return
+    set s [gk::sel::get]
+    list $gk::leveled::cursor [dict get $s x] [dict get $s y]
+} {{1 1} 1 1}
+
+test level-copy-note {
+    gk::app::show levels
+    gk::leveled::open levels/garden-1.level
+    set ::gk::leveled::start {0 0}
+    gk::leveled::useTool copy 1 0
+    string match "*Copied 2 x 1 cells*" [$gk::leveled::w.main.info cget -text]
+} 1
+
+test level-paste-empty-note {
+    gk::app::show levels
+    gk::leveled::open levels/garden-1.level
+    set ::gk::leveled::clip {}
+    gk::leveled::useTool paste 0 0
+    string match "*Copy some cells first.*" [$gk::leveled::w.main.info cget -text]
+} 1
+
+# A level file that is gone from the disk is closed, so a later save
+# does not write it back.
+test level-reload-deleted-level {
+    gk::app::show levels
+    try {
+        gk::level::save levels/gone.level [gk::level::new side 8 4]
+        gk::leveled::open levels/gone.level
+        file delete [gk::files::abs levels/gone.level]
+        gk::leveled::reload levels/gone.level
+        set r [list [expr {$gk::leveled::path eq ""}] [file exists [gk::files::abs levels/gone.level]]]
+    } finally {
+        file delete [gk::files::abs levels/gone.level]
+        gk::leveled::open levels/garden-1.level
+    }
+    set r
+} {1 0}
+
+test level-3d-camera-off-wall {
+    gk::app::show levels
+    gk::leveled::create firstperson
+    set made $gk::leveled::path
+    try {
+        set gk::view3d::cam {0.5 0.5 90}
+        gk::view3d::show
+        set r [lrange $gk::view3d::cam 0 2]
+    } finally {
+        gk::leveled::open levels/garden-1.level
+        file delete [gk::files::abs $made]
+    }
+    set r
+} {1.5 1.5 90}

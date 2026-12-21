@@ -29,6 +29,7 @@
 namespace eval gk::level {}
 
 proc gk::level::new {kind {w 32} {h 14}} {
+    if {$kind ni {side topdown firstperson}} {error "unknown level kind \"$kind\": use side, topdown, or firstperson"}
     set d [dict create name Untitled kind $kind tileset "" width $w height $h]
     if {$kind eq "topdown"} {dict set d room {w 16 h 11}}
     set layer [expr {$kind eq "firstperson" ? "walls" : "ground"}]
@@ -330,13 +331,29 @@ proc gk::level::line {d layer x0 y0 x1 y1 key} {
 }
 
 # A box from x0 y0 to x1 y1: its edge, or all of it when FILLED is 1.
+# Each row is changed once. A setTile per cell copies the rows of the layer
+# for each cell, which is slow on a large map.
 proc gk::level::box {d layer x0 y0 x1 y1 key {filled 0}} {
+    if {[string length $key] != 1} {error "a tile key is one character: got \"$key\""}
     lassign [list [expr {min($x0, $x1)}] [expr {min($y0, $y1)}] [expr {max($x0, $x1)}] [expr {max($y0, $y1)}]] ax ay bx by
-    for {set y $ay} {$y <= $by} {incr y} {
-        for {set x $ax} {$x <= $bx} {incr x} {
-            if {$filled || $x == $ax || $x == $bx || $y == $ay || $y == $by} {set d [setTile $d $layer $x $y $key]}
+    set rows [dict get $d layers $layer]
+    for {set y [expr {max($ay, 0)}]} {$y <= $by && $y < [llength $rows]} {incr y} {
+        set row [lindex $rows $y]
+        set len [string length $row]
+        if {$filled || $y == $ay || $y == $by} {
+            # The whole run of the row inside the box.
+            set from [expr {max($ax, 0)}]
+            set to [expr {min($bx, $len - 1)}]
+            if {$to >= $from} {set row [string replace $row $from $to [string repeat $key [expr {$to - $from + 1}]]]}
+        } else {
+            # Only the two sides of the box.
+            foreach x [expr {$ax == $bx ? [list $ax] : [list $ax $bx]}] {
+                if {$x >= 0 && $x < $len} {set row [string replace $row $x $x $key]}
+            }
         }
+        lset rows $y $row
     }
+    dict set d layers $layer $rows
     return $d
 }
 
@@ -489,14 +506,25 @@ proc gk::level::resize {d w h {left 0} {top 0}} {
     return [list $d $dropped]
 }
 
-# The smallest size that keeps each object: {W H}, for a change at the
-# right and the bottom.
+# The smallest size that keeps each object, and in a topdown level the
+# rooms of its exits: {W H}, for a change at the right and the bottom.
 proc gk::level::minSize {d} {
     set w 1
     set h 1
     foreach o [dict get $d objects] {
         set w [expr {max($w, [dict get $o x] + 1)}]
         set h [expr {max($h, [dict get $o y] + 1)}]
+    }
+    if {[dict get $d kind] eq "topdown"} {
+        set rw [dict get $d room w]
+        set rh [dict get $d room h]
+        foreach l [dict get $d links] {
+            foreach room [list [dict get $l from] [dict get $l to]] {
+                lassign $room rx ry
+                set w [expr {max($w, ($rx + 1) * $rw)}]
+                set h [expr {max($h, ($ry + 1) * $rh)}]
+            }
+        }
     }
     return [list $w $h]
 }

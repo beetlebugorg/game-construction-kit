@@ -110,9 +110,18 @@ proc gk::view3d::show {} {
     }
     if {![winfo ismapped $f]} {pack $f -side right -anchor n -padx 6 -before $::gk::leveled::w.main.view}
     set d $::gk::leveled::d
-    if {$level ne $::gk::leveled::path || ![llength $cam] || ![gk::fp::free $d [lindex $cam 0] [lindex $cam 1]]} {
+    if {$level ne $::gk::leveled::path || ![llength $cam]} {
         set cam [gk::fp::start $d]
         set level $::gk::leveled::path
+    } elseif {![gk::fp::free $d [lindex $cam 0] [lindex $cam 1]]} {
+        # An edit put a wall on the camera: it moves to the nearest free
+        # cell, and keeps its angle.
+        lassign [gk::fp::nearest $d [lindex $cam 0] [lindex $cam 1]] nx ny
+        if {$nx eq ""} {
+            set cam [gk::fp::start $d]
+        } else {
+            set cam [list $nx $ny [lindex $cam 2]]
+        }
     }
     render
 }
