@@ -39,6 +39,10 @@ proc dev::cmd::release {args} {
     if {![regexp {^\d+\.\d+\.\d+(-[a-z]+\.\d+)?$} $version]} {error "usage: release VERSION ?-build TARGETS?, such as 0.2.0"}
     set build [expr {[lindex $args 1] eq "-build" ? [lindex $args 2] : ""}]
     if {[string trim [dev::git status --porcelain]] ne ""} {error "the tree has changes: commit or stash them first"}
+    # Checked before any write: the tag comes last, and an existing tag
+    # fails after the release commit.
+    if {![catch {dev::git rev-parse -q --verify refs/tags/v$version}]} {error "the tag v$version exists: choose another version"}
+    if {[file exists changes/$version]} {error "changes/$version exists: choose another version"}
     set notes [dev::release::notes $version]
     set log [dev::readFile CHANGELOG.md]
     set mark "## Unreleased\n"

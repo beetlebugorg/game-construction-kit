@@ -93,15 +93,17 @@ proc dev::land::locked {ref} {
     cd $tree
     try {
         set has_main [expr {![catch {dev::git rev-parse -q --verify origin/main}]}]
+        # Checked before the rebase: a rebase replays the commits of a merge
+        # as a line, so the rebased branch has no merge to find.
+        set merges [string trim [dev::git rev-list --merges [expr {$has_main ? "origin/main..HEAD" : "HEAD"}]]]
+        if {$merges ne ""} {
+            dev::say "land $ref: the branch has a merge commit"
+            return 1
+        }
         if {$has_main} {
             if {[catch {dev::git rebase -q origin/main} msg]} {
                 catch {dev::git rebase --abort}
                 dev::say "land $ref: the rebase on origin/main failed:\n$msg"
-                return 1
-            }
-            set merges [string trim [dev::git rev-list --merges origin/main..HEAD]]
-            if {$merges ne ""} {
-                dev::say "land $ref: the branch has a merge commit"
                 return 1
             }
             set ::dev::base origin/main
@@ -121,6 +123,9 @@ proc dev::land::locked {ref} {
     }
 }
 
+# Lands each branch land/NAME of origin. A land that fails, or raises an
+# error such as a rejected push, writes its lines and the error to the
+# log, keeps the branch, and the next branch still lands.
 proc dev::land::watchOnce {} {
     catch {dev::git fetch -q --prune origin}
     set refs [split [string trim [dev::git for-each-ref --format=%(refname:short) refs/remotes/origin/land/]] \n]
@@ -128,11 +133,17 @@ proc dev::land::watchOnce {} {
         if {$r eq ""} continue
         set name [string range $r [string length origin/land/] end]
         set log [file join [dev::git rev-parse --git-common-dir] land-$name.log]
-        if {[dev::land::one $r] == 0} {
+        set ::dev::sayLog ""
+        set code [catch {dev::land::one $r} result]
+        set text $::dev::sayLog
+        unset ::dev::sayLog
+        if {$code == 0 && $result == 0} {
             catch {dev::git push -q origin --delete land/$name}
         } else {
+            if {$code != 0} {append text "$result\n"}
             set f [open $log a]
             puts $f "[clock format [clock seconds]]: the land of $r failed"
+            puts -nonewline $f $text
             close $f
         }
     }

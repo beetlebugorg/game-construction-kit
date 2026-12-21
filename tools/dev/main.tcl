@@ -29,6 +29,8 @@ proc dev::sh {args} {
 }
 
 proc dev::say {text} {
+    # The lines of a land go to its log too (dev::land::watchOnce).
+    if {[info exists ::dev::sayLog]} {append ::dev::sayLog $text\n}
     puts $text
     flush stdout
 }

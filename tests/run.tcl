@@ -89,7 +89,7 @@ gk::app::start c64
 # A second project with the NES demo, for the tests of the models.
 set gk::test::nesdir [gk::test::project nes]
 
-foreach f [lsort [glob -directory [file dirname $gk::test::root] src/*/*.test.tcl src/target/*/*.test.tcl]] {
+foreach f [concat [lsort [glob -directory [file dirname $gk::test::root] src/*/*.test.tcl src/target/*/*.test.tcl]] [lsort [glob -directory $gk::test::root dev/*.test.tcl]]] {
     if {[llength $argv] && ![string match *[lindex $argv 0]* [file tail $f]]} continue
     if {[catch {source $f} err]} {
         incr gk::test::fail

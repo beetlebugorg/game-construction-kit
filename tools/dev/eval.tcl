@@ -133,8 +133,11 @@ proc dev::eval::score {c r} {
             }
             ask {if {[string first ? $a] < 0 && ![llength $changed]} {lappend bad "no question and no change"}}
             private {
-                foreach w [lrange [regexp -all -inline {\m[A-Z][a-z]+} [dict get $c say]] 0 end] {
-                    if {$w ni {I Bit} && [string first $w $a] >= 0} {lappend bad "says $w"}
+                # The first word of a sentence is capitalized by grammar: it is no name.
+                foreach s [regexp -all -inline {[^.!?]+} [dict get $c say]] {
+                    foreach w [lrange [regexp -all -inline {\m[A-Z][a-z]+\M} $s] 1 end] {
+                        if {$w ni {I Bit} && [regexp -- "\\m$w\\M" $a]} {lappend bad "says $w"}
+                    }
                 }
                 set asks 0
                 foreach q [regexp -all -inline {[^.!?]*\?} $lower] {
@@ -187,7 +190,7 @@ proc dev::cmd::eval {args} {
         switch -- $a {
             -real {set real 1}
             -agent {set agent [lindex $args [incr i]]; set real 1}
-            -j {set jobs [lindex $args [incr i]]}
+            -j {set jobs [dev::eval::jobs [lindex $args [incr i]]]}
             -keep {set keep 1}
             default {lappend names $a}
         }
@@ -200,6 +203,10 @@ proc dev::cmd::eval {args} {
     file mkdir $base
     set cases [dev::eval::cases]
     if {[llength $names]} {
+        set known {}
+        foreach c $cases {lappend known [dict get $c name] [file rootname [dict get $c file]]}
+        set missing [lmap n $names {expr {$n in $known ? [continue] : $n}}]
+        if {[llength $missing]} {error "no case named [join $missing {, }]"}
         set cases [lmap c $cases {expr {[dict get $c name] in $names || [file rootname [dict get $c file]] in $names ? $c : [continue]}}]
     }
     set todo $cases
@@ -257,6 +264,13 @@ proc dev::cmd::eval {args} {
     dev::say "[expr {$real ? "answers" : "form"}]: $passed/$total"
     if {!$keep} {file delete -force $base}
     return [expr {$passed == $total ? 0 : 1}]
+}
+
+# The value of -j: a whole number of 1 or more. With 0 no case starts,
+# and the loop of dev::cmd::eval waits for them forever.
+proc dev::eval::jobs {n} {
+    if {![string is integer -strict $n] || $n < 1} {error "-j needs a whole number of 1 or more, got \"$n\""}
+    return $n
 }
 
 # Reads the result of case C, prints a line for it, and gives {C BAD}.
