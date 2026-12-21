@@ -44,6 +44,16 @@ proc release::build {version targets notes} {
         file mkdir $dir/share
         file copy -force $prefix/share/gamekit $dir/share/gamekit
         gk::files::write [file join [pwd] $dir NOTES.md] $notes
+        # No ROM goes in a bundle (dev::romFile).
+        set roms {}
+        set todo [list $dir]
+        while {[llength $todo]} {
+            set todo [lassign $todo d]
+            foreach p [glob -nocomplain -directory $d *] {
+                if {[file isdirectory $p]} {lappend todo $p} elseif {[dev::romFile $p]} {lappend roms $p}
+            }
+        }
+        if {[llength $roms]} {error "the bundle $name has a ROM: [join $roms {, }]"}
         if {[string match *windows $t]} {
             exec sh -c "cd [list $dist] && zip -qr $name.zip $name"
             set archive $name.zip

@@ -1,0 +1,1 @@
+- **C64 ROMs from VICE**: gamekit ships no ROM. The C64 machine of the Game tab reads the KERNAL, BASIC, and character ROMs of an installed VICE (`brew install vice` on macOS), or of a folder that a grown-up picks. The check `roms` and the release build fail on a ROM in the tree or in a bundle.

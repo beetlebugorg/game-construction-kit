@@ -66,7 +66,7 @@ An empty folder gets a demo game (`--demo c64`, `nes`, or `maze`). gamekit write
 | Linux | The release command has a Linux target, but nobody has tested the window there yet. The game has no sound there yet, and the voice of the system needs `espeak-ng`. |
 | Windows | The release command has a Windows target. Not tested yet, and the game has no sound there yet. |
 
-The C64 ROMs are not in this repository. To play a C64 game in the window, set the folder of your KERNAL, BASIC, and character ROMs in the grown-ups' menu (hold its button for 3 seconds).
+gamekit ships no C64 ROM. To play a C64 game in the window, install VICE (`brew install vice` on macOS): gamekit reads the KERNAL, BASIC, and character ROMs from it at run time. A grown-up can also pick another folder of ROMs in the grown-ups' menu (hold its button for 3 seconds).
 
 This is early software. The [plan](docs/dev/plan.md) has what works and what comes next.
 

@@ -101,7 +101,8 @@ test tool-game-press {
     list [lindex $parts 0 1] [lindex $parts 1 0] [lindex $peek 0 1]
 } {{held {right} for 10 frames} image {$0000 = 70}}
 
-# The C64 machine (VICE x64sc) with the ROMs that ship with gamekit.
+# The C64 machine (VICE x64sc) with the ROMs of an installed VICE (none
+# ship with gamekit): without them the tests give "skipped".
 # A BASIC program is a .prg file of tokenized lines (`c64prg`).
 proc gk::test::c64prg {lines} {
     set body ""

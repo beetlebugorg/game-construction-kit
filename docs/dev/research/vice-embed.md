@@ -39,7 +39,7 @@ VICE is a set of programs, not a library. Each machine is a program (`x64sc` for
 
 The KERNAL, BASIC, and character ROMs are in `data/C64/` of the source, with the drive ROMs in `data/DRIVES/`. The `README` of VICE says: "The ROM files in the `C128', `C64', `CBM-II', `DRIVES', `PET', `PLUS4' `PRINTER' and `VIC20' directories are Copyright C by Commodore Business Machines." They are not under the GPL of VICE.
 
-The decision of the owner: the program has no ROM in it. The ROMs come from one folder: `roms/c64` of the assets of gamekit (`share/gamekit/` beside the program), or a folder that a grown-up picks in the Grown-ups menu. `gk::c64::romdir` finds the folder, and `gk::c64::roms` finds the files in it by the start of their names (`kernal`, `basic`, `chargen`). The 1541 is off (`-drive8type 0`): a program loads into the RAM, so no drive ROM is needed.
+The decision of the owner: the program has no ROM in it. gamekit ships no ROM, in the repository or beside the program: the ROMs come at run time from a folder that a grown-up picks in the Grown-ups menu, else from the C64 folder of an installed VICE (`share/vice/C64` of Homebrew or of a Linux package). The check `roms` of `./dev check` fails on a ROM in the tree, and the release build fails on a ROM in a bundle. `gk::c64::romdir` finds the folder, and `gk::c64::roms` finds the files in it by the start of their names (`kernal`, `basic`, `chargen`). The 1541 is off (`-drive8type 0`): a program loads into the RAM, so no drive ROM is needed.
 
 VICE looks for a ROM at `FOLDER/C64/NAME`, and after it reads the KERNAL it loads it again by the name of its revision. So `arch.c` makes a temp folder with a folder `C64` of links to the three files, one link for each name of a KERNAL in `c64rom.h`.
 

@@ -49,10 +49,13 @@ pub fn build(b: *std.Build) void {
     linkMachines(root, target, nestopia_lib, vice_libs);
     const exe = b.addExecutable(.{ .name = "gamekit", .root_module = root, .use_llvm = true, .use_lld = use_lld });
     b.installArtifact(exe);
-    // The assets: the demo games, the art of Bit, and the ROMs of the
-    // C64, separate works under CC BY-NC 4.0 (licenses/), beside the
-    // program in share/gamekit.
-    b.installDirectory(.{ .source_dir = b.path("assets"), .install_dir = .prefix, .install_subdir = "share/gamekit" });
+    // The assets: the demo games, the art of Bit, and the prompt of the
+    // agent, separate works under CC BY-NC 4.0 (licenses/), beside the
+    // program in share/gamekit. Only these folders go in: no ROM of the
+    // C64 is ever in the program or beside it.
+    inline for (.{ "agent", "bit", "games" }) |dir| {
+        b.installDirectory(.{ .source_dir = b.path("assets/" ++ dir), .install_dir = .prefix, .install_subdir = "share/gamekit/" ++ dir });
+    }
 
     // The unit tests of the Zig models.
     const unit_mod = b.createModule(.{

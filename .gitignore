@@ -4,3 +4,5 @@ zig-pkg/
 /build/
 .gamekit/
 dist/
+assets/roms/
+licenses/c64-roms.txt

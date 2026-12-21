@@ -16,6 +16,7 @@ namespace eval dev {
         size {src/* tests/* tools/*} "each source file has at most 2,000 lines"
         layers {src/*} "the models and the formats use no Tk command"
         private {*} "no local path, user name, or session link in a tracked file"
+        roms {*} "no ROM of the C64 or of its drives in the tree: no file named kernal*, basic*, chargen*, or dos1541*, and no binary file of a ROM size"
         writing {*.md docs/* changes/*} "the docs have no em dash"
         links {*.md docs/* changes/*} "each link of a page goes to a file of the tree, and each #anchor to a heading of that page"
         contrast {src/ui/* assets/bit/* build.zig.zon} "each pair of colors of the window and the canvases meets the contrast bar (gk::theme::pairs)"
@@ -170,6 +171,27 @@ proc dev::check::layers {} {
         # picture in a photo of ztk.
         if {[file tail $f] eq "api.zig"} continue
         if {[string match "*@import(\"ztk\")*" [dev::readFile $f]]} {lappend out "$f: a model imports ztk"}
+    }
+    return $out
+}
+
+# 1 when the file PATH looks like a ROM of the C64 or the 1541: its name
+# starts with kernal, basic, chargen, or dos1541, or it is a binary file
+# (no extension, or .bin, .rom, .64c) of 4, 8, or 16 KB. gamekit ships
+# no ROM: the ROMs come at run time from an installed VICE.
+proc dev::romFile {path} {
+    set name [string tolower [file tail $path]]
+    foreach w {kernal basic chargen dos1541} {
+        if {[string match $w* $name]} {return 1}
+    }
+    if {[file extension $name] in {"" .bin .rom .64c} && [file isfile $path] && [file size $path] in {4096 8192 16384}} {return 1}
+    return 0
+}
+
+proc dev::check::roms {} {
+    set out {}
+    foreach f [dev::files] {
+        if {[dev::romFile $f]} {lappend out "$f: a ROM, or a file named as one: gamekit ships no ROM"}
     }
     return $out
 }
