@@ -106,3 +106,25 @@ test sound-applies-apu {
 test sound-pw-end-shown {
     list [gk::sound::shown pw_end -1] [gk::sound::shown pw_end 3000] [gk::sound::shown pw -1]
 } {{} 3000 -1}
+
+# The list shows plain names; the file keeps the raw keys.
+test sounded-param-label {
+    list [gk::sounded::paramLabel cutoff sid] [gk::sounded::paramLabel freq apu] [gk::sounded::paramLabel wave sid] [gk::sounded::paramLabel pw_end sid]
+} {Muffle Pitch {Sound shape} {Width end}}
+
+# The example in the empty box is not a request.
+test sounded-hint {
+    set ::gk::sounded::ask ""
+    gk::sounded::hintShow
+    set shown [expr {$::gk::sounded::ask eq $::gk::sounded::hint}]
+    gk::sounded::hintClear
+    list $shown $::gk::sounded::ask
+} {1 {}}
+
+# The status line says what a change of the selected parameter does.
+test sounded-selected-text {
+    set ::gk::sounded::d {chip sid}
+    set text [gk::sounded::selectedText {editor sound file x chip sid plot parameters param cutoff value 800}]
+    set ::gk::sounded::d {}
+    set text
+} {Muffle: 800. Lower = more muffled, higher = more buzzy.}

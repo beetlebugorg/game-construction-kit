@@ -1,0 +1,1 @@
+- **Sound tab in plain words:** the parameters have names such as Muffle, Fade in, and Hold time, with the raw key in the tooltip. The plots have plain titles, the filter axis reads "deep hum" and "high squeak", and the status line says what a higher or lower value does. The Play button is on the title row, and the box for the request shows an example until you click in it.

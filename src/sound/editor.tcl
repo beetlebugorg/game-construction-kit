@@ -26,6 +26,7 @@ namespace eval gk::sounded {
     variable vals
     variable plots {}
     variable lastplay ""
+    variable hint "a laser zap that falls fast"
 }
 
 proc gk::sounded::build {w} {
@@ -43,15 +44,19 @@ proc gk::sounded::build {w} {
 
     ttk::frame $w.main
     ttk::frame $w.main.ask
-    ttk::label $w.main.ask.l -text "Describe the sound:"
+    ttk::label $w.main.ask.l -text "Tell Bit what it should sound like:"
     ttk::entry $w.main.ask.e -textvariable gk::sounded::ask
     ttk::button $w.main.ask.b -text "Ask Bit" -command gk::sounded::askAgent
-    ttk::button $w.main.ask.play -text "Play" -command gk::sounded::play
     bind $w.main.ask.e <Return> gk::sounded::askAgent
+    bind $w.main.ask.e <FocusIn> gk::sounded::hintClear
+    bind $w.main.ask.e <FocusOut> gk::sounded::hintShow
     pack $w.main.ask.l -side left
-    pack $w.main.ask.play $w.main.ask.b -side right -padx 2
+    pack $w.main.ask.b -side right -padx 2
     pack $w.main.ask.e -side left -fill x -expand 1 -padx 6
 
+    # The title row has the name of the sound and the Play button at its right end.
+    ttk::frame $w.main.head
+    ttk::button $w.main.play -text "Play it!" -style Big.TButton -command gk::sounded::play
     ttk::label $w.main.title -text "" -font [gk::theme::font title] -anchor w
     ttk::label $w.main.desc -text "" -anchor w -wraplength 800
 
@@ -63,7 +68,9 @@ proc gk::sounded::build {w} {
 
     ttk::label $w.main.info -text "" -anchor w -justify left -wraplength 900
     pack $w.main.ask -side top -fill x -padx 6 -pady 6
-    pack $w.main.title -side top -fill x -padx 8
+    pack $w.main.head -side top -fill x -padx 8
+    pack $w.main.play -in $w.main.head -side right -padx {8 0} -pady 2
+    pack $w.main.title -in $w.main.head -side left -fill x -expand 1
     pack $w.main.desc -side top -fill x -padx 8 -pady {0 4}
     pack $w.main.info -side bottom -fill x -padx 8 -pady 6
     pack $w.main.body -side top -fill both -expand 1 -padx 6
@@ -73,6 +80,7 @@ proc gk::sounded::build {w} {
 
     bind $w.main.body.plots <ButtonPress-1> {gk::sounded::plotClick %x %y}
     bind $w.main.body.plots <Configure> gk::sounded::drawPlots
+    hintShow
     refreshList
     return $w
 }
@@ -151,7 +159,7 @@ proc gk::sounded::drawParams {} {
     foreach {name kind range text} [gk::sound::params [dict get $d chip]] {
         if {![gk::sound::applies $d $name]} continue
         set vals($name) [gk::sound::shown $name [gk::sound::value $d $name]]
-        ttk::label $f.n$row -text $name -font [gk::theme::font mono]
+        ttk::label $f.n$row -text [paramLabel $name [dict get $d chip]] -font [gk::theme::font mono]
         switch $kind {
             choice {
                 ttk::combobox $f.v$row -values $range -textvariable gk::sounded::vals($name) -width 9 -state readonly
@@ -171,11 +179,47 @@ proc gk::sounded::drawParams {} {
         }
         # The meaning of the parameter is the tooltip of its name, and
         # the text of the selection after a click on the name.
-        catch {ztk::tooltip $f.n$row $text}
+        catch {ztk::tooltip $f.n$row "$name: $text"}
         grid $f.n$row $f.v$row -row $row -sticky w -padx 2 -pady 1
         bind $f.n$row <ButtonPress-1> [list gk::sounded::selectParam $name]
         incr row
     }
+}
+
+# The plain name of a parameter in the list. The raw key stays in the
+# file and in the tooltip.
+proc gk::sounded::paramLabel {name chip} {
+    if {$chip eq "apu" && $name eq "freq"} {return Pitch}
+    set labels {
+        wave {Sound shape} freq {Start pitch} freq_end {End pitch} sweep_ms {Slide time}
+        pw {Pulse width} pw_end {Width end} attack {Fade in} decay {Fade down} sustain {Hold level}
+        release {Fade out} gate_ms {Hold time} cutoff Muffle resonance Buzz volume Loudness
+        vibrato_hz Wobble vibrato_cents {Wobble depth}
+    }
+    if {[dict exists $labels $name]} {return [dict get $labels $name]}
+    return $name
+}
+
+# What a higher or lower value does, for the status line. Gives "" for a
+# parameter without a short direction.
+proc gk::sounded::direction {name} {
+    set words {
+        cutoff {Lower = more muffled, higher = more buzzy.}
+        resonance {Higher = more buzz at the filter edge.}
+        attack {Higher = slower fade in.}
+        decay {Higher = slower fade down.}
+        sustain {Higher = louder hold.}
+        release {Higher = slower fade out.}
+        gate_ms {Longer = the hold lasts longer.}
+        freq {Higher = higher pitch.}
+        freq_end {Higher = the slide ends higher.}
+        sweep_ms {Longer = slower slide.}
+        vibrato_hz {Higher = faster wobble.}
+        vibrato_cents {Higher = deeper wobble.}
+        volume {Higher = louder.}
+    }
+    if {[dict exists $words $name]} {return [dict get $words $name]}
+    return ""
 }
 
 # Writes a parameter from its box to the file.
@@ -307,13 +351,13 @@ proc gk::sounded::drawPlots {} {
         switch $name {
             waveform {
                 set wave [expr {$chip eq "sid" ? [gk::sound::value $d wave] : [gk::sound::value $d channel]}]
-                frame $c $x0 $y0 $x1 $y1 [expr {$wave eq "noise" ? "waveform: noise, one step of the register a point" : "waveform: $wave, one cycle"}]
+                frame $c $x0 $y0 $x1 $y1 "Shape of one buzz ($wave)"
                 set mid [expr {($y0 + 18 + $y1 - 6) / 2.0}]
                 $c create line [expr {$x0 + 6}] $mid [expr {$x1 - 6}] $mid -fill [gk::theme::color axis] -dash {2 3}
                 line $c $x0 $y0 $x1 $y1 [gamekit::sound plot $d cycle $n] -1.05 1.05 [gk::theme::color plot]
             }
             envelope {
-                frame $c $x0 $y0 $x1 $y1 "envelope over [format %.0f $dur] ms"
+                frame $c $x0 $y0 $x1 $y1 "Loudness over time: [format %.0f $dur] ms"
                 line $c $x0 $y0 $x1 $y1 [gamekit::sound plot $d envelope $n] 0 1.05 [gk::theme::color plot2] plot {8 3}
                 if {$chip eq "sid"} {phaseMarks $c $x0 $y0 $x1 $y1 $dur}
             }
@@ -322,15 +366,18 @@ proc gk::sounded::drawPlots {} {
                 set lo [tcl::mathfunc::min {*}$pts]
                 set hi [tcl::mathfunc::max {*}$pts]
                 if {$hi - $lo < 1} {set lo [expr {$lo * 0.5}]; set hi [expr {$hi * 1.5 + 1}]}
-                frame $c $x0 $y0 $x1 $y1 "pitch: [format %.0f [lindex $pts 0]] to [format %.0f [lindex $pts end]] Hz"
+                set first [format %.0f [lindex $pts 0]]
+                set last [format %.0f [lindex $pts end]]
+                set verb [expr {$last < $first ? "falls from $first to $last" : ($last > $first ? "rises from $first to $last" : "stays at $first")}]
+                frame $c $x0 $y0 $x1 $y1 "Pitch $verb"
                 line $c $x0 $y0 $x1 $y1 $pts $lo $hi [gk::theme::color plot3] plot {2 3}
             }
             filter {
                 set mode [gk::sound::value $d filter]
                 frame $c $x0 $y0 $x1 $y1 "filter: $mode [gk::sound::value $d cutoff], res [gk::sound::value $d resonance]"
                 line $c $x0 $y0 $x1 $y1 [gamekit::sound plot $d filter $n] -40 15 [gk::theme::color hover] plot {8 3 2 3}
-                $c create text [expr {$x0 + 6}] [expr {$y1 - 4}] -text "20 Hz" -anchor sw -fill [gk::theme::color dim] -font [gk::theme::font small]
-                $c create text [expr {$x1 - 6}] [expr {$y1 - 4}] -text "20 kHz" -anchor se -fill [gk::theme::color dim] -font [gk::theme::font small]
+                $c create text [expr {$x0 + 6}] [expr {$y1 - 4}] -text "deep hum" -anchor sw -fill [gk::theme::color dim] -font [gk::theme::font small]
+                $c create text [expr {$x1 - 6}] [expr {$y1 - 4}] -text "high squeak" -anchor se -fill [gk::theme::color dim] -font [gk::theme::font small]
             }
             duty {
                 set ch [gk::sound::value $d channel]
@@ -373,8 +420,9 @@ proc gk::sounded::phaseMarks {c x0 y0 x1 y1 dur} {
         set xa [expr {$x0 + 6 + ($x1 - $x0 - 12) * $from / $dur}]
         set xb [expr {$x0 + 6 + ($x1 - $x0 - 12) * $to / $dur}]
         $c create line $xa [expr {$y0 + 16}] $xa [expr {$y1 - 4}] -fill [gk::theme::color axis] -dash {2 2}
-        if {$xb - $xa > 24} {
-            $c create text [expr {($xa + $xb) / 2.0}] [expr {$y1 - 6}] -text [string index $name 0] -anchor s -fill [gk::theme::color dim] -font [gk::theme::font small]
+        set word [dict get {attack {fade in} decay {fade down} sustain hold release {fade out}} $name]
+        if {$xb - $xa > [font measure [gk::theme::font small] $word] + 8} {
+            $c create text [expr {($xa + $xb) / 2.0}] [expr {$y1 - 6}] -text $word -anchor s -fill [gk::theme::color dim] -font [gk::theme::font small]
         }
     }
 }
@@ -453,6 +501,23 @@ proc gk::sounded::selectParam {name} {
     return $sel
 }
 
+# One plain sentence about the selection: a parameter with its value and
+# what a change does, or the plot that was clicked.
+proc gk::sounded::selectedText {sel} {
+    variable d
+    if {[dict get $sel plot] eq "parameters" && [dict exists $sel param]} {
+        set p [dict get $sel param]
+        set dir [direction $p]
+        if {$dir eq ""} {
+            foreach {n kind range text} [gk::sound::params [dict get $d chip]] {
+                if {$n eq $p} {set dir "[string toupper [string index $text 0]][string range $text 1 end]."}
+            }
+        }
+        return "[paramLabel $p [dict get $d chip]]: [dict get $sel value]. $dir"
+    }
+    return "Selected: [gk::sound::describe $sel]"
+}
+
 proc gk::sounded::markSelection {} {
     variable w
     variable path
@@ -480,7 +545,7 @@ proc gk::sounded::showInfo {} {
     set sel [gk::sel::get]
     set text "Click a plot or a parameter to point at it."
     if {[dict size $sel] && [dict get $sel editor] eq "sound" && [dict get $sel file] eq $path} {
-        set text "Selected: [gk::sound::describe $sel]"
+        set text [selectedText $sel]
     }
     if {[llength $problems]} {append text "\nProblem: [join $problems {; }]"}
     if {$lastplay ne ""} {append text "\n$lastplay"}
@@ -496,11 +561,32 @@ proc gk::sounded::play {} {
     showInfo
 }
 
+# The example in the box is shown while the box is empty and not focused.
+# It is the text of `ask`, so askAgent skips it.
+proc gk::sounded::hintShow {} {
+    variable w
+    variable ask
+    variable hint
+    if {[string trim $ask] ne ""} return
+    set ask $hint
+    $w.main.ask.e configure -foreground [gk::theme::color dim]
+}
+
+proc gk::sounded::hintClear {} {
+    variable w
+    variable ask
+    variable hint
+    if {$ask ne $hint} return
+    set ask ""
+    $w.main.ask.e configure -foreground [gk::theme::color text]
+}
+
 # Sends the request to Bit, with the file to change.
 proc gk::sounded::askAgent {} {
     variable ask
     variable path
-    if {[string trim $ask] eq ""} return
+    variable hint
+    if {[string trim $ask] eq "" || $ask eq $hint} return
     set file [expr {$path eq "" ? "a new file in sounds/" : $path}]
     gk::app::ask "Sound editor, $file: $ask. Keep my words in description."
     set ask ""
