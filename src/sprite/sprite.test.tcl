@@ -218,3 +218,36 @@ test chars-level-export {
         [string match "*ztcl::board::data 0xC800 \{255 215 *" $text] [lsearch -inline $files *charlvl*] \
         [catch {gk::c64::exportLevel levels/garden-1.level} m] $m
 } {1000 1 0 {10 14 9 9} 1 build/level-charlvl-c64.tcl 1 {the level garden-1 has no C64 character set: its tile set needs mode chars}}
+
+# Add Frame in a tile set keeps each tile with its own key, name, solid,
+# and rows: the new frame gets a tile dict of its own at the same index.
+test tiles-add-frame-keeps-tiles {
+    set rel tilesets/abc-add.tiles
+    set t [list [dict create key a name A solid 1 rows [lrepeat 8 11111111]] \
+        [dict create key b name B solid 0 rows [lrepeat 8 22222222]] \
+        [dict create key c name C solid 0 rows [lrepeat 8 33333333]]]
+    gk::sprite::save $rel [dict create target c64 palette {0 1 2 3} tiles $t]
+    gk::sprited::open $rel
+    set gk::sprited::frame 0
+    gk::sprited::addFrame
+    set out [dict get [gk::sprite::load $rel] tiles]
+    file delete [gk::files::abs $rel]
+    lmap x $out {list [dict get $x key] [dict get $x name] [dict get $x solid] [lindex [dict get $x rows] 0]}
+} {{a A 1 11111111} {A tile1 0 00000000} {b B 0 22222222} {c C 0 33333333}}
+
+# Add Frame in a tile set with no free key refuses and leaves the tiles
+# and shows the reason in the problems of the editor.
+test tiles-add-frame-no-key {
+    set rel tilesets/full-add.tiles
+    set keys [split ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789 ""]
+    set t {}
+    foreach k $keys {lappend t [dict create key $k name t solid 0 rows [lrepeat 8 0000]]}
+    gk::sprite::save $rel [dict create target c64 palette {0 1 2 3} tiles $t]
+    gk::sprited::open $rel
+    set gk::sprited::frame 0
+    set before [llength [dict get [gk::sprite::load $rel] tiles]]
+    gk::sprited::addFrame
+    set after [llength [dict get [gk::sprite::load $rel] tiles]]
+    file delete [gk::files::abs $rel]
+    list $before $after [string match "*no free key*" [lindex $gk::sprited::problems 0]]
+} {62 62 1}

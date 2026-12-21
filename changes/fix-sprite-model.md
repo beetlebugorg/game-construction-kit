@@ -1,0 +1,1 @@
+- **Tile sets**: Add Frame on a tile set keeps each tile with its own key, name, and rows. A tile set with no free key refuses the new frame and says so in the problems of the editor, instead of raising an error.

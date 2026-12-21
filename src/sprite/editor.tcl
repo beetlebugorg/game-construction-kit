@@ -504,9 +504,23 @@ proc gk::sprited::step {k} {
 proc gk::sprited::addFrame {{copy 0}} {
     variable d
     variable frame
+    variable problems
     set frames [gk::sprite::frames $d]
     set f [lindex $frames $frame]
     if {!$copy} {set f [lrepeat [llength $f] [string repeat 0 [string length [lindex $f 0]]]]}
+    if {[dict exists $d tiles]} {
+        # A tile set pairs its frames with its tile dicts by index, so the
+        # new frame needs its own tile dict at the same index.
+        set tiles [dict get $d tiles]
+        if {[catch {gk::sprite::nextKey $tiles} key]} {
+            set problems [list "a tile set has no free key for a new tile: delete a tile first"]
+            draw
+            return
+        }
+        set t [dict create key $key name tile[expr {$frame + 1}] solid 0]
+        if {[gk::sprite::chars $d]} {dict set t color 1}
+        dict set d tiles [linsert $tiles [expr {$frame + 1}] $t]
+    }
     set frames [linsert $frames [expr {$frame + 1}] $f]
     set d [gk::sprite::withFrames $d $frames]
     incr frame
