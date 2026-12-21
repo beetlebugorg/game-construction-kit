@@ -1,0 +1,2 @@
+- **Bad input stops no longer crash.** `gamekit::sprite decode` rejects a width outside 1 to 1024 or a nes width under 8, and sizes the c64 rows at their fixed width. `gamekit::gif` reports a frame over 65,535 pixels as too large. `gamekit::machine open` with a bad kind or bad ROM arguments keeps the running machine.
+- **Long sessions keep the fake machine's sound.** The square wave of the fake machine no longer overflows after about 100 seconds.

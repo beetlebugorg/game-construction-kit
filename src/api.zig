@@ -54,12 +54,16 @@ fn cmdGif(it: *Interp, args: []const Value, _: ?*Cmd) Error!Value {
     const items = try it.list(args[2]);
     const frames = try it.alloc().alloc(gif.Frame, items.len);
     for (items, 0..) |item, i| {
-        const img = ztk.png.decode(it.alloc(), try bytesOf(it, item)) catch return it.fail("frame {d} is no PNG image", .{i});
+        const img = ztk.png.decode(it.alloc(), try bytesOf(it, item)) catch |e| {
+            if (e == error.OutOfMemory) return error.OutOfMemory;
+            return it.fail("frame {d} is no PNG image", .{i});
+        };
         frames[i] = .{ .width = img.width, .height = img.height, .rgba = img.pixels };
     }
     const out = gif.encode(it.alloc(), frames, @intCast(delay)) catch |e| switch (e) {
         error.NoFrames => return it.fail("no frames", .{}),
         error.SizeDiffers => return it.fail("the frames differ in size", .{}),
+        error.TooLarge => return it.fail("the image is too large for a GIF", .{}),
         else => return error.OutOfMemory,
     };
     return ztcl.value.newBytes(it.alloc(), out);

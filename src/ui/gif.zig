@@ -50,6 +50,7 @@ fn cubeIndex(p: []const u8) u8 {
 
 fn makePalette(gpa: std.mem.Allocator, frames: []const Frame) !Palette {
     var pal: Palette = .{ .exact = std.AutoHashMap(u24, u8).init(gpa) };
+    errdefer pal.exact.deinit();
     outer: for (frames) |f| {
         var i: usize = 0;
         while (i < f.width * f.height) : (i += 1) {
@@ -164,6 +165,8 @@ pub fn encode(gpa: std.mem.Allocator, frames: []const Frame, delay_cs: u16) ![]u
     const fw = frames[0].width;
     const fh = frames[0].height;
     for (frames) |f| if (f.width != fw or f.height != fh) return error.SizeDiffers;
+    // The logical screen size of a GIF is two bytes each.
+    if (fw > 0xffff or fh > 0xffff) return error.TooLarge;
     var pal = try makePalette(gpa, frames);
     defer pal.exact.deinit();
     var out: std.ArrayList(u8) = .empty;
@@ -288,6 +291,28 @@ test "lzw: the indexes come back" {
     const back = try unlzw(gpa, out.items, idx.len);
     defer gpa.free(back);
     try std.testing.expectEqualSlices(u8, &idx, back);
+}
+
+test "encode refuses a frame that a GIF cannot hold" {
+    const gpa = std.testing.allocator;
+    const px = try gpa.alloc(u8, 65536 * 4);
+    defer gpa.free(px);
+    @memset(px, 0);
+    try std.testing.expectError(error.TooLarge, encode(gpa, &.{.{ .width = 65536, .height = 1, .rgba = px }}, 1));
+}
+
+test "encode frees its palette when memory runs out" {
+    const px = [_]u8{ 1, 2, 3, 255, 4, 5, 6, 255, 7, 8, 9, 255 };
+    var n: usize = 0;
+    while (n < 40) : (n += 1) {
+        var failing = std.testing.FailingAllocator.init(std.testing.allocator, .{ .fail_index = n });
+        const gpa = failing.allocator();
+        if (encode(gpa, &.{.{ .width = 3, .height = 1, .rgba = &px }}, 1)) |out| {
+            gpa.free(out);
+        } else |e| {
+            try std.testing.expectEqual(error.OutOfMemory, e);
+        }
+    }
 }
 
 test "encode: the header, the table, and the frames" {
