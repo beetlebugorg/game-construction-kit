@@ -107,6 +107,16 @@ fn strList(it: *Interp, items: []const []const u8) Error!Value {
     return ztcl.value.newList(it.alloc(), vals);
 }
 
+/// The largest width that `gamekit::sprite decode` takes, in pixels.
+const max_width = 1024;
+
+/// The width argument of `gamekit::sprite decode`, checked before the cast.
+fn widthOf(it: *Interp, v: Value) Error!usize {
+    const w = try it.int(v);
+    if (w < 1 or w > max_width) return it.fail("the width must be from 1 to {d}", .{max_width});
+    return @intCast(w);
+}
+
 fn cmdSprite(it: *Interp, args: []const Value, _: ?*Cmd) Error!Value {
     if (args.len < 2) return it.fail("wrong # args: should be \"gamekit::sprite check|encode|decode ...\"", .{});
     const sub = try it.str(args[1]);
@@ -135,7 +145,8 @@ fn cmdSprite(it: *Interp, args: []const Value, _: ?*Cmd) Error!Value {
         if (args.len < 4 or args.len > 5) return it.fail("wrong # args: should be \"gamekit::sprite decode format bytes ?width?\"", .{});
         const f = try formatOf(it, args[2]);
         const bytes = try bytesOf(it, args[3]);
-        const width: usize = if (args.len == 5) @intCast(try it.int(args[4])) else if (f == .c64hires) 24 else if (f == .c64multi) 12 else if (f == .c64char) 4 else 8;
+        const width: usize = if (args.len == 5) try widthOf(it, args[4]) else if (f == .c64hires) 24 else if (f == .c64multi) 12 else if (f == .c64char) 4 else 8;
+        if (f == .nes and width < 8) return it.fail("the nes width must be at least 8", .{});
         const need: usize = switch (f) {
             .c64hires, .c64multi => 63,
             .c64char => 8,
@@ -145,7 +156,13 @@ fn cmdSprite(it: *Interp, args: []const Value, _: ?*Cmd) Error!Value {
         if (bytes.len < need or (f == .nes and bytes.len % need != 0)) return it.fail("wrong byte count {d}", .{bytes.len});
         const h: usize = if (f == .nes) bytes.len / 16 / (width / 8) * 8 else if (f == .c64char) 8 else 21;
         const min_w: usize = if (f == .c64char) 4 else 0;
-        const buf = try it.alloc().alloc(u8, h * @max(width, min_w));
+        // The c64 rows have a fixed width in codec.decode, whatever the width argument.
+        const row_w: usize = switch (f) {
+            .c64hires => 24,
+            .c64multi => 12,
+            else => @max(width, min_w),
+        };
+        const buf = try it.alloc().alloc(u8, h * row_w);
         const rows = try it.alloc().alloc([]const u8, h);
         _ = codec.decode(f, bytes, width, buf, rows);
         return strList(it, rows);

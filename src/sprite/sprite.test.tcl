@@ -62,6 +62,30 @@ test sprite-nes-decode {
     gamekit::sprite decode nes [gamekit::sprite encode nes $f] 8
 } {01230000 00000000 00000000 00000000 00000000 00000000 00000000 33333333}
 
+test sprite-decode-c64-small-width {
+    set r [gamekit::sprite decode c64hires [binary format x63] 8]
+    set m [gamekit::sprite decode c64multi [binary format x63] 4]
+    list [llength $r] [string length [lindex $r 20]] [llength $m] [string length [lindex $m 20]]
+} {21 24 21 12}
+
+test sprite-decode-nes-small-width {
+    set out {}
+    foreach w {1 7} {
+        catch {gamekit::sprite decode nes [binary format x16] $w} m
+        lappend out $m
+    }
+    set out
+} {{the nes width must be at least 8} {the nes width must be at least 8}}
+
+test sprite-decode-bad-width {
+    set out {}
+    foreach w {-8 0 9223372036854775800} {
+        catch {gamekit::sprite decode c64hires [binary format x63] $w} m
+        lappend out $m
+    }
+    set out
+} {{the width must be from 1 to 1024} {the width must be from 1 to 1024} {the width must be from 1 to 1024}}
+
 test sprite-colors {
     join [gk::sprite::colors [dict create format c64multi colors {bg 0 mc1 1 sprite 2 mc2 6}]]
 } {#000000 #ffffff #68372b #352879}
