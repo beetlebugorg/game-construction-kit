@@ -6,7 +6,7 @@ gamekit has no terminal. You talk to Bit, the small robot at the bottom left of 
 2. Hold the space bar, or hold Bit, and say what you want: "Make this longer."
 3. Bit says "OK, making it longer!" at once, and changes it. Then Bit says what it did.
 
-A tap of the space bar or of Bit works too: Bit listens until you stop talking. The **Oops!** button, and the word "undo", put back the last change. "Stop" makes Bit quiet.
+A tap of the space bar or of Bit works too: Bit listens until you stop talking. The **Oops!** button, and the word "undo", put back the last change. "Stop" stops the agent, and "be quiet" silences Bit's voice.
 
 With no microphone, press Return and type a line, then Return again.
 

@@ -7,11 +7,15 @@
 # box to type a line instead; Return in the window opens it too.
 #
 # The final text goes to `request`: the words "undo" and "oops" undo at
-# once, "stop" and "be quiet" stop the voice, and the rest goes to the
-# agent with the selection. Bit says a short "OK, making it longer!"
-# (gk::ack) at once while the agent works, then the answer of the agent.
-# Bit says no error code: a turn that fails says "Oops, that did not
-# work. Try again?", and the error goes to the log.
+# once, "stop" stops the agent, "be quiet" stops the voice, and the rest
+# goes to the agent with the selection. Bit says a short "OK, making it
+# longer!" (gk::ack) at once while the agent works, then the answer of
+# the agent. Bit says no error code: a turn that fails says "Oops, that
+# did not work. Try again?", and the error goes to the log. An auth
+# failure says that a grown-up needs to log in.
+#
+# A listen keeps its pose: the events of the agent and the speech do not
+# change the mood while the child talks (gk::talk::mood).
 #
 # Each step writes its time in `marks` (ms), for the tests of the
 # latency: press, listening, final, ack, request, answer.
@@ -28,7 +32,8 @@ namespace eval gk::talk {
     variable typing ""
     variable words {
         undo {undo oops {oops undo} {undo that} {undo it} {go back}}
-        quiet {stop {be quiet} quiet shh hush {stop talking}}
+        halt {stop {stop it} {stop that}}
+        quiet {{be quiet} quiet shh hush {stop talking}}
     }
 }
 
@@ -48,6 +53,7 @@ proc gk::talk::press {} {
     catch {gk::voice::call tts stop}
     if {[gk::voice::pick stt] eq ""} {
         gk::bit::mood idle
+        speak "I can't hear yet. Type to me here, then press Return."
         type
         return
     }
@@ -77,6 +83,16 @@ proc gk::talk::release {{how ""}} {
     if {$how ne "force" && [clock milliseconds] - $pressed < $hold} return
     after cancel $timeout
     catch {gk::voice::call stt stop}
+    # A forced release ends the listen even when the backend sends no final text.
+    if {$how eq "force"} {set listening 0}
+}
+
+# Bit's mood, unless a listen has the pose: the agent and the speech do
+# not change it while the child talks.
+proc gk::talk::mood {m} {
+    variable listening
+    if {$listening} return
+    gk::bit::mood $m
 }
 
 proc gk::talk::heard {kind text} {
@@ -125,23 +141,31 @@ proc gk::talk::request {text} {
             oops
             return
         }
+        halt {
+            halt
+            return
+        }
         quiet {
             catch {gk::voice::call tts stop}
             gk::bit::mood idle
-            gk::bit::say ""
+            gk::bit::say "OK, I'm quiet."
             return
         }
     }
     if {![gk::agent::available]} {
-        speak "I can't think right now. Ask a grown-up to start me with my helper."
+        speak "I can't think right now. Ask a grown-up to help."
         gk::bit::mood sorry
+        # The tour goes on: the request is answered, with no answer of Bit.
+        gk::firstrun::event request
         return
     }
-    gk::undo::checkpoint
+    # The snapshot is taken when no turn runs: while the agent writes, the
+    # files are mid-edit, and an undo to that snapshot is not the state before.
+    if {![gk::agent::busy]} {gk::undo::checkpoint}
     set ack [gk::ack::phrase $text]
     mark ack
     speak $ack
-    gk::bit::mood thinking
+    if {[gk::bit::state] ne "speaking"} {gk::bit::mood thinking}
     set sel [gk::sel::get]
     gk::agent::ask $text [expr {[dict size $sel] ? [gk::sel::describe $sel] : ""}]
     mark request
@@ -153,7 +177,7 @@ proc gk::talk::agent {kind text} {
     switch $kind {
         tool {
             gk::drawer::add tool $text
-            if {[gk::bit::state] ni {speaking}} {gk::bit::mood thinking}
+            if {[gk::bit::state] ni {speaking}} {mood thinking}
         }
         text {gk::drawer::add bit $text}
         done {
@@ -165,9 +189,29 @@ proc gk::talk::agent {kind text} {
         error {
             gk::log "agent: $text"
             gk::drawer::add error $text
-            speak "Oops, that did not work. Try again?"
-            gk::bit::mood sorry
+            speak [failure $text]
+            mood sorry
         }
+    }
+}
+
+# What Bit says for a failed turn with the error TEXT. An error about the
+# login says what the grown-up does; the other errors give no reason.
+proc gk::talk::failure {text} {
+    if {[regexp -nocase {log ?in|not logged|logged out|authenticat|api key|unauthori[sz]ed|credential} $text]} {
+        return "A grown-up needs to log in to my helper. Run claude in a terminal, then try again."
+    }
+    return "Oops, that did not work. Try again?"
+}
+
+# Stops the agent when it works, with a word to the child. The stop of
+# the agent drops the turns that wait in its queue.
+proc gk::talk::halt {} {
+    if {[gk::agent::busy]} {
+        gk::agent::stop
+        speak "OK, I stopped."
+    } else {
+        speak "I'm not doing anything."
     }
 }
 
@@ -183,22 +227,28 @@ proc gk::talk::short {text} {
 proc gk::talk::speak {text} {
     gk::bit::say $text
     if {[gk::voice::setting mute] || [gk::voice::pick tts] eq ""} {
-        if {![gk::agent::busy]} {gk::bit::mood idle}
+        if {![gk::agent::busy]} {mood idle}
         return
     }
-    gk::bit::mood speaking
+    mood speaking
     if {[catch {gk::voice::call tts say $text gk::talk::spoken} m]} {
         gk::log "voice: $m"
-        gk::bit::mood idle
+        mood idle
     }
 }
 
 proc gk::talk::spoken {} {
     if {[gk::bit::state] ne "speaking"} return
-    gk::bit::mood [expr {[gk::agent::busy] ? "thinking" : "idle"}]
+    mood [expr {[gk::agent::busy] ? "thinking" : "idle"}]
 }
 
 proc gk::talk::oops {} {
+    # The undo of a turn that still writes would restore files that the
+    # turn changes after the restore, so Oops waits for the turn.
+    if {[gk::agent::busy]} {
+        speak "Wait, I'm still changing it. Let me finish, then I'll put it back."
+        return
+    }
     set n [gk::undo::oops]
     gk::files::poll
     gk::firstrun::event undo
@@ -222,6 +272,7 @@ proc gk::talk::type {} {
 
 proc gk::talk::typed {} {
     variable typing
+    if {$typing eq "" || ![winfo exists $typing]} return
     set text [string trim [$typing get]]
     untype
     if {$text ne ""} {
@@ -232,6 +283,7 @@ proc gk::talk::typed {} {
 
 proc gk::talk::untype {} {
     variable typing
+    if {$typing eq "" || ![winfo exists $typing]} return
     set p [winfo parent $typing]
     pack forget $typing
     pack $p.bubble -side left -fill x -expand 1 -padx 8 -after $p.bit
@@ -248,5 +300,7 @@ proc gk::talk::bind {} {
 
 proc gk::talk::free {w} {
     if {$w eq "" || ![winfo exists $w]} {return 1}
-    expr {[winfo class $w] ni {Entry TEntry Text Spinbox TSpinbox TCombobox}}
+    # A list and a box of text keep their own keys: Return in the list of
+    # the levels picks nothing for Bit.
+    expr {[winfo class $w] ni {Entry TEntry Text Spinbox TSpinbox TCombobox Listbox}}
 }

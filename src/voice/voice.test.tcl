@@ -77,7 +77,78 @@ test ack-lead-words {
 
 test talk-words {
     lmap t {Undo "Oops!" "undo that" "stop" "make it blue"} {gk::talk::command $t}
-} {undo undo undo quiet {}}
+} {undo undo undo halt {}}
+
+test talk-quiet-words {
+    lmap t {"be quiet" shh "stop talking"} {gk::talk::command $t}
+} {quiet quiet quiet}
+
+# Oops waits for a turn that still writes: no restore, and Bit says why.
+test talk-oops-waits {
+    set before [gk::files::read sounds/jump.sound]
+    gk::undo::checkpoint
+    gk::files::write sounds/jump.sound "chip sid wave noise freq 100\n"
+    set ::gk::agent::busy 1
+    gk::talk::oops
+    set ::gk::agent::busy 0
+    set kept [expr {[gk::files::read sounds/jump.sound] ne $before}]
+    gk::undo::oops
+    list $kept [gk::bit::text]
+} {1 {Wait, I'm still changing it. Let me finish, then I'll put it back.}}
+
+# Stop ends the agent turn and says so; it is not the quiet of the voice.
+test talk-stop-ends-turn {
+    set ::gk::agent::busy 1
+    gk::talk::halt
+    list [gk::agent::busy] [gk::bit::text]
+} {0 {OK, I stopped.}}
+
+test talk-quiet-says-so {
+    gk::talk::request "be quiet"
+    gk::bit::text
+} {OK, I'm quiet.}
+
+# A listen keeps its pose: an event of the agent does not change it.
+test talk-listen-keeps-pose {
+    set old $::gk::talk::listening
+    set ::gk::talk::listening 1
+    gk::bit::mood listening
+    gk::talk::mood thinking
+    set s [gk::bit::state]
+    set ::gk::talk::listening $old
+    set s
+} listening
+
+# A forced release ends the listen even when the backend sends no final.
+test talk-release-force-ends {
+    gk::test::fakeStt {
+        gk::talk::press
+        set ::gk::test::sttCmd ""
+        gk::talk::release force
+        set r $gk::talk::listening
+    }
+    set r
+} 0
+
+test talk-failure-login {
+    list [gk::talk::failure "Please run /login first"] [gk::talk::failure "it broke"]
+} {{A grown-up needs to log in to my helper. Run claude in a terminal, then try again.} {Oops, that did not work. Try again?}}
+
+test talk-free-listbox {
+    listbox .talk-test-list
+    set r [gk::talk::free .talk-test-list]
+    destroy .talk-test-list
+    set r
+} 0
+
+test talk-typed-no-box {
+    set old $::gk::talk::typing
+    set ::gk::talk::typing ""
+    gk::talk::typed
+    gk::talk::untype
+    set ::gk::talk::typing $old
+    set ok 1
+} 1
 
 test undo-oops {
     set before [gk::files::read sounds/jump.sound]
@@ -312,6 +383,91 @@ test voice-json-bad-field {
         list [dict get $v pitch] [dict get $v speed] $argv
     }
 } {0 1.5 ok}
+
+# NaN is no pitch: the check refuses it in plain words, and voice.json is
+# not written.
+test voice-bit-nan {
+    set d [gk::test::tempdir]
+    gk::test::in $d {
+        set failed [catch {gk::voice::bit::change {pitch NaN}} m]
+        list $failed $m [file exists [gk::files::abs [gk::voice::bit::path]]]
+    }
+} {1 {the pitch goes from -12 to 12} 0}
+
+# A name that is no field of the voice is an error, not a silent drop.
+test voice-bit-unknown-key {
+    set d [gk::test::tempdir]
+    gk::test::in $d {
+        set failed [catch {gk::voice::bit::change {picth 3}} m]
+        list $failed $m [file exists [gk::files::abs [gk::voice::bit::path]]]
+    }
+} {1 {I don't know the voice setting "picth"} 0}
+
+# A settings file that does not read is kept as settings.tcl.bak before
+# the next save replaces it.
+test settings-bad-file-kept {
+    set saved $::gk::voice::settings
+    set oldFile $::gk::voice::file
+    set f [file join [gk::test::tempdir] settings.tcl]
+    set ::gk::voice::file $f
+    set ch [open $f w]
+    puts $ch "slow \{"
+    close $ch
+    gk::voice::load
+    set bak [file exists $f.bak]
+    set slow [gk::voice::setting slow]
+    file delete -force $f $f.bak
+    set ::gk::voice::file $oldFile
+    set ::gk::voice::settings $saved
+    list $bak $slow
+} {1 0}
+
+# With no agent program the reason is plain, and the tour gets the
+# request as answered, so it does not wait on the talk step.
+test talk-no-agent-words {
+    rename ::gk::agent::available ::gk::test::agentOld
+    proc ::gk::agent::available {} {return 0}
+    set ::gk::test::tourSeen {}
+    rename ::gk::firstrun::event ::gk::test::eventOld
+    proc ::gk::firstrun::event {name} {lappend ::gk::test::tourSeen $name}
+    try {
+        gk::talk::request "make a cat game"
+    } finally {
+        rename ::gk::firstrun::event {}
+        rename ::gk::test::eventOld ::gk::firstrun::event
+        rename ::gk::agent::available {}
+        rename ::gk::test::agentOld ::gk::agent::available
+    }
+    list [gk::bit::text] $::gk::test::tourSeen
+} {{I can't think right now. Ask a grown-up to help.} request}
+
+# A model download that ends with no model on disk (no network) does not
+# tell the child that Bit can hear: the hook gets no -1 then.
+test stt-fetch-failed-silent {
+    set f [file join [gk::test::tempdir] empty.txt]
+    set w [open $f w]
+    close $w
+    set ::gk::test::progSeen {}
+    proc ::gk::test::prog {args} {lappend ::gk::test::progSeen {*}$args}
+    rename ::gk::voice::stt::speech::cached ::gk::test::cachedOld
+    proc ::gk::voice::stt::speech::cached {} {return $::gk::test::cachedNow}
+    set old $::gk::voice::stt::speech::onprogress
+    set oldFetch $::gk::voice::stt::speech::fetch
+    set ::gk::voice::stt::speech::onprogress ::gk::test::prog
+    set out {}
+    foreach now {0 1} {
+        set ::gk::test::cachedNow $now
+        set ::gk::voice::stt::speech::fetch [open $f r]
+        set ::gk::test::progSeen {}
+        gk::voice::stt::speech::fetchLine
+        lappend out $::gk::test::progSeen
+    }
+    rename ::gk::voice::stt::speech::cached {}
+    rename ::gk::test::cachedOld ::gk::voice::stt::speech::cached
+    set ::gk::voice::stt::speech::onprogress $old
+    set ::gk::voice::stt::speech::fetch $oldFetch
+    set out
+} {{} -1}
 
 # The PowerShell text of a voice has each single-quote character doubled,
 # so a typographic quote does not end the string.

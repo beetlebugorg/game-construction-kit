@@ -1,0 +1,1 @@
+- **Talking to Bit**: "stop" stops the agent and Bit says so. "Be quiet" silences Bit's voice. Oops waits while Bit is still changing the game. A press with no speech model says why, and an error about the login tells the grown-up to log in to Claude. Return in the list of levels no longer opens Bit's box.
