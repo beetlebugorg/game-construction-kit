@@ -115,7 +115,7 @@ Each part of the window also works with the voice or with big buttons, and the c
 ./dev eval prompts -real teen    # one file, or the name of a case
 ```
 
-Each case runs in a headless gamekit window on a new demo project, through `gk::talk::request`, the same code as the voice. The fake run checks the flags and the three lines of each message. The real run checks the tools, and the answer: short (at most 35 words; 45 for an expert, a detail level above simple, or a call of `detail`), no markdown, file name, link, or emoji, and the kind of the case (a number for an expert, a question for a vague request, a kind pointer to someone for a worry, no repeat of a name). The checks of the answer are rules of text and no judge: a failed case is a line to read. It does not prove a bad answer.
+Each case runs in a headless gamekit window on a new demo project, through `gk::talk::request`, the same code as the voice. The fake run checks the flags and the three lines of each message. The real run checks the tools, and the answer: short (at most 25 words; 40 for an expert, a detail level above simple, or a call of `detail`), no markdown, file name, link, or emoji, and the kind of the case (a number for an expert, a question for a vague request, a kind pointer to someone for a worry, no repeat of a name). The checks of the answer are rules of text and no judge: a failed case is a line to read. It does not prove a bad answer.
 
 ### Scores
 

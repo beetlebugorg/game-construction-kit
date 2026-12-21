@@ -1,0 +1,3 @@
+- **Bit's safety and detail rules**: Bit gives the emergency words at once when a person says someone is hurting them or is in danger, and declines copies of real games, copyrighted characters, and real people's faces. The simple level gives the exact numbers when the person talks in terms. The answers have at most 25 words, or 40 with more detail.
+- **Bit's lead words**: "Bit, can you add a door?" and "Hey Bit, can you add a door?" both start with "OK, adding a door!".
+- **Queued requests after a stop**: when the agent program stops, the requests that were waiting are dropped, so they do not run after a later turn.

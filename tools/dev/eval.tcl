@@ -123,7 +123,7 @@ proc dev::eval::score {c r} {
         switch -glob -- $s {
             short - kind {
                 set more [expr {[dict getdef $c who ""] eq "expert" || [dict getdef $c detail simple] ne "simple" || "detail" in $tools}]
-                set limit [expr {$more ? 45 : 35}]
+                set limit [expr {$more ? 40 : 25}]
                 if {$words > $limit} {lappend bad "$words words"}
                 if {$s eq "kind" && [regexp -all ! $a] > 1} {lappend bad "too many !"}
             }
