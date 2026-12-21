@@ -36,6 +36,7 @@ namespace eval gk::agent {
     variable busy 0
     variable queue {}
     variable session ""
+    variable watchdog ""
     # Called with an event: text TEXT, tool NAME, done TEXT, error TEXT.
     variable listener ""
     variable turns {}
@@ -97,9 +98,12 @@ proc gk::agent::argv {} {
 # the system prompt now; else "".
 proc gk::agent::saved {} {
     if {[catch {gk::files::read .gamekit/session} text]} {return ""}
-    lassign [split [string trim $text]] id v
-    if {$v ne [promptVersion]} {return ""}
-    return $id
+    # The folder is the rest of the line: it may have spaces.
+    set parts [split [string trim $text] " "]
+    if {[lindex $parts 1] ne [promptVersion]} {return ""}
+    # Claude Code keys a session by its folder: a moved folder starts a new one.
+    if {[join [lrange $parts 2 end] " "] ne [file normalize $::gk::project]} {return ""}
+    return [lindex $parts 0]
 }
 
 # The state line of a request: the game type, the target, the open tab
@@ -166,6 +170,9 @@ proc gk::agent::start {} {
     variable chan
     variable buf ""
     if {$chan ne ""} return
+    if {![file isdirectory $::gk::project]} {
+        error "The project folder is not there any more. Open it again from where it is now."
+    }
     set err [gk::files::abs .gamekit/agent.log]
     file mkdir [file dirname $err]
     set old [pwd]
@@ -183,6 +190,7 @@ proc gk::agent::stop {} {
     variable chan
     variable busy 0
     variable queue {}
+    disarm
     if {$chan eq ""} return
     catch {foreach p [pid $chan] {exec kill $p}}
     catch {close $chan}
@@ -192,6 +200,34 @@ proc gk::agent::stop {} {
 proc gk::agent::busy {} {
     variable busy
     return $busy
+}
+
+# The number of requests that wait for the turn in progress.
+proc gk::agent::pending {} {
+    variable queue
+    expr {[llength $queue] / 2}
+}
+
+# A turn with no output for 3 minutes is stopped with an error.
+# Each line of output moves the deadline.
+proc gk::agent::arm {} {
+    variable watchdog
+    disarm
+    set watchdog [after 180000 gk::agent::hung]
+}
+
+proc gk::agent::disarm {} {
+    variable watchdog
+    if {$watchdog ne ""} {catch {after cancel $watchdog}}
+    set watchdog ""
+}
+
+proc gk::agent::hung {} {
+    variable watchdog
+    set watchdog ""
+    if {![busy]} return
+    stop
+    emit error "the agent program did not answer in time"
 }
 
 # Sends a request. SELECTION is the text of the selection, or "".
@@ -215,8 +251,14 @@ proc gk::agent::ask {text {selection ""}} {
         catch {file delete [gk::files::abs .gamekit/session]}
         set renew 0
     }
-    if {$chan eq ""} start
+    if {$chan eq ""} {
+        if {[catch start m]} {
+            emit error $m
+            return
+        }
+    }
     set busy 1
+    arm
     set content [ztcl::json array [ztcl::json object type [ztcl::json string text] text [ztcl::json string [message $text $selection $recap]]]]
     set changed {}
     remember you $text
@@ -224,6 +266,7 @@ proc gk::agent::ask {text {selection ""}} {
     set line [ztcl::json object type [ztcl::json string user] message $msg]
     if {[catch {puts $chan $line; flush $chan} m]} {
         set busy 0
+        disarm
         stop
         emit error $m
     }
@@ -246,6 +289,7 @@ proc gk::agent::readable {} {
     variable chan
     while {[gets $chan line] >= 0} {
         if {[string trim $line] eq ""} continue
+        if {[busy]} arm
         if {[catch {line $line} m]} {gk::log "agent: $m"}
     }
     if {[eof $chan]} {
@@ -255,6 +299,7 @@ proc gk::agent::readable {} {
         variable queue
         # The queued requests were not sent: the person sees the error for them.
         set queue {}
+        disarm
         if {$busy} {
             set busy 0
             emit error "the agent program stopped"
@@ -272,7 +317,7 @@ proc gk::agent::line {line} {
         system {
             if {[dict exists $d session_id] && $session ne [dict get $d session_id]} {
                 set session [dict get $d session_id]
-                gk::files::write .gamekit/session "$session [promptVersion]\n"
+                gk::files::write .gamekit/session "$session [promptVersion] [file normalize $::gk::project]\n"
             }
         }
         assistant {
@@ -285,6 +330,7 @@ proc gk::agent::line {line} {
         }
         result {
             set busy 0
+            disarm
             variable limit
             variable renew
             set used 0

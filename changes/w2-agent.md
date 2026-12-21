@@ -1,0 +1,4 @@
+- **Bit finds Claude Code in more places**: the search for `claude` also checks `~/.local/bin`, `~/.claude/local`, `/opt/homebrew/bin`, and `/usr/local/bin`, so a launch from Finder or the Dock finds it. When it is still missing, the window says how to install it.
+- **A request during an answer waits**: Bit says "Got it. I will do that next." and does not read the answer to the earlier request aloud.
+- **A moved project starts a new session**: the saved session of Claude Code is used only in the folder where it was made.
+- **A failed start shows an error**: a project folder that is gone, or a turn with no output for 3 minutes, ends the request with a message in the window.

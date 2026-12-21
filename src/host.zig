@@ -103,9 +103,9 @@ pub fn agentSearchPath(arena: std.mem.Allocator, path: []const u8, home: []const
 
 test "agent search path adds the install folders after the PATH of the launch" {
     const alloc = std.testing.allocator;
-    const got = try agentSearchPath(alloc, "/usr/bin:/bin", "/Users/x");
+    const got = try agentSearchPath(alloc, "/usr/bin:/bin", "/home/kid");
     defer alloc.free(got);
-    try std.testing.expectEqualStrings("/usr/bin:/bin:/Users/x/.local/bin:/Users/x/.claude/local:/opt/homebrew/bin:/usr/local/bin", got);
+    try std.testing.expectEqualStrings("/usr/bin:/bin:/home/kid/.local/bin:/home/kid/.claude/local:/opt/homebrew/bin:/usr/local/bin", got);
     const none = try agentSearchPath(alloc, "/usr/bin:/bin", "");
     defer alloc.free(none);
     try std.testing.expectEqualStrings("/usr/bin:/bin::/opt/homebrew/bin:/usr/local/bin", none);

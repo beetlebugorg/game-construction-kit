@@ -153,7 +153,9 @@ proc gk::talk::request {text} {
         }
     }
     if {![gk::agent::available]} {
-        speak "I can't think right now. Ask a grown-up to help."
+        gk::log "agent: claude not found. Searched: $::gk::agent_searched"
+        gk::drawer::add error "Bit needs Claude Code, and it was not found. Install Claude Code, run claude once in a terminal to log in, then open gamekit again."
+        speak "I can't think right now. Ask a grown-up to start me with my helper."
         gk::bit::mood sorry
         # The tour goes on: the request is answered, with no answer of Bit.
         gk::firstrun::event request
@@ -161,8 +163,13 @@ proc gk::talk::request {text} {
     }
     # The snapshot is taken when no turn runs: while the agent writes, the
     # files are mid-edit, and an undo to that snapshot is not the state before.
-    if {![gk::agent::busy]} {gk::undo::checkpoint}
-    set ack [gk::ack::phrase $text]
+    # A request during a turn waits in the agent queue, after the turn.
+    if {[gk::agent::busy]} {
+        set ack "Got it. I will do that next."
+    } else {
+        gk::undo::checkpoint
+        set ack [gk::ack::phrase $text]
+    }
     mark ack
     speak $ack
     if {[gk::bit::state] ne "speaking"} {gk::bit::mood thinking}
@@ -183,6 +190,8 @@ proc gk::talk::agent {kind text} {
         done {
             mark answer
             gk::drawer::add done $text
+            # The answer to a turn that the person went past is not said.
+            if {[gk::agent::pending]} return
             if {[string trim $text] eq ""} {set text "Done!"}
             speak [short $text]
         }

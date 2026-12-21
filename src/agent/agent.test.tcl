@@ -63,13 +63,16 @@ test agent-person-changed {
 # resumed.
 test agent-session-version {
     set ::gk::agent::session ""
-    gk::files::write .gamekit/session "abc 0\n"
+    set dir [file normalize $::gk::project]
+    gk::files::write .gamekit/session "abc 0 $dir\n"
     set old [gk::agent::saved]
-    gk::files::write .gamekit/session "abc [gk::agent::promptVersion]\n"
+    gk::files::write .gamekit/session "abc [gk::agent::promptVersion] $dir\n"
     set new [gk::agent::saved]
+    gk::files::write .gamekit/session "abc [gk::agent::promptVersion] /elsewhere/moved\n"
+    set moved [gk::agent::saved]
     file delete [gk::files::abs .gamekit/session]
-    list $old $new
-} {{} abc}
+    list $old $new $moved
+} {{} abc {}}
 
 # A turn with a long context: the next request starts a new session,
 # with the last turns as a recap.
@@ -165,3 +168,74 @@ test agent-prompt-rules {
     list [string match {*emergency number*} $sys] [string match {*Mario*} $sys] \
         [string match {*talks in terms*} $sys] [string match {*40 : 25*} $ev]
 } {1 1 1 1}
+
+# A request during a turn is queued, and Bit says so instead of the ack.
+test agent-busy-request {
+    set old $::gk::agent
+    set ::gk::agent fake
+    set ::gk::agent::busy 1
+    set ::gk::agent::queue {}
+    try {
+        gk::talk::request "make it red"
+        list [gk::bit::text] [gk::agent::pending]
+    } finally {
+        set ::gk::agent::busy 0
+        set ::gk::agent::queue {}
+        set ::gk::agent $old
+    }
+} {{Got it. I will do that next.} 1}
+
+# The answer to a turn that the person went past is not said.
+test agent-done-pending {
+    gk::bit::say "Before."
+    set ::gk::agent::busy 1
+    set ::gk::agent::queue [list "later" ""]
+    try {
+        gk::talk::agent done "The old answer. More."
+        set said [gk::bit::text]
+    } finally {
+        set ::gk::agent::busy 0
+        set ::gk::agent::queue {}
+    }
+    set said
+} {Before.}
+
+proc ::gk::test::recordEvent {kind text} {
+    lappend ::gk::test::events [list $kind $text]
+}
+
+# A start that fails ends the request with an error, and Bit is not busy.
+test agent-start-missing-folder {
+    set ::gk::agent::session ""
+    set ::gk::agent::queue {}
+    set ::gk::agent::busy 0
+    set ::gk::agent::chan ""
+    set oldListener $::gk::agent::listener
+    set ::gk::test::events {}
+    set old $::gk::project
+    set ::gk::project /nonexistent-gamekit-test/gone-folder
+    set ::gk::agent::listener ::gk::test::recordEvent
+    try {
+        gk::agent::ask "hello" ""
+    } finally {
+        set ::gk::project $old
+        set ::gk::agent::listener $oldListener
+    }
+    list $::gk::agent::busy [lindex $::gk::test::events 0 0] [string match "*not there*" [lindex $::gk::test::events 0 1]]
+} {0 error 1}
+
+# A turn with no output for 3 minutes is stopped with an error.
+test agent-watchdog {
+    set ::gk::agent::queue {}
+    set ::gk::agent::busy 1
+    set ::gk::agent::chan ""
+    set oldListener $::gk::agent::listener
+    set ::gk::agent::listener ::gk::test::recordEvent
+    set ::gk::test::events {}
+    try {
+        gk::agent::hung
+        list $::gk::agent::busy [lindex $::gk::test::events 0 0] $::gk::agent::watchdog
+    } finally {
+        set ::gk::agent::listener $oldListener
+    }
+} {0 error {}}
