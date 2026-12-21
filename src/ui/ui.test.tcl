@@ -16,6 +16,8 @@ test firstrun-tour {
         gk::firstrun::start
         lappend r $gk::firstrun::step [winfo exists .first.choices.side]
         gk::talk::request "a castle with lots of rooms"
+        lappend r $gk::firstrun::step [winfo exists .machine]
+        gk::talk::request "make it for the NES"
         lappend r $gk::firstrun::step [dict get [gk::files::project] target] \
             [file exists [gk::files::abs levels/garden-1.level]] [file exists [gk::files::abs levels/keep.level]] [gk::app::currentTab]
         gk::firstrun::event select
@@ -35,7 +37,7 @@ test firstrun-tour {
     gk::app::reopen
     file delete -force $dir
     set r
-} {1 1 choose 1 point nes 0 1 levels 1 1 1 game 1 0 0 done 0}
+} {1 1 choose 1 machine 1 point nes 0 1 levels 1 1 1 game 1 0 0 done 0}
 
 test firstrun-skip {
     gk::firstrun::start
@@ -45,7 +47,7 @@ test firstrun-skip {
     set r [list $a $s [gk::firstrun::active] [winfo exists .first] [gk::firstrun::heard "rooms"] [gk::voice::setting firstrun]]
     gk::voice::setting firstrun {}
     set r
-} {1 point 0 0 0 done}
+} {1 machine 0 0 0 done}
 
 # Words with quotes are no Tcl list: the bubble counts the words.
 test bit-say-quotes {
@@ -64,6 +66,7 @@ test firstrun-maze {
         gk::firstrun::start
         lappend r [lsort [winfo children .first.choices]] [image width [.first.choices.firstperson cget -image]]
         gk::talk::request "a maze in 3d"
+        gk::machine::choose c64
         lappend r $gk::firstrun::step $::gk::template::demo [file exists [gk::files::abs levels/maze.level]] \
             [file exists [gk::files::abs levels/garden-1.level]] [dict get [gk::files::project] name]
         gk::firstrun::skip
@@ -134,6 +137,9 @@ test window-saved-size {
     dict set gk::voice::settings window 1000x600+10+20
     gk::app::fit
     set a [wm geometry .]
+    dict set gk::voice::settings window 1000x600+-30-5
+    gk::app::fit
+    lappend a [wm geometry .]
     dict set gk::voice::settings window 2000x1200+0+0
     gk::app::fit
     set b [wm geometry .]
@@ -141,4 +147,37 @@ test window-saved-size {
     set gk::app::screen {}
     gk::app::fit
     list $a $b
-} {1000x600+10+20 1177x588+51+42}
+} {{1000x600+10+20 1000x600+0+0} 1177x588+51+42}
+
+# The words of the first step match whole words, and other words go on
+# to Bit.
+test firstrun-words {
+    gk::firstrun::start
+    set r [list [gk::firstrun::heard "make me a game with a cat"] $gk::firstrun::step]
+    lappend r [gk::firstrun::heard "stop talking"] $gk::firstrun::step
+    gk::firstrun::skip
+    gk::voice::setting firstrun {}
+    set r
+} {0 choose 0 choose}
+
+# The machine bar: the button of the target is pressed, a switch writes
+# project.gk and the Game tab, and Oops puts it back.
+test machine-switch {
+    set dir [gk::test::project c64]
+    set r {}
+    gk::test::in $dir {
+        gk::app::reopen
+        lappend r $gk::machine::target [winfo exists .top.c64] [winfo exists .top.nes]
+        gk::machine::ask nes
+        lappend r [winfo exists .machine.choices.nes.b]
+        .machine.choices.nes.b invoke
+        lappend r [winfo exists .machine] [dict get [gk::files::project] target] $gk::machine::target \
+            [string match "*NES*" [.main.tabs.game.bar.target cget -text]]
+        gk::undo::oops
+        gk::files::poll
+        lappend r [dict get [gk::files::project] target] $gk::machine::target
+        lappend r [gk::machine::heard "make it for the nes please"] [gk::machine::heard "a commodore game"] [gk::machine::heard "a nest"]
+    }
+    gk::app::reopen
+    set r
+} {c64 1 1 1 0 nes nes 1 c64 c64 nes c64 {}}

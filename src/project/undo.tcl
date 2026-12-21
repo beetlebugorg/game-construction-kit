@@ -82,6 +82,10 @@ proc gk::undo::oops {} {
                         continue
                     }
                     gk::files::write $rel $text
+                    # The next poll reports the file, also when its size
+                    # and second of change are the same as before ("nes"
+                    # back to "c64").
+                    catch {dict unset ::gk::files::stamps $rel}
                     incr n
                 }
             }

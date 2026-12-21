@@ -23,11 +23,11 @@ With no microphone, press Return and type a line, then Return again.
 
 ## The grown-ups' menu
 
-The menu of the grown-ups opens from the small **Grown-ups** button at the bottom right: hold it for 3 seconds (it counts down). A shorter press has no effect. The menu has:
+The menu of the grown-ups opens from the small **Grown-ups** button at the bottom right: hold it for 3 seconds (it counts down), or press Ctrl+Shift+G. A shorter press has no effect. The menu has:
 
-- **Settings**: how much Bit explains (Simple, More detail, or Expert), bigger text and buttons, slower speech, captions only (Bit does not talk aloud), and how long a caption stays. You can also ask Bit: "tell me more", "just do it", "talk slower".
+- **Settings** (Ctrl+comma, or Command+comma on a Mac): how much Bit explains (Simple, More detail, or Expert), bigger text and buttons, slower speech, captions only (Bit does not talk aloud), and how long a caption stays. You can also ask Bit: "tell me more", "just do it", "talk slower".
 - **Voice settings**: the backend that listens and the backend that talks, and the switch for voice services on the internet (off by default).
-- **Show or hide the log** (Ctrl+L): the turns of the talk, with the tools that the agent used and the errors.
+- **Show or hide What Bit did** (Ctrl+L): the turns of the talk, with the tools that the agent used and the errors.
 - **Type instead of talking**, **Download the speech model**, and **Restart the helper**.
 
 The settings go in `settings.tcl` in the data folder of gamekit (on macOS, `~/Library/Application Support/gamekit`). The project does not hold them.

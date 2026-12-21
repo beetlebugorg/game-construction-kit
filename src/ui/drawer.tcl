@@ -36,6 +36,10 @@ proc gk::drawer::put {kind text} {
     set label [dict get {you "You:" bit "Bit:" done "Bit:" tool "  (tool)" error "  (error)"} $kind]
     $w.text configure -state normal
     $w.text insert end "$label $text\n"
+    # The text keeps the last 400 lines, as the list keeps its last 300
+    # turns.
+    set n [expr {int([$w.text index end]) - 1}]
+    if {$n > 400} {$w.text delete 1.0 [expr {$n - 400 + 1}].0}
     $w.text see end
     $w.text configure -state disabled
 }

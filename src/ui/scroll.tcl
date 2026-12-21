@@ -20,16 +20,37 @@ proc gk::scroll::column {w} {
     pack $w.c -side left -fill both -expand 1
     bind $w.c.f <Configure> [list gk::scroll::refit $w]
     bind $w.c <Configure> [list gk::scroll::refit $w]
-    foreach t [list $w.c $w.c.f] {
-        bind $t <MouseWheel> [list gk::scroll::wheel $w %D]
-    }
+    bind $w.c <MouseWheel> [list gk::scroll::wheel $w %D]
+    # The wheel over each widget of the column scrolls it: each one gets
+    # the bind tag GkScroll (in refit, as the editors fill the column).
+    bind GkScroll <MouseWheel> {gk::scroll::wheelAt %W %D}
+    bind GkScroll <Button-4> {gk::scroll::wheelAt %W 1}
+    bind GkScroll <Button-5> {gk::scroll::wheelAt %W -1}
     return $w.c.f
+}
+
+# The wheel over widget W of a column.
+proc gk::scroll::wheelAt {w delta} {
+    while {$w ne "." && ![string match *.c.f $w]} {set w [winfo parent $w]}
+    if {$w eq "."} return
+    wheel [winfo parent [winfo parent $w]] $delta
+}
+
+# Gives each widget in F the bind tag GkScroll.
+proc gk::scroll::tag {f} {
+    set todo [list $f]
+    while {[llength $todo]} {
+        set todo [lassign $todo x]
+        if {"GkScroll" ni [bindtags $x]} {bindtags $x [linsert [bindtags $x] 1 GkScroll]}
+        lappend todo {*}[winfo children $x]
+    }
 }
 
 proc gk::scroll::refit {w} {
     if {![winfo exists $w.c.f]} return
     set fw [winfo reqwidth $w.c.f]
     set fh [winfo reqheight $w.c.f]
+    tag $w.c.f
     $w.c configure -width $fw -scrollregion [list 0 0 $fw $fh]
     if {$fh > [winfo height $w.c] + 1} {
         if {[winfo manager $w.sb] eq ""} {pack $w.sb -side right -fill y -before $w.c}

@@ -34,6 +34,8 @@ proc gk::app::start {{demo c64}} {
     wm title . "Game Construction Kit - [dict get $p name]"
     fit
     ttk::style configure Big.TButton -font [gk::theme::font title] -padding {18 12}
+    gk::machine::build .top
+    pack .top -side top -fill x
     ttk::frame .main
     ttk::notebook .main.tabs
     variable tabs
@@ -82,12 +84,15 @@ proc gk::app::start {{demo c64}} {
         .status.bridge configure -text "no MCP bridge: $port"
         gk::log "no MCP bridge: $port"
     } else {
-        .status.bridge configure -text "MCP bridge on port $port"
+        .status.bridge configure -text ""
+        gk::log "MCP bridge on port $port"
     }
     set ::gk::agent::listener gk::talk::agent
     set ::gk::voice::stt::speech::onprogress gk::app::download
     gk::talk::bind
     openFirst
+    # The window opens on the level, the picture of the game.
+    if {[llength [gk::files::assets level]]} {show levels}
     gk::files::snapshot
     gk::undo::checkpoint
     if {!$::gk::headless} {
@@ -125,6 +130,9 @@ proc gk::app::fit {} {
     set saved [gk::voice::setting window]
     if {[regexp {^(\d+)x(\d+)([+-]-?\d+)([+-]-?\d+)$} $saved -> w h x y]
             && $w >= $mw && $h >= $mh && $w <= $aw && $h <= $ah} {
+        # A place left of or above the screen is "+-10" or "-10".
+        set x [string trimleft $x +]
+        set y [string trimleft $y +]
         set x [expr {max($ax, min($ax + $aw - $w, $x))}]
         set y [expr {max($ay, min($ay + $ah - $h, $y))}]
     } else {
@@ -157,7 +165,7 @@ proc gk::app::reopen {} {
         catch {gk::${ed}::refreshList}
     }
     openFirst
-    catch {gk::game::refresh}
+    gk::machine::changed
 }
 
 proc gk::app::download {f} {
@@ -204,7 +212,7 @@ proc gk::app::fileChanged {rel} {
         sound {gk::sounded::reload $rel}
         tune {gk::tuned::reload $rel}
         default {
-            if {$rel eq "project.gk"} {gk::game::refresh}
+            if {$rel eq "project.gk"} gk::machine::changed
         }
     }
 }

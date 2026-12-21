@@ -16,13 +16,14 @@ namespace eval gk::grownups {
 
 # The small button in the corner of the status bar: a hold of 3 s opens
 # the menu, and a shorter press does nothing, so a child does not open
-# it by chance. The button counts down while it is held.
+# it by chance. The button counts down while it is held. Ctrl+Shift+G
+# opens it from the keyboard.
 proc gk::grownups::build {corner} {
     variable button $corner
     ::menu .grownups -tearoff 0
-    .grownups add command -label "Settings..." -command gk::access::show
+    .grownups add command -label "Settings..." -accelerator Ctrl+, -command gk::access::show
     .grownups add command -label "Voice settings..." -command gk::grownups::settings
-    .grownups add command -label "Show or hide the log" -accelerator Ctrl+L -command gk::drawer::toggle
+    .grownups add command -label "Show or hide What Bit did" -accelerator Ctrl+L -command gk::drawer::toggle
     .grownups add command -label "Type instead of talking" -accelerator Return -command gk::talk::type
     .grownups add command -label "Download the speech model" -command gk::grownups::fetch
     .grownups add separator
@@ -34,6 +35,12 @@ proc gk::grownups::build {corner} {
     bind $corner <ButtonPress-1> gk::grownups::press
     bind $corner <ButtonRelease-1> gk::grownups::release
     bind all <Control-l> gk::drawer::toggle
+    # The keys of the menu for a grown-up with no mouse: Ctrl+Shift+G
+    # opens it, and Ctrl+comma opens the settings (Command+comma on a
+    # Mac), as in other programs.
+    bind all <Control-Shift-KeyPress-G> gk::grownups::open
+    bind all <Control-comma> gk::access::show
+    catch {bind all <Command-comma> gk::access::show}
     return $corner
 }
 
@@ -125,13 +132,13 @@ proc gk::grownups::name {kind name} {
 }
 
 # Asks for the folder of the C64 ROMs (KERNAL, BASIC, character) and
-# keeps it in the settings; a folder without the three ROMs goes back to
-# the ROMs that ship with gamekit.
+# keeps it in the settings. A folder without the three ROMs clears the
+# setting, and the ROMs come from VICE on this computer.
 proc gk::grownups::roms {} {
     set dir [tk_chooseDirectory -title "The folder of the C64 ROMs" -mustexist 1]
     if {$dir eq ""} return
     if {[llength [gk::c64::roms $dir]] < 3} {
-        tk_messageBox -title "C64 ROMs" -message "That folder has no kernal, basic, and chargen files. gamekit keeps its own ROMs."
+        tk_messageBox -title "C64 ROMs" -message "That folder has no kernal, basic, and chargen files. The C64 ROMs come from VICE on this computer (brew install vice)."
         set dir ""
     }
     gk::voice::setting c64roms $dir

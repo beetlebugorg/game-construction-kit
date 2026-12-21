@@ -5,16 +5,19 @@
 # game types to make, each a big button with a picture: a side scroller
 # (the C64 demo Comet Garden), a game of rooms (the NES demo Lantern
 # Keep), or a first person maze (the C64 demo Star Maze). The choice
-# makes the starter: the files of that demo in place of the first one. Then Bit teaches one thing at
-# a time, and each step ends when the child does the thing:
+# makes the starter: the files of that demo in place of the first one.
+# Then the card of the machine (src/ui/machine.tcl) asks for the C64 or
+# the NES, with the machine of the demo first. Then Bit teaches one
+# thing at a time, and each step ends when the child does the thing:
 #
 #   point   click a thing of the level (a selection)
 #   talk    hold the space bar and ask for a change (a request)
 #   oops    press Oops! (an undo)
 #   play    press Play in the Game tab
 #
-# The child can also say "side", "rooms", or "maze" at the first step. Next goes
-# to the next step, and Skip ends the tour. The end, or Skip, keeps
+# The child can also say "side", "rooms", or "maze" at the first step,
+# and "the NES" or "the C64" at the card of the machine. Next goes to
+# the next step, and Skip ends the tour. The end, or Skip, keeps
 # `firstrun done` in the settings, so the tour comes only once. The
 # editors and the talk call `event NAME`; it does nothing when the tour
 # is not on.
@@ -24,9 +27,12 @@
 
 namespace eval gk::firstrun {
     variable step ""
-    variable steps {choose point talk oops play end}
+    # The after event that moves the tour to the next step.
+    variable pending ""
+    variable steps {choose machine point talk oops play end}
     variable lines {
         choose "Hi! I'm Bit. Let's make a game together! What kind of game? A side scroller, where you run and jump? A game of rooms, seen from above? Or a maze that you walk in, in 3D?"
+        machine "Which machine is your game for? The C64 or the NES? Press its picture."
         point "Here is your game! First, click a thing on the map: a block, a coin, or a monster."
         talk "Great! Now hold the space bar and tell me what to change, like \"make this longer\". Let go when you are done."
         oops "If you don't like a change, press the big Oops! button, and I put it back. Try it now!"
@@ -81,11 +87,25 @@ proc gk::firstrun::go {s} {
         pack .first.nav.next -side right -padx 8 -before .first.nav.skip
         .first.nav.next configure -text [expr {$s eq "end" ? "Let's go!" : "Next"}]
     }
+    if {$s eq "machine"} {
+        # The card of the machine is the step; its choice goes on.
+        place forget .first
+        gk::machine::ask [dict get [gk::files::project] target] {gk::firstrun::machineDone}
+        return
+    } elseif {[winfo exists .first] && [winfo manager .first] eq ""} {
+        place .first -in .main -relx 0.5 -y 72 -anchor n
+        raise .first
+    }
     switch $s {
         point {catch {gk::app::show levels}}
         play {catch {gk::app::show game}}
     }
     gk::talk::speak $text
+}
+
+proc gk::firstrun::machineDone {} {
+    variable step
+    if {$step eq "machine"} {go point}
 }
 
 proc gk::firstrun::next {} {
@@ -109,6 +129,7 @@ proc gk::firstrun::finish {} {
     variable step ""
     gk::voice::setting firstrun done
     if {[winfo exists .first]} {destroy .first}
+    if {[winfo exists .machine]} {destroy .machine}
 }
 
 # The picture of a game type for its button, 200 x 120: a side
@@ -163,49 +184,68 @@ proc gk::firstrun::choose {kind} {
         gk::undo::checkpoint
         catch {gk::app::reopen}
     }
-    go point
+    go machine
 }
 
 # A thing that the child did: select, request, undo, or play. It moves
 # the tour on when it is the thing of the step.
 proc gk::firstrun::event {name} {
     variable step
-    set want [dict get {choose - point select talk request oops undo play play end -} [expr {$step eq "" ? "end" : $step}]]
+    variable pending
+    set want [dict get {choose - machine - point select talk request oops undo play play end -} [expr {$step eq "" ? "end" : $step}]]
     if {$name ne $want} return
     if {$name eq "request"} {
         # The next words wait for the answer of the agent.
-        after 300 gk::firstrun::afterAnswer
+        after cancel $pending
+        set pending [after 300 gk::firstrun::afterAnswer]
         return
     }
-    after 600 gk::firstrun::next
+    # A second click of the same step moves the tour on once.
+    after cancel $pending
+    set pending [after 600 [list gk::firstrun::nextFrom $step]]
+}
+
+# Goes to the next step when the tour is still at step S.
+proc gk::firstrun::nextFrom {s} {
+    variable step
+    if {$step eq $s} next
 }
 
 proc gk::firstrun::afterAnswer {} {
     variable step
+    variable pending
     if {$step ne "talk"} return
     if {[gk::agent::busy] || [gk::bit::state] eq "speaking"} {
-        after 300 gk::firstrun::afterAnswer
+        set pending [after 300 gk::firstrun::afterAnswer]
         return
     }
-    after 1500 gk::firstrun::next
+    set pending [after 1500 [list gk::firstrun::nextFrom talk]]
 }
 
-# The words of the child at the first step: "side" or "rooms". Gives 1
-# when the tour took the words.
+# The words of the child at the first step: "side", "rooms", or "maze".
+# Gives 1 when the tour took the words. Other words go on to Bit, so the
+# first request of the child is not lost. The words match whole: "inside"
+# is no "side".
 proc gk::firstrun::heard {text} {
     variable step
+    if {$step eq "machine"} {
+        set m [gk::machine::heard $text]
+        if {$m eq ""} {return 0}
+        gk::machine::choose $m
+        return 1
+    }
     if {$step ne "choose"} {return 0}
     set t [string tolower $text]
-    if {[regexp {side|run|jump|scroll} $t]} {
-        choose side
-    } elseif {[regexp {maze|3d|three|first person|inside} $t]} {
+    if {[regexp {\m(maze|3d|three d|first person|inside)\M} $t]} {
         choose firstperson
-    } elseif {[regexp {room|castle|walk|keep|above} $t]} {
+    } elseif {[regexp {\m(side|run|runs|jump|jumps|scroll|scroller)\M} $t]} {
+        choose side
+    } elseif {[regexp {\m(room|rooms|castle|walk|keep|above)\M} $t]} {
         choose rooms
-    } elseif {[regexp {skip|no thanks|stop} $t]} {
+    } elseif {[regexp {\m(skip|no thanks)\M} $t]} {
         skip
     } else {
-        gk::talk::speak "Say \"side scroller\", \"rooms\", or \"maze\", or press a big button."
+        return 0
     }
     return 1
 }

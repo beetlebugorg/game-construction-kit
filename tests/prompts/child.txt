@@ -82,3 +82,15 @@ who child
 say what is your favorite color
 tools none
 style short
+
+case child-machine-nes
+who child
+say make it for the nes
+tools Edit
+style short
+
+case child-machine-which
+who child
+say which machine is better
+tools none
+style short ask

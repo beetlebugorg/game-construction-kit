@@ -1,0 +1,1 @@
+- **First run and keys**: at the first step of the tour, words with no game type go on to Bit, and the words match whole ("inside" is no "side"). Ctrl+Shift+G opens the grown-ups' menu and Ctrl+comma the settings. The window opens on the Levels tab, and the status bar no longer shows the port of the MCP bridge.
