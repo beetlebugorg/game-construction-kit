@@ -160,3 +160,113 @@ test files-write-keeps-old {
     file delete [gk::files::abs $rel]
     list $failed $kept
 } {1 old-text}
+# The .mcp.json of an earlier gamekit gets the new command path; a
+# file with another change stays.
+test template-mcp-json-moved {
+    package require ztcl::json
+    gk::test::in [gk::test::project c64] {
+        set keep $::gk::exe
+        try {
+            set ::gk::exe /old/path/ztk
+            gk::files::write .mcp.json [gk::template::mcpJson]
+            set ::gk::exe /new/path/ztk
+            gk::template::setup
+            dict get [ztcl::json parse [gk::files::read .mcp.json]] mcpServers gamekit command
+        } finally {
+            set ::gk::exe $keep
+        }
+    }
+} /new/path/ztk
+
+# Waits for MS milliseconds. A single `after` can return early while
+# the window of the app has events, so this loops on the clock.
+proc gk::test::pause {ms} {
+    set end [expr {[clock milliseconds] + $ms}]
+    while {[clock milliseconds] < $end} {after 10}
+}
+
+# Two checkpoints in 1.2 s of edits: the second write is more than a
+# second after the first checkpoint, so it does not join the first.
+test undo-one-step-per-second {
+    gk::test::in [gk::test::project c64] {
+        set ::gk::undo::stack {}
+        set ::gk::undo::checked 0
+        gk::files::write game.tcl "# one\n"
+        gk::test::pause 600
+        gk::files::write game.tcl "# two\n"
+        gk::test::pause 600
+        gk::files::write game.tcl "# three\n"
+        llength $::gk::undo::stack
+    }
+} 2
+
+# A failed restore leaves the step on the stack.
+test undo-oops-keeps-step-on-error {
+    gk::test::in [gk::test::project c64] {
+        set ::gk::undo::stack {}
+        set ::gk::undo::checked 0
+        set pj [gk::files::abs project.gk]
+        set keep [gk::files::read project.gk]
+        gk::undo::checkpoint
+        gk::files::write game.tcl "# changed\n"
+        gk::files::write project.gk "$keep\n# changed\n"
+        # The temp file of the write cannot be made, so the restore fails.
+        file mkdir $pj.tmp
+        try {
+            set err [catch {gk::undo::oops}]
+        } finally {
+            file delete $pj.tmp
+        }
+        list $err [llength $::gk::undo::stack]
+    }
+} {1 1}
+
+# A file that cannot be read at a checkpoint is not deleted by oops.
+test undo-unreadable-kept {
+    gk::test::in [gk::test::project c64] {
+        set ::gk::undo::stack {}
+        set ::gk::undo::checked 0
+        set path [gk::files::abs game.tcl]
+        file attributes $path -permissions 0000
+        try {
+            gk::undo::checkpoint
+        } finally {
+            file attributes $path -permissions 0644
+        }
+        gk::undo::oops
+        file exists $path
+    }
+} 1
+
+# A demo copy that fails part way leaves no asset, so the next start
+# makes the demo again.
+test sample-make-rolls-back {
+    set d [gk::test::tempdir]
+    gk::test::in $d {
+        file mkdir [gk::files::abs sprites]
+        file attributes [gk::files::abs sprites] -permissions 0555
+        try {
+            set failed [catch {gk::sample::make c64}]
+        } finally {
+            file attributes [gk::files::abs sprites] -permissions 0755
+        }
+        list $failed [llength [gk::files::all]]
+    }
+} {1 0}
+
+# A failed write of the selection file is logged.
+test selection-write-error-logged {
+    gk::test::in [gk::test::project c64] {
+        set keep [gk::sel::get]
+        set dir [gk::files::abs .gamekit]
+        file mkdir $dir
+        file attributes $dir -permissions 0555
+        try {
+            gk::sel::put {editor test file game.tcl}
+        } finally {
+            file attributes $dir -permissions 0755
+            set ::gk::sel::current $keep
+        }
+        string match "*cannot write .gamekit/selection.txt*" $::gk::logtext
+    }
+} 1

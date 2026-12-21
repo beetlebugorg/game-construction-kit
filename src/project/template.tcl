@@ -1,8 +1,9 @@
 # The files that gamekit puts in a project folder for the agent
 # program: `CLAUDE.md` with the formats and the tools, and `.mcp.json`
 # with the MCP server of gamekit. `setup` writes each file that is not
-# there, writes a CLAUDE.md of an earlier gamekit again (`old`), and
-# makes a demo project in an empty folder.
+# there, writes a CLAUDE.md of an earlier gamekit again (`old`), writes
+# a .mcp.json whose command is an earlier gamekit path again, and makes
+# a demo project in an empty folder.
 #
 # Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: GPL-3.0-or-later
@@ -73,6 +74,16 @@ proc gk::template::mcpJson {} {
     return "\{\n  \"mcpServers\": \{\n    \"gamekit\": \{\n      \"command\": \"$exe\",\n      \"args\": \[\"--mcp\", \".\"\]\n    \}\n  \}\n\}\n"
 }
 
+# 1 when HAVE is the .mcp.json of WANT with another command path: the
+# text of an earlier gamekit, which setup writes again. A file with any
+# other change stays.
+proc gk::template::sameMcpExcept {have want} {
+    set re {"command": "[^\n]*",\n}
+    regsub $re $have {} a
+    regsub $re $want {} b
+    expr {$a eq $b}
+}
+
 # Writes the files of the agent program that the folder does not have,
 # and a demo project when the folder has no project.gk and no asset.
 # `demo` is c64, nes, maze, or "" for none.
@@ -97,7 +108,15 @@ proc gk::template::setup {{demo c64}} {
             gk::files::write CLAUDE.md $text
         }
     }
-    if {![file exists [gk::files::abs .mcp.json]] && $::gk::exe ne ""} {
-        gk::files::write .mcp.json [mcpJson]
+    if {$::gk::exe ne ""} {
+        set want [mcpJson]
+        if {![file exists [gk::files::abs .mcp.json]]} {
+            gk::files::write .mcp.json $want
+        } else {
+            set have [gk::files::read .mcp.json]
+            if {$have ne $want && [sameMcpExcept $have $want]} {
+                gk::files::write .mcp.json $want
+            }
+        }
     }
 }

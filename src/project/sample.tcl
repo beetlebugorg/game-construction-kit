@@ -38,10 +38,20 @@ proc gk::sample::make {target} {
     if {![dict exists $demos $target]} {error "bad demo \"$target\": must be c64, nes, or maze"}
     set dir [gk::files::asset games/[dict get $demos $target]]
     if {$dir eq ""} {error "the demo games of gamekit are missing: its share/gamekit folder is not beside the program"}
-    foreach rel [files $dir] {
-        set ch [open [file join $dir $rel] rb]
-        set bytes [read $ch]
-        close $ch
-        gk::files::writeBytes $rel $bytes
+    # A copy that fails part way is undone, so the folder has no asset
+    # and the next start makes the demo again.
+    set done {}
+    set failed [catch {
+        foreach rel [files $dir] {
+            set ch [open [file join $dir $rel] rb]
+            set bytes [read $ch]
+            close $ch
+            lappend done $rel
+            gk::files::writeBytes $rel $bytes
+        }
+    } msg]
+    if {$failed} {
+        foreach rel $done {catch {file delete [gk::files::abs $rel]}}
+        error $msg
     }
 }

@@ -18,7 +18,8 @@
 
 namespace eval gk::undo {
     variable stack {}
-    variable last 0
+    # The time of the last checkpoint, in milliseconds.
+    variable checked 0
     variable restoring 0
     variable max 50
     variable extras {}
@@ -32,7 +33,11 @@ proc gk::undo::register {name get set} {
 proc gk::undo::state {} {
     set d {}
     foreach rel [gk::files::all] {
-        catch {dict set d $rel [gk::files::read $rel]}
+        # A file that cannot be read is marked with "!REL", so oops
+        # neither writes nor deletes it.
+        if {[catch {dict set d $rel [gk::files::read $rel]}]} {
+            dict set d "!$rel" 1
+        }
     }
     variable extras
     dict for {name gs} $extras {
@@ -43,9 +48,9 @@ proc gk::undo::state {} {
 
 proc gk::undo::checkpoint {} {
     variable stack
-    variable last
+    variable checked
     variable max
-    set last [clock milliseconds]
+    set checked [clock milliseconds]
     # Each step names its project folder: an undo never writes the files
     # of one project into another.
     set s [list $::gk::project [state]]
@@ -56,11 +61,10 @@ proc gk::undo::checkpoint {} {
 
 # Before a write of an editor: one checkpoint for each second of edits.
 proc gk::undo::before {} {
-    variable last
+    variable checked
     variable restoring
     if {$restoring} return
-    if {[clock milliseconds] - $last > 1000} checkpoint
-    set last [clock milliseconds]
+    if {[clock milliseconds] - $checked > 1000} checkpoint
 }
 
 # Goes back one step. Gives the count of the files that changed, 0 when
@@ -71,12 +75,15 @@ proc gk::undo::oops {} {
     set now [state]
     while {[llength $stack]} {
         lassign [lindex $stack end] dir s
-        set stack [lrange $stack 0 end-1]
-        if {$dir ne $::gk::project || $s eq $now} continue
+        if {$dir ne $::gk::project || $s eq $now} {
+            set stack [lrange $stack 0 end-1]
+            continue
+        }
         set n 0
         set restoring 1
         try {
             dict for {rel text} $s {
+                if {[string index $rel 0] eq "!"} continue
                 if {![dict exists $now $rel] || [dict get $now $rel] ne $text} {
                     if {[string index $rel 0] eq "@"} {
                         variable extras
@@ -93,7 +100,8 @@ proc gk::undo::oops {} {
                 }
             }
             foreach rel [dict keys $now] {
-                if {![dict exists $s $rel] && [string index $rel 0] ne "@"} {
+                if {[string index $rel 0] in {@ !}} continue
+                if {![dict exists $s $rel] && ![dict exists $s "!$rel"]} {
                     file delete [gk::files::abs $rel]
                     incr n
                 }
@@ -101,6 +109,8 @@ proc gk::undo::oops {} {
         } finally {
             set restoring 0
         }
+        # The step leaves the stack only when every file is restored.
+        set stack [lrange $stack 0 end-1]
         return $n
     }
     return 0

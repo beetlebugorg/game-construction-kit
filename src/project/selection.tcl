@@ -38,7 +38,9 @@ proc gk::sel::put {d} {
     dict set d n $count
     ::set current $d
     ::set text [describe $d]
-    catch {gk::files::write .gamekit/selection.txt "$text\n\n[gk::sel::dictText $d]"}
+    if {[catch {gk::files::write .gamekit/selection.txt "$text\n\n[gk::sel::dictText $d]"} err]} {
+        gk::log "cannot write .gamekit/selection.txt: $err"
+    }
     foreach cmd $listeners {catch {{*}$cmd $d $text}}
     return $text
 }
