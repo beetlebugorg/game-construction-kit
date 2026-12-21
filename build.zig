@@ -76,6 +76,9 @@ pub fn build(b: *std.Build) void {
     // The program of the cache has no share/gamekit beside it; the
     // path is from the cwd of the run, the root of the source tree.
     run_scripts.setEnvironmentVariable("GAMEKIT_ASSETS", "assets");
+    // GAMEKIT_ZTCL names a ztcl program with the NES and C64 modules: the
+    // tests of those targets run with it, and skip without it.
+    if (b.graph.environ_map.get("GAMEKIT_ZTCL")) |ztcl| run_scripts.setEnvironmentVariable("GAMEKIT_ZTCL", ztcl);
     run_scripts.has_side_effects = true;
     run_scripts.expectExitCode(0);
     const test_step = b.step("test", "Run the unit tests and the script tests");
