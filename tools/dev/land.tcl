@@ -11,7 +11,10 @@
 #                         writes the faults to .git/land-NAME.log
 #
 # The lander works in a worktree of its own in .git/land-tree, so the
-# tree of the person stays as it is.
+# tree of the person stays as it is. One land runs at a time: a land
+# holds the folder .git/land-lock, with the PID of its process in it,
+# and a second land waits for it. A lock of a process that has ended is
+# stale, and the next land takes it.
 #
 # Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: GPL-3.0-or-later
@@ -41,6 +44,42 @@ proc dev::cmd::land {args} {
 
 # Lands one ref. Gives 0 on a push, else 1.
 proc dev::land::one {ref} {
+    dev::land::lock
+    try {
+        return [dev::land::locked $ref]
+    } finally {
+        dev::land::unlock
+    }
+}
+
+# Waits until this process holds the lock of the lander.
+proc dev::land::lock {} {
+    set dir [file normalize [file join [dev::git rev-parse --git-common-dir] land-lock]]
+    set said 0
+    while {[catch {file mkdir $dir; set f [open [file join $dir pid] {WRONLY CREAT EXCL}]}]} {
+        set pid ""
+        catch {set p [open [file join $dir pid]]; set pid [string trim [read $p]]; close $p}
+        if {$pid ne "" && [catch {exec kill -0 $pid}]} {
+            dev::say "land: the lock of process $pid is stale: take it"
+            file delete -force $dir
+            continue
+        }
+        if {!$said} {dev::say "land: another land (process $pid) runs: wait"; set said 1}
+        after 5000
+    }
+    puts $f [pid]
+    close $f
+    set ::dev::land::lockdir $dir
+}
+
+proc dev::land::unlock {} {
+    if {[info exists ::dev::land::lockdir]} {
+        file delete -force $::dev::land::lockdir
+        unset ::dev::land::lockdir
+    }
+}
+
+proc dev::land::locked {ref} {
     dev::git fetch -q origin
     set tree [file join [dev::git rev-parse --git-common-dir] land-tree]
     set tree [file normalize $tree]
