@@ -7,10 +7,14 @@
 # file and plays it in the C64 machine (VICE x64sc, src/game/play.tcl),
 # with the ROMs of gk::c64::romdir.
 #
-# NES: Export writes a .nes file with the tiles and the sprites in its
-# CHR ROM and the preview program (src/target/nes/export.tcl). Play
-# exports and plays that file in the NES machine (src/game/play.tcl),
-# with its picture, its sound, and the keys of the pad.
+# NES: Build compiles the game script, after the NES library of the
+# project (the tiles, the levels, the sprites, and the tunes), to a .nes
+# file with ztcl::nes (src/target/nes/build.tcl). Run runs it in the NES
+# simulator of ztcl and keeps a PNG of its last frame. Export writes the
+# library, build/nes-lib.tcl. Play builds and plays the file in the NES
+# machine (src/game/play.tcl), with its picture, its sound, and the keys
+# of the pad. A gamekit with no ztcl::nes has the preview program of
+# src/target/nes/export.tcl in place of the game: Export and Play use it.
 #
 # Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: GPL-3.0-or-later
@@ -59,7 +63,7 @@ proc gk::game::refresh {} {
     set p [gk::files::project]
     set target [dict get $p target]
     $w.bar.target configure -text "[dict get $p name]: [string toupper $target]  ([dict get $p main])"
-    if {$target eq "nes"} {
+    if {$target eq "nes" && ![gk::nes::available]} {
         $w.bar.build state disabled
         $w.bar.run state disabled
     } else {
@@ -97,12 +101,34 @@ proc gk::game::run {what} {
         c64,export {
             return "Wrote [join [gk::c64::export] {, }]."
         }
+        nes,build {
+            if {![gk::nes::available]} {return "This gamekit has no ztcl::nes, so the NES game script does not build yet. Export writes a .nes file with the tiles and the preview program, and Play plays it."}
+            lassign [gk::nes::build] rel size
+            return "Built $rel: $size bytes, from the NES library (build/nes-lib.tcl) and [dict get [gk::files::project] main]. Play plays it."
+        }
+        nes,run {
+            if {![gk::nes::available]} {return "This gamekit has no ztcl::nes, so the NES game script does not build yet. Export writes a .nes file with the tiles and the preview program, and Play plays it."}
+            set r [gk::nes::run 120 0 119]
+            set text "Ran [dict get [gk::files::project] main] in the NES simulator of ztcl for [dict get $r frames] frames.\n"
+            append text "status: [dict get $r status], the most work in a frame: [dict get $r work_max] of 29780 cycles, late frames: [dict get $r late], APU writes: [llength [dict get $r apu]]\n"
+            append text "The last frame: [lindex [dict get $r shots] end]\n\n[dict get $r out]"
+            return $text
+        }
         nes,export {
+            if {[gk::nes::available]} {
+                gk::nes::script
+                return "Wrote build/nes-lib.tcl (the procs of the tiles, the levels, the sprites, and the tunes for game.tcl) and build/chr-map.txt."
+            }
             return [gk::nes::export]
         }
         nes,play {
-            set text [gk::nes::export]
-            set rel [lindex [split $text :] 0]
+            if {[gk::nes::available]} {
+                set rel [lindex [gk::nes::build] 0]
+                set text "Built $rel from [dict get [gk::files::project] main]."
+            } else {
+                set text [gk::nes::export]
+                set rel [lindex [split $text :] 0]
+            }
             gk::play::start nes [gk::files::readBytes $rel]
             return "Playing $rel in the NES machine (Nestopia UE). Click the picture for the keys.\n\n$text"
         }
@@ -113,9 +139,6 @@ proc gk::game::run {what} {
             lassign [gk::c64::build] rel
             gk::c64::play [gk::files::readBytes $rel]
             return "Playing $rel in the C64 machine (VICE). Click the picture for the joystick: the arrow keys, and X to fire."
-        }
-        nes,build - nes,run {
-            return "The NES target builds no game script yet. Export writes a .nes file with the tiles and the preview program, and Play plays it."
         }
     }
     error "unknown target \"$target\""

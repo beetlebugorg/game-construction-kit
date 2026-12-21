@@ -187,7 +187,7 @@ proc gk::tools::build {a} {
     set out [gk::game::action build]
     set target [dict get [gk::files::project] target]
     if {$target eq "c64"} {append out "\n\n[gk::game::action run]"}
-    if {$target eq "nes"} {append out "\n\n[gk::game::action export]"}
+    if {$target eq "nes"} {append out "\n\n[gk::game::action [expr {[gk::nes::available] ? "run" : "export"}]]"}
     return [list [list text $out]]
 }
 

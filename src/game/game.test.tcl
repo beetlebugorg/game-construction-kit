@@ -64,6 +64,33 @@ test machine-nes-preview {
     set r
 } [expr {"nes" in [gamekit::machine kinds] ? {1 1} : "skipped"}]
 
+# The NES game of Lantern Keep (game.tcl after build/nes-lib.tcl, with
+# ztcl::nes) in the NES machine: the right key walks the knight, whose x
+# is byte 3 of sprite 0 in the shadow OAM ($0203), and the picture
+# changes. The Game tab action play builds the file.
+test machine-nes-game {
+    if {"nes" ni [gamekit::machine kinds] || ![gk::nes::available]} {
+        set r skipped
+    } else {
+        gk::test::in [gk::test::project nes] {
+            set text [gk::game::run play]
+            gk::play::pause
+            gk::play::step 30
+            set x0 [gamekit::machine peek 0x203]
+            set c0 [dict get [gamekit::machine info] checksum]
+            gk::play::key Right 1
+            gk::play::step 20
+            gk::play::key Right 0
+            gk::play::step 2
+            set x1 [gamekit::machine peek 0x203]
+            set c1 [dict get [gamekit::machine info] checksum]
+            gk::play::stop
+            set r [list [string match "Playing build/lantern-keep.nes*" $text] $x0 [expr {$x1 - $x0 >= 15}] [expr {$c0 != $c1}]]
+        }
+    }
+    set r
+} [expr {"nes" in [gamekit::machine kinds] && [gk::nes::available] ? {1 24 1 1} : "skipped"}]
+
 # The MCP tool `game` in the window: press and peek on the fake machine.
 test tool-game-press {
     gk::play::start fake [binary format c 50]

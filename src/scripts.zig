@@ -20,6 +20,8 @@ pub const models =
     @embedFile("target/c64/maze.tcl") ++
     @embedFile("target/c64/mazethings.tcl") ++
     @embedFile("target/nes/export.tcl") ++
+    @embedFile("target/nes/lib.tcl") ++
+    @embedFile("target/nes/build.tcl") ++
     @embedFile("project/sample.tcl") ++
     @embedFile("project/undo.tcl") ++
     @embedFile("project/template.tcl") ++

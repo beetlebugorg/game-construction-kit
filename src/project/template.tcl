@@ -16,7 +16,7 @@ namespace eval gk::template {
     # Commodore 64 and the NES: `setup` writes the new text over such a
     # file, and never over a file that a person wrote or changed. Add the
     # two values of the old text when the text below changes.
-    variable old {2497576353 1453658596 1798301093 2685220960 1837285452 37001754 1774923823 2928319327 3308974292 1015298288 2802449343 2608766008 4116329751 1278997245 953318975 3193966264 3267532518 3045188444 1287043027 89960130}
+    variable old {3038747101 66663662 2497576353 1453658596 1798301093 2685220960 1837285452 37001754 1774923823 2928319327 3308974292 1015298288 2802449343 2608766008 4116329751 1278997245 953318975 3193966264 3267532518 3045188444 1287043027 89960130}
     variable claude_md {# This project
 
 This folder is a game for the TARGET, made with gamekit (Game Construction Kit). The person sees each asset in an editor of the gamekit window. The editors reload a file after each change, so edit the files and the person sees the result. How to talk with the person is in the system prompt of gamekit; this file has the facts of the game.
@@ -32,7 +32,7 @@ Each asset is a Tcl dict in a text file. Lines that start with `#` are comments.
 | `levels/NAME.level` | level | `name`, `kind` (side, topdown, or firstperson: a maze with one layer walls, each key a wall texture, `.` free, and a spawn with props dir), `tileset`, `width`, `height`, `room` (topdown: `w h` of a room), `layers` (name and rows of tile keys; `.` is empty; the first layer is at the back), `objects` (dicts: `id kind x y` and `w h type props`; the settings of enemy, coin, door, and platform are in props, and the level tool action set changes them), `links` (topdown: `from {RX RY} side north/south/east/west to {RX RY}`), `palettes` (NES: 4 color sets of 4 colors, the same color 0), `attrs` (NES: the set 0 to 3 of each 2 x 2 tiles, a row for each 2 rows) |
 | `sounds/NAME.sound` | sound | `chip` (sid or apu), `name`, `description` (the words of the person), and the parameters of the chip: the Sound tab lists each one with its range |
 | `music/NAME.tune` | tune | `chip`, `name`, `description`, `bpm` (a beat is 4 steps), `steps`, `tracks` (at most 3 for sid, 4 for apu: dicts of `name`, `sound` (sound parameters with no freq), `notes` (a flat list STEP NOTE LENGTH, as `0 C4 2`; one note at a time on a track))) |
-| `game.tcl` | game script | C64: the 6502 subset of Tcl of ztcl::c64 |
+| `game.tcl` | game script | C64: the 6502 subset of Tcl of ztcl::c64. NES: the same subset; the build puts `build/nes-lib.tcl` first (read it after the tool `build`): `level_NAME_show`, `level_NAME_scroll`, `level_NAME_solid`, `sprite_NAME_show SLOT FRAME X Y FLIP`, `tune_NAME_start` and `tune_NAME_tick`, `sound_NAME_play`, `nes_pad`, and `nes_wait` once a frame |
 
 In a C64 multicolor sprite the index is the bit pair: 1 is mc1 ($D025), 2 the sprite color, 3 mc2 ($D026).
 

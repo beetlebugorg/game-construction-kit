@@ -1,0 +1,121 @@
+# Tests of the NES game: the library of a project (build/nes-lib.tcl),
+# the build of game.tcl to a .nes file, and runs in the NES simulator of
+# ztcl (ztcl::nes::run): the PNG frames, the work of a frame, the writes
+# to the PPU in the vblank, and the writes to the APU.
+#
+# The build and the runs need ztcl::nes: a ztcl program through
+# GAMEKIT_ZTCL, until the ztcl inside gamekit has the module. Without it
+# they give "skipped".
+#
+# Copyright (c) 2026 Jeremy Collins
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+set ::gk::test::nes [gk::nes::available]
+
+# The library of Lantern Keep: the procs of the level, the knight, and
+# the tune, the CHR map, and the data at the top of the PRG ROM.
+test nes-lib {
+    gk::test::in [gk::test::project nes] {
+        lassign [gk::nes::lib] text map
+        set r {}
+        foreach p {nes_wait level_keep_show level_keep_solid sprite_knight_show tune_keep_tick sound_coin_play} {
+            lappend r [regexp "proc $p " $text]
+        }
+        lappend r [regexp {@} $text] [regexp {ztcl::board::data 0x[89A-F]} $text] [llength [lsearch -all $map spr*]] [lindex $map 0]
+    }
+} {1 1 1 1 1 1 0 1 2 {bg    1 tilesets/keep.tiles tile F (floor)}}
+
+# The procs of the tiles in the simulator: a wall, the floor, a door,
+# and the cells outside the map.
+test nes-tile-solid {
+    if {!$::gk::test::nes} {set r skipped} else {set r [gk::test::in [gk::test::project nes] {
+        set game {puts "[level_keep_solid 0 0] [level_keep_solid 16 16] [level_keep_solid 120 40] [level_keep_solid -1 5] [level_keep_solid 5 300] [level_keep_tile 16 16] $level_keep_spawnx $level_keep_spawny"}
+        set r [gk::nes::run 10 0 {} $game]
+        list [dict get $r status] [string trim [dict get $r out]]
+    }]}
+    set r
+} [expr {$::gk::test::nes ? {done {1 0 0 1 0 1 24 40}} : "skipped"}]
+
+# An error of the compiler names its line in game.tcl.
+test nes-build-error {
+    if {!$::gk::test::nes} {set r skipped} else {set r [gk::test::in [gk::test::project nes] {
+        catch {gk::nes::build "set x 1\nset y 2\nlsort \$x\n"} m
+        string match "*line 3 of game.tcl*" $m
+    }]}
+    set r
+} [expr {$::gk::test::nes ? 1 : "skipped"}]
+
+# Lantern Keep builds to an NROM file (a header of 16 bytes, 32 KB of
+# PRG ROM, 8 KB of CHR ROM) and runs: the knight walks right, then down
+# to the wall, the frames change, no frame is late, each write to the PPU
+# is in the vblank, and the tune writes the timer of its first note to
+# pulse 1.
+test nes-game-keep {
+    if {!$::gk::test::nes} {set r skipped} else {set r [gk::test::in [gk::test::project nes] {
+        lassign [gk::nes::build] rel size
+        set pads [concat [lrepeat 30 0] [lrepeat 40 1] [lrepeat 40 4]]
+        set r [gk::nes::run 140 $pads {20 69 139}]
+        set a [gk::files::readBytes build/frame-20.png]
+        set b [gk::files::readBytes build/frame-69.png]
+        set c [gk::files::readBytes build/frame-139.png]
+        set d [gk::tune::load music/keep.tune]
+        set n [lindex [dict get [lindex [dict get $d tracks] 0] notes] 1]
+        set timer [expr {int(round(1789773.0 / (16 * [gk::tune::hz $n])) - 1)}]
+        set lo [lsearch -all -inline -index 1 [dict get $r apu] 2]
+        list $rel $size [dict get $r status] [expr {$a ne $b && $b ne $c}] [dict get $r late] [dict get $r bad_writes] \
+            [expr {[dict get $r work_max] < 29780}] [expr {[dict get $r vblank_max] < 2273}] [lindex $lo 0 2] [expr {$timer & 255}]
+    }]}
+    set r
+} [expr {$::gk::test::nes ? [list build/lantern-keep.nes 40976 limit 1 0 0 1 1 [expr {(int(round(1789773.0 / (16 * 659.2551))) - 1) & 255}] [expr {(int(round(1789773.0 / (16 * 659.2551))) - 1) & 255}]] : "skipped"}]
+
+# A side level of 128 x 14 tiles: a scroll to the right to pixel 720 (past
+# the 64 columns of the 2 nametables), then to the left to 300, writes
+# one column a frame through the update list. Each frame is then the
+# same picture as the level shown at that pixel from the start, with its
+# attribute bytes, and the writes fit in the vblank.
+proc gk::test::sideLevel {} {
+    set lv [gk::level::new side 128 14]
+    dict set lv name Hills
+    dict set lv tileset keep
+    set rows {}
+    for {set y 0} {$y < 14} {incr y} {
+        set r ""
+        for {set x 0} {$x < 128} {incr x} {
+            if {$y >= 12} {
+                append r W
+            } elseif {$x % 9 == 0 && $y >= 12 - ($x / 9) % 5} {
+                append r T
+            } elseif {$y == 2 && $x % 13 < 3} {
+                append r D
+            } else {
+                append r .
+            }
+        }
+        lappend rows $r
+    }
+    dict set lv layers [dict create ground $rows]
+    dict set lv objects {{id 1 kind spawn x 2 y 10}}
+    for {set x 0} {$x < 128} {incr x 2} {set lv [gk::level::setArea $lv $x 12 [expr {($x / 2) % 4}]]}
+    gk::level::save levels/hills.level $lv
+}
+
+test nes-side-scroll {
+    if {!$::gk::test::nes} {set r skipped} else {set r [gk::test::in [gk::test::project nes] {
+        gk::test::sideLevel
+        set out {}
+        foreach {steps back want} {240 0 720 240 140 300} {
+            set game "set px 0\nlevel_hills_show 0\n"
+            append game "for {set i 0} {\$i < $steps} {incr i} {\n    set px \[level_hills_scroll \[expr {\$px + 3}\]\]\n    nes_wait\n}\n"
+            append game "for {set i 0} {\$i < $back} {incr i} {\n    set px \[level_hills_scroll \[expr {\$px - 3}\]\]\n    nes_wait\n}\n"
+            append game "for {set i 0} {\$i < 30} {incr i} {\n    set px \[level_hills_scroll \$px\]\n    nes_wait\n}\nputs \$px\nwhile {1} {nes_wait}\n"
+            set frames [expr {$steps + $back + 80}]
+            set r [gk::nes::run $frames 0 [expr {$frames - 1}] $game]
+            set a [gk::files::readBytes build/frame-[expr {$frames - 1}].png]
+            set r2 [gk::nes::run 30 0 29 "level_hills_show $want\nwhile {1} {nes_wait}\n"]
+            set b [gk::files::readBytes build/frame-29.png]
+            lappend out [string trim [dict get $r out]] [expr {$a eq $b}] [dict get $r late] [dict get $r bad_writes] [expr {[dict get $r vblank_max] < 2273}]
+        }
+        set out
+    }]}
+    set r
+} [expr {$::gk::test::nes ? {720 1 0 0 1 300 1 0 0 1} : "skipped"}]

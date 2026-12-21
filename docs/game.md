@@ -43,10 +43,42 @@ The memory of the export:
 
 ## NES
 
-- **Export** writes `build/NAME.nes`: an NROM file with the tiles of each NES tile set and the frames of each NES sprite in its CHR ROM, and `build/chr-map.txt` with the tile number of each frame. Its program is a preview: the first screen of the first NES level, with its 4 color sets and the attribute table of its squares, and the first NES sprite as a metasprite of 2 x 2 tiles at the spawn object.
-- **Play** exports and plays the file in the NES machine, Nestopia UE, in the tab: the picture at twice its size, the sound, and the pad on the keys. Click the picture first. The keys are the arrows, X for A, Z for B, Return for Start, and Tab for Select. **Pause** stops the clock of the machine, and **Reset** presses its reset button.
+- **Build** compiles the game script (`game.tcl`) to `build/NAME.nes` with the board `nes` of ztcl (NROM: 32 KB of PRG ROM and 8 KB of CHR ROM). The build first writes the NES library of the project, `build/nes-lib.tcl`, and puts it before the game script, so the script calls the procs of the levels, the sprites, the tunes, and the sounds. An error names its line in `game.tcl` or in `build/nes-lib.tcl`.
+- **Run** runs the game in the NES simulator of ztcl for 120 frames, and gives the most work of a frame in cycles (a frame has 29,780), the late frames, and the count of the writes to the APU. It keeps the last frame as `build/frame-119.png`.
+- **Export** writes `build/nes-lib.tcl` and `build/chr-map.txt`, the CHR number of each tile and frame.
+- **Play** builds the game and plays the file in the NES machine, Nestopia UE, in the tab: the picture at twice its size, the sound, and the pad on the keys. Click the picture first. The keys are the arrows, X for A, Z for B, Return for Start, and Tab for Select. **Pause** stops the clock of the machine, and **Reset** presses its reset button.
 
-The game script of the NES does not build yet: ztcl has no NES board. [docs/dev/plan.md](dev/plan.md) has what it needs.
+The demo Lantern Keep has a game script: the knight walks the keep with the pad, the walls stop it, and its tune plays.
+
+The build needs the module `ztcl::nes`. The ztcl inside gamekit does not have it yet: set **GAMEKIT_ZTCL** to the path of a `ztcl` program from 2026-12-20 or later. With no `ztcl::nes`, Build and Run are off, and Export and Play use a preview program in place of the game: the first screen of the first NES level, and the first NES sprite on the pad.
+
+### The procs of the NES library
+
+NAME is the name of the file of the asset, with `_` in place of other characters.
+
+| Proc | What it does |
+|---|---|
+| `nes_wait` | Waits for the next frame. Call it once at the end of each frame of the game. |
+| `nes_pad` | The buttons of pad 1: A 128, B 64, Select 32, Start 16, Up 8, Down 4, Left 2, Right 1. |
+| `level_NAME_show S` | A topdown level: shows screen S. A screen is the rooms that fit in 32 x 30 tiles: 2 x 2 rooms of 16 x 11. `level_NAME_ox` and `level_NAME_oy` are the pixel of the level at the top left of the screen, and `level_NAME_screenAt X Y` gives the screen of a pixel. |
+| `level_NAME_show X` | A side level: shows the level from pixel X. |
+| `level_NAME_scroll X` | A side level: scrolls to pixel X, and gives the scroll it set. In each frame it writes one column of tiles that comes near the screen, so the scroll goes at most 8 pixels a frame. The level shows from row `level_NAME_top` (in pixels) of the screen. |
+| `level_NAME_tile X Y`, `level_NAME_solid X Y` | The CHR number of the tile at pixel X Y of the level (-1 outside), and 1 when it is solid. A pixel outside the map is solid, except below the map. |
+| `level_NAME_things`, `level_NAME_where I FRAME` | The objects of the level and the place of a moving object, as in the C64 export. `level_NAME_spawnx` and `level_NAME_spawny` are the pixel of the spawn. |
+| `sprite_NAME_show SLOT FRAME X Y FLIP` | Shows a frame of the sprite at pixel X Y of the screen, with the hardware sprites from SLOT (0 to 63): one for each 8 x 8 tile of the frame. FLIP 1 turns it to face left. |
+| `sprite_hide SLOT COUNT` | Hides COUNT hardware sprites from SLOT. |
+| `tune_NAME_start`, `tune_NAME_tick`, `tune_NAME_stop` | An APU tune: call `tick` once in each frame. The tune plays in a loop. |
+| `sound_NAME_play` | An APU sound: it starts on its channel, and a note of a tune on that channel stops it. |
+
+### The memory of the NES game
+
+| Part | Use |
+|---|---|
+| CHR $0000 to $0FFF | The background: tile 0 is empty, then the tiles of each NES tile set. 255 tiles at most. |
+| CHR $1000 to $1FFF | The sprites: the frames of each NES sprite, 8 x 8 tiles from left to right and top to bottom. 256 tiles at most. The sprites get the 4 color sets of the sprites in turn. |
+| PRG $8000 up | The code of the game script and of the library. |
+| PRG down from $FFD1 | The data: the solid flag of each background tile, then for each level its map (a column of tiles after the other), its screens or the attribute bytes of its columns, and its 32 colors, then the steps of each tune. |
+| RAM | As in the board `nes` of ztcl: $00 to $09 for the handler of the NMI (`frame`, `ready`, `pad`, `ctrl`, `mask`, the scroll), $0200 the shadow OAM, $0300 the update list, and $0380 to $07FF the globals and the stack. |
 
 ![The Game tab playing the NES demo, with the knight in the keep](images/game-light.png)
 

@@ -1,0 +1,39 @@
+chip apu
+name Keep
+description {a calm tune for the keep}
+bpm 70
+steps 64
+tracks {
+    {
+        name Tune
+        sound {channel pulse1 duty 2 constant 0 envelope 6 volume 15}
+        notes {
+            0 E5 4  4 A5 4  8 G5 4  12 C5 4  16 C6 4  20 E6 4  24 D6 4  28 G5 4
+            32 D6 4  36 G6 4  40 E6 4  44 A5 4  48 E5 4  52 A5 4  56 G5 4  60 C5 4
+        }
+    }
+    {
+        name Harmony
+        sound {channel pulse2 duty 1 constant 0 envelope 4 volume 10}
+        notes {
+            0 E4 15  16 C5 15  32 D5 15  48 E4 15
+        }
+    }
+    {
+        name Bass
+        sound {channel triangle}
+        notes {
+            0 C3 3  4 C3 3  8 C3 3  12 C3 3  16 G3 3  20 G3 3  24 G3 3  28 G3 3
+            32 A3 3  36 A3 3  40 A3 3  44 A3 3  48 C3 3  52 C3 3  56 C3 3  60 C3 3
+        }
+    }
+    {
+        name Drums
+        sound {channel noise noise_period 6 constant 0 envelope 2 volume 12}
+        notes {
+            0 C2 1  4 C2 1  8 C2 1  12 C2 1  16 C2 1  20 C2 1  24 C2 1  28 C2 1
+            32 C2 1  36 C2 1  40 C2 1  44 C2 1  48 C2 1  52 C2 1  56 C2 1  60 C2 1
+        }
+    }
+}
+
