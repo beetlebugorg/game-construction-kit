@@ -393,6 +393,18 @@ test fp-walk {
     list $a $b $c [gk::fp::turn {1.5 1.5 0} -15] [gk::fp::turn {1.5 1.5 350} 15]
 } {{2.5 1.5 0} {3.5 1.5 0} {3.5 1.5 0} {1.5 1.5 345} {1.5 1.5 5}}
 
+# The words of the 3D view: the facing, the side of a click for the
+# camera, and the text of a click on a wall.
+test fp-view-words {
+    set keep $gk::view3d::cam
+    set gk::view3d::cam {1.5 1.5 90}
+    set t [gk::view3d::describe {x 2 y 1 face west}]
+    set gk::view3d::cam $keep
+    list [gk::view3d::facing 0] [gk::view3d::facing 90] [gk::view3d::facing 271] [gk::view3d::facing 360] \
+        [gk::view3d::sideWord west 90] [gk::view3d::sideWord north 90] [gk::view3d::sideWord east 90] \
+        [gk::view3d::sideWord south 90] $t
+} {east south north east {the side facing right} {the side facing you} {the side facing left} {the side facing away} {wall at (2,1), the side facing right}}
+
 # The raycaster from Tcl: the color of the middle, and the pick.
 test fp-ray {
     set rows {SSSSS S...S S...R S...S SSSSS}
@@ -470,7 +482,7 @@ test fp-editor {
     file delete [gk::files::abs levels/fp.level]
     gk::sel::clear
     set r
-} {1 {1.5 1.5 0} 4 {1.5 1.5 30} {2 1 west 0.578} tile B west 1 0}
+} {1 {1.5 1.5 0} 5 {1.5 1.5 60} {2 2 west 1.004} tile B west 1 0}
 
 test fp-tool-maze {
     gk::level::save levels/fp.level [dict merge [gk::level::new firstperson 9 9] {tileset garden}]

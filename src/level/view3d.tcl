@@ -33,15 +33,65 @@ proc gk::view3d::build {frame} {
     canvas $f.c -width [expr {$W * $scale}] -height [expr {$H * $scale}] -highlightthickness 3 \
         -highlightcolor [gk::theme::color select] -highlightbackground [gk::theme::color panel] -background black
     $f.c create image 0 0 -image gk_fpview -anchor nw
-    ttk::label $f.help -text "Click here, then walk with the arrow keys. Click a wall to pick it." -wraplength [expr {$W * $scale}]
+    # The compass strip: the letter of the way the camera looks is larger.
+    ttk::frame $f.compass
+    foreach {name letter} {north N east E south S west W} {
+        ttk::label $f.compass.$name -text $letter -font [gk::theme::font small]
+        pack $f.compass.$name -side left -padx 10
+    }
+    ttk::label $f.facing -text "" -font [gk::theme::font small]
+    pack $f.facing -side left -padx 16
+    ttk::label $f.help -text "Click the picture. Then press the arrow keys to walk.\nClick a wall to pick it up and paint it." -wraplength [expr {$W * $scale}]
     pack $f.c -side top
+    pack $f.compass -side top -pady 2
     pack $f.help -side top -fill x -pady 4
     bind $f.c <ButtonPress-1> {gk::view3d::click %x %y}
     bind $f.c <Up> {gk::view3d::walk 0.25; break}
     bind $f.c <Down> {gk::view3d::walk -0.25; break}
-    bind $f.c <Left> {gk::view3d::spin -15; break}
-    bind $f.c <Right> {gk::view3d::spin 15; break}
+    # A turn is 30 degrees, and 15 with Shift for a fine turn.
+    bind $f.c <Left> {gk::view3d::spin -30; break}
+    bind $f.c <Right> {gk::view3d::spin 30; break}
+    bind $f.c <Shift-Left> {gk::view3d::spin -15; break}
+    bind $f.c <Shift-Right> {gk::view3d::spin 15; break}
     return $f
+}
+
+# The compass direction of the angle A (0 east, 90 south, 180 west, 270
+# north), as a word of gk::fp::dirs.
+proc gk::view3d::facing {a} {
+    set names {east south west north}
+    lindex $names [expr {int(round(fmod($a + 360, 360) / 90.0)) % 4}]
+}
+
+# Shows the facing in the strip under the picture: the letter of the
+# facing is larger, and the word names it.
+proc gk::view3d::compass {a} {
+    variable f
+    set name [facing $a]
+    foreach n {north east south west} {
+        set font [expr {$n eq $name ? [gk::theme::font title] : [gk::theme::font small]}]
+        $f.compass.$n configure -font $font
+    }
+    $f.facing configure -text "Facing: $name"
+}
+
+# The side of a wall that the view clicked, in words for the camera at
+# the angle A: the side that faces the camera is "you", and the sides
+# to the hands of the camera are "left" and "right".
+proc gk::view3d::sideWord {face a} {
+    set rel [expr {fmod([dict get {east 0 south 90 west 180 north 270} $face] - $a + 720, 360)}]
+    if {$rel < 45 || $rel >= 315} {return "the side facing away"}
+    if {$rel < 135} {return "the side facing right"}
+    if {$rel < 225} {return "the side facing you"}
+    return "the side facing left"
+}
+
+# The text of a click on a wall in the 3D view: the cell and the side,
+# without the layer or the run of the map.
+proc gk::view3d::describe {sel} {
+    variable cam
+    lassign $cam x y a
+    return "wall at ([dict get $sel x],[dict get $sel y]), [sideWord [dict get $sel face] $a]"
 }
 
 proc gk::view3d::active {} {
@@ -81,6 +131,7 @@ proc gk::view3d::render {} {
     set colors [gk::sprite::colors $ts]
     gamekit::ray show gk_fpview $scale $W $H [dict get $d layers walls] $keys [concat $textures $more] \
         [list {*}$cam [hex [lindex $colors 0]] [hex [lindex $colors 1]]] $sprites
+    compass [lindex $cam 2]
     drawCamera
 }
 
@@ -100,13 +151,14 @@ proc gk::view3d::drawCamera {} {
     set px [expr {$x * $s}]
     set py [expr {$y * $s}]
     set r [expr {$a * acos(-1) / 180.0}]
-    set ex [expr {$px + cos($r) * $s * 1.2}]
-    set ey [expr {$py + sin($r) * $s * 1.2}]
-    set rr [expr {$s * 0.35}]
-    foreach {col wd} {black 5 white 2} {
+    set ex [expr {$px + cos($r) * $s * 1.6}]
+    set ey [expr {$py + sin($r) * $s * 1.6}]
+    set rr [expr {$s * 0.5}]
+    foreach {col wd} {black 7 white 3} {
         $c create line $px $py $ex $ey -fill $col -width $wd -arrow last -tags cam
         $c create oval [expr {$px - $rr}] [expr {$py - $rr}] [expr {$px + $rr}] [expr {$py + $rr}] -outline $col -width $wd -tags cam
     }
+    $c create text [expr {$px + $rr + 4}] $py -text You -anchor w -fill [gk::theme::color text] -font [gk::theme::font small] -tags cam
 }
 
 proc gk::view3d::walk {n} {

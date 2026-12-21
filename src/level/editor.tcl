@@ -738,6 +738,9 @@ proc gk::leveled::showInfo {} {
     set text "Click a tile or an object to select it, then name it to the agent: \"make this longer\"."
     if {[dict size $sel] && [dict get $sel editor] eq "level" && [dict get $sel file] eq $path} {
         set text "Selected: [gk::level::describe $sel]"
+        if {[dict exists $sel view] && [dict get $sel view] eq "3d" && [dict get $sel what] eq "tile"} {
+            set text "Selected: [gk::view3d::describe $sel]"
+        }
         set o [expr {[dict get $sel what] eq "object" ? [dict get $sel object] : {}}]
         if {[llength $o] && ![llength [gk::things::names [dict get $o kind]]] && [dict exists $o props]} {
             append text "\nprops: [dict get $o props]"

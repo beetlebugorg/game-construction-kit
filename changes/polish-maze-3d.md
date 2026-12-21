@@ -1,0 +1,1 @@
+- **First person view:** The camera has a compass strip under the picture that shows the facing. Left and right turn 30 degrees, and Shift with an arrow turns 15. The help line has two short sentences. The camera marker on the map is larger and has a "You" label. A click on a wall says which side faces you, left, or right, without the layer and the run of the map.
