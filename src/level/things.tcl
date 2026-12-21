@@ -84,7 +84,7 @@ proc gk::things::settings {o} {
             set v [dict get $p radius]
         }
         # An older range {A B} is the columns of its ends.
-        if {$key eq "range" && [llength $v] == 2} {
+        if {$key eq "range" && [llength $v] == 2 && [string is integer -strict [lindex $v 0]] && [string is integer -strict [lindex $v 1]]} {
             set v [expr {max(1, ([lindex $v 1] - [lindex $v 0]) / 2)}]
         }
         switch [lindex $r 0] {
@@ -201,11 +201,20 @@ proc gk::things::kindsHere {objs} {
 }
 
 # The words of a child for a change, like "faster", as {key value}, or
-# {} when they name no change.
+# {} when they name no change. A word with a negation in the three words
+# before it ("not faster", "don't make it faster") is skipped.
 proc gk::things::word {text} {
     variable words
-    foreach w [regexp -all -inline {[a-z-]+} [string tolower $text]] {
-        if {[dict exists $words $w]} {return [dict get $words $w]}
+    set toks [regexp -all -inline {[a-z-]+} [string map {' {}} [string tolower $text]]]
+    set negations {not dont doesnt isnt never no}
+    for {set i 0} {$i < [llength $toks]} {incr i} {
+        set w [lindex $toks $i]
+        if {![dict exists $words $w]} continue
+        set before [lrange $toks [expr {max(0, $i - 3)}] [expr {$i - 1}]]
+        set negated 0
+        foreach b $before {if {$b in $negations} {set negated 1}}
+        if {$negated} continue
+        return [dict get $words $w]
     }
     return {}
 }
@@ -215,6 +224,7 @@ proc gk::things::word {text} {
 # {d ids}: the new level and the ids that changed.
 proc gk::things::change {d which key value} {
     set ids [pick $d $which]
+    if {![llength $ids]} {error "this level has no things"}
     set objs {}
     set done {}
     foreach o [dict get $d objects] {

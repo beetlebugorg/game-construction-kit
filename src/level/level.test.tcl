@@ -424,6 +424,19 @@ test level-model-guards {
     set r
 } {1 {a tile key is one character, not ""} 1 {a tile key is one character, not ""} 1 {there is no place at -2,4 on the map} 1 {there is no place at 2,99 on the map} 0 {an object has no y: id 77 kind coin x 3} 0 {{a room is at least 1 x 1 tiles, not 0 x 11}}}
 
+# The words of a change: a negation before a word names no change, and
+# an old range {A B} with other ends than integers keeps its default.
+test things-guards {
+    set e [gk::level::load levels/garden-1.level]
+    set r {}
+    lappend r [gk::things::word {not faster}] [gk::things::word {don't make it faster}] [gk::things::word {make it faster}]
+    lappend r [dict get [gk::things::settings {id 4 kind enemy x 1 y 1 props {range {a b}}}] range]
+    set empty $e
+    dict set empty objects {}
+    lappend r [catch {gk::things::change $empty all speed more} m] $m
+    set r
+} {{} {} {speed more} 4 1 {this level has no things}}
+
 # The Levels tab of a first person level: the 3D view, the keys, and a
 # click on a wall that selects its cell.
 test fp-editor {
