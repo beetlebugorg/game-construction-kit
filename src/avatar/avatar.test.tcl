@@ -73,6 +73,38 @@ test avatar-save-bad-shape-keeps-files {
     list [string match "*plain file name*" $m] [expr {[glob -directory $dir *.png] eq $before}]
 } {1 1}
 
+test avatar-reset-keeps-other-files {
+    gk::avatar::edit::reset
+    set own [gk::avatar::edit::own]
+    file mkdir $own
+    set f [open [file join $own LICENSE.txt] w]
+    puts $f "a note"
+    close $f
+    gk::avatar::edit::change {name {Kept note}}
+    gk::avatar::edit::reset
+    set r [list [file exists [file join $own LICENSE.txt]] [file exists [file join $own avatar.json]]]
+    file delete [file join $own LICENSE.txt]
+    set r
+} {1 0}
+
+test avatar-state-needs-frame {
+    catch {gk::avatar::edit::change {state idle rows {a}}} m
+    set m
+} {say which frame and the picture for it}
+
+test avatar-scheme-follows-color {
+    gk::avatar::edit::reset
+    set p [gk::bit::pack]
+    set k [lindex [dict keys [dict get $p colors]] 0]
+    dict set p schemes dark [list [dict get $p colors $k] #331100]
+    gk::avatar::save $p [gk::avatar::edit::own]
+    gk::bit::reload
+    gk::avatar::edit::change [dict create colors [dict create $k #00ff00]]
+    set s [dict get [gk::bit::pack] schemes dark]
+    gk::avatar::edit::reset
+    set s
+} {{#00ff00} #331100}
+
 # Bit changes itself through the MCP tools: a hat on each frame, a new
 # color, a refused change, the undo of a change, and the reset.
 test avatar-tool-hat {

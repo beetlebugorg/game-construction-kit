@@ -59,7 +59,11 @@ proc gk::avatar::edit::change {a} {
             if {[string length $k] != 1 || $k eq "." || ![regexp {^#[0-9a-fA-F]{6}$} $v]} {
                 error "a color is one letter and a color like #ff8800"
             }
-            dict set p colors $k [string tolower $v]
+            set new [string tolower $v]
+            if {[dict exists $p colors $k]} {
+                set p [renameScheme $p [dict get $p colors $k] $new]
+            }
+            dict set p colors $k $new
         }
     }
     if {[dict exists $a paint]} {
@@ -75,6 +79,7 @@ proc gk::avatar::edit::change {a} {
     if {[dict exists $a state]} {
         set s [dict get $a state]
         if {![dict exists $p states $s]} {error "there is no state $s"}
+        if {![dict exists $a frame] || ![dict exists $a rows]} {error "say which frame and the picture for it"}
         set frames [dict get $p states $s frames]
         set i [dict get $a frame]
         if {$i eq "new"} {
@@ -99,10 +104,35 @@ proc gk::avatar::edit::change {a} {
     return "Bit's look: [dict get $p name]"
 }
 
+# The scheme keys are the hex colors of the grids (bit.tcl draw), so a
+# change of color FROM to TO moves each key FROM of the schemes to TO.
+proc gk::avatar::edit::renameScheme {p from to} {
+    if {![dict exists $p schemes]} {return $p}
+    dict for {name m} [dict get $p schemes] {
+        set out {}
+        dict for {key val} $m {
+            if {[string tolower $key] eq $from} {set key $to}
+            dict set out $key $val
+        }
+        dict set p schemes $name $out
+    }
+    return $p
+}
+
+# Removes the look of folder own: avatar.json and its PNG files. Other
+# files stay, and the folder goes only when it is empty.
+proc gk::avatar::edit::clear {} {
+    set dir [own]
+    if {![file isdirectory $dir]} return
+    file delete [file join $dir avatar.json]
+    foreach f [glob -nocomplain -directory $dir *.png] {file delete $f}
+    catch {file delete $dir}
+}
+
 # Back to the Bit that ships with gamekit.
 proc gk::avatar::edit::reset {} {
     gk::undo::checkpoint
-    file delete -force [own]
+    clear
     gk::bit::reload
     gk::undo::checkpoint
     return "Bit's look: back to normal"
@@ -117,7 +147,7 @@ proc gk::avatar::edit::text {} {
 
 proc gk::avatar::edit::restore {p} {
     if {$p eq ""} {
-        file delete -force [own]
+        clear
     } else {
         gk::avatar::save $p [own]
     }
