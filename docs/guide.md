@@ -1,6 +1,6 @@
 # Guide
 
-The window of gamekit is the game: the tabs Sprites, Levels, Sound, Music, and Game. Bit, at the bottom left, is the way to talk to the agent ([voice.md](voice.md)): hold the space bar and talk. The status bar at the bottom shows the thing that you clicked last.
+The window of gamekit is the game: the editors Sprites, Levels, Sound, Music, and Game. Bit, at the bottom left, is the way to talk to the agent ([voice.md](voice.md)): hold the space bar and talk. The status bar at the bottom shows the selection.
 
 ## Start
 
@@ -30,10 +30,10 @@ Next goes on to the next step, and Skip ends the tour. The tour comes only once.
 | Flag | Meaning |
 |---|---|
 | `--agent PROGRAM` | The agent program behind Bit. The default is `claude` from the PATH; `-` is none. |
-| `--fetch-speech MODEL` | Downloads a speech model; the window runs it at the first launch. |
+| `--fetch-speech MODEL` | Downloads a speech model. The window runs it at the first launch. |
 | `--dark` | The dark color scheme. |
 | `--headless` | No window on the screen, for tests and screenshots. |
-| `--demo c64\|nes\|none` | The demo project of an empty folder. |
+| `--demo c64\|nes\|maze\|none` | The demo project of an empty folder. |
 | `--eval SCRIPT` | Tcl to run after the window is built. |
 | `--mcp [folder]` | The MCP server, for the agent program. |
 | `--script FILE` | Runs a Tcl file in a headless app, for the tests and `./dev`. |
@@ -49,7 +49,7 @@ gamekit uses the theme `pixel` of ztk: the pixel font Press Start 2P, lines of 2
 
 You can also edit in the editors yourself: paint pixels, paint tiles, and change the parameters of a sound. The editors write the file at the end of each change, and the agent reads the file again.
 
-## The tabs
+## The editors
 
 - [Sprites](sprites.md): C64 sprites, NES tiles, and tile sets.
 - [Levels](levels.md): side scrollers, and top-down rooms.
@@ -68,8 +68,9 @@ The [formats](formats.md) page has the keys of each file, and the [MCP tools](mc
 | `tilesets/*.tiles` | Tile sets for the levels. |
 | `levels/*.level` | Levels. |
 | `sounds/*.sound` | Sounds. |
-| `game.tcl` | The game script of the C64, in the 6502 subset of Tcl of ztcl. |
-| `build/` | The output of the Game tab. |
+| `music/*.tune` | Tunes of the Music editor. |
+| `game.tcl` | The game script of the target, or the `main` of `project.gk`. |
+| `build/` | The output of the Game editor. |
 | `.gamekit/` | The state of the window: the port of the bridge, the selection, and the WAV file of Play. |
 
 Each asset file is a Tcl dict in plain text, so you and the agent can read it, change it, and keep it in git.
