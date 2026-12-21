@@ -1,12 +1,13 @@
 # Undo for the big "oops" button and the word "undo": a stack of the
 # text of each file of the project (the assets, game.tcl, project.gk).
 #
-# A checkpoint keeps the text of each file. The voice takes one before
-# each request to the agent, and gk::files::write takes one before a
-# write when the last one is more than a second old, so a stroke of the
-# pen is one step. `oops` writes back the newest checkpoint that differs
-# from the files now (and removes the files that it did not have), then
-# drops it. The editors reload from the watch of the files.
+# A checkpoint keeps the folder of the project and the text of each
+# file, and `oops` skips the steps of another folder. The voice takes
+# one before each request to the agent, and gk::files::write takes one
+# before a write when the last one is more than a second old, so a
+# stroke of the pen is one step. `oops` writes back the newest
+# checkpoint that differs from the files now (and removes the files that
+# it did not have), then drops it. The editors reload from the watch of the files.
 #
 # Parts that are not text files of the project (Bit's look and voice)
 # join with `register NAME GET SET`: the state keeps the result of GET as
@@ -45,7 +46,9 @@ proc gk::undo::checkpoint {} {
     variable last
     variable max
     set last [clock milliseconds]
-    set s [state]
+    # Each step names its project folder: an undo never writes the files
+    # of one project into another.
+    set s [list $::gk::project [state]]
     if {[llength $stack] && [lindex $stack end] eq $s} return
     lappend stack $s
     if {[llength $stack] > $max} {set stack [lrange $stack end-[expr {$max - 1}] end]}
@@ -67,9 +70,9 @@ proc gk::undo::oops {} {
     variable restoring
     set now [state]
     while {[llength $stack]} {
-        set s [lindex $stack end]
+        lassign [lindex $stack end] dir s
         set stack [lrange $stack 0 end-1]
-        if {$s eq $now} continue
+        if {$dir ne $::gk::project || $s eq $now} continue
         set n 0
         set restoring 1
         try {

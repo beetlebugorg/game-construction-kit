@@ -31,7 +31,7 @@ proc gk::access::apply {} {
 proc gk::access::detail {level} {
     variable levels
     if {![dict exists $levels $level]} {
-        error "There is no detail level \"$level\". The levels are simple (Simple), more (More detail), and expert (Expert)."
+        error "There is no detail level \"$level\". The levels are simple, more, and expert."
     }
     gk::voice::setting detail $level
     set ::gk::access::detail $level
