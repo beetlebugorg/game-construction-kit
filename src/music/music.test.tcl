@@ -172,3 +172,55 @@ test tune-editor-clicks {
     file delete [gk::files::abs music/ed.tune]
     list $a $b [expr {$p >= 1}] $gk::tuned::at
 } {{2 C5 3} {} 1 -1}
+
+# The button plays and stops: its text and its color say which.
+test tune-play-button {
+    gk::tune::save music/pb.tune [gk::tune::make sid calm]
+    gk::app::openFile music/pb.tune
+    set b $gk::tuned::w.main.top.play
+    set a [list [$b cget -text] [$b cget -style]]
+    gk::tuned::togglePlay
+    set p [list [$b cget -text] [$b cget -style]]
+    gk::tuned::stop
+    set r [list [$b cget -text] [$b cget -style]]
+    file delete [gk::files::abs music/pb.tune]
+    list $a $p $r
+} {{{Play it!} Play.TButton} {Stop! Stop.TButton} {{Play it!} Play.TButton}}
+
+# The preview of a note is 150 ms: one step at 100 beats a minute.
+test tune-preview-length {
+    set d [gk::tune::new sid]
+    set one [gk::tuned::previewTune $d 0 A4]
+    list [gk::tune::duration $one] [dict get $one steps] [llength [dict get [lindex [dict get $one tracks] 0] notes]]
+} {150.0 1 3}
+
+# A new song draws one column at a time: the steps before SHOWN have
+# their notes, and the line sits on the last step shown.
+test tune-reveal {
+    set d [gk::tune::putNote [gk::tune::new sid] 0 0 A4 1]
+    set d [gk::tune::putNote $d 0 3 C5 1]
+    gk::tune::save music/rv.tune $d
+    gk::app::openFile music/rv.tune
+    set c $gk::tuned::w.main.view.c
+    set gk::tuned::shown 2
+    gk::tuned::draw
+    set one [llength [$c find withtag note]]
+    gk::tuned::revealStep
+    set two [list $gk::tuned::shown $gk::tuned::at]
+    gk::tuned::stopReveal
+    set all [list $gk::tuned::shown $gk::tuned::at]
+    gk::tuned::draw
+    set last [llength [$c find withtag note]]
+    file delete [gk::files::abs music/rv.tune]
+    list $one $two $all $last
+} {1 {3 2} {-1 -1} 2}
+
+# The legend names the dashed boxes; the speed says its unit.
+test tune-legend-speed {
+    gk::tune::save music/lg.tune [gk::tune::new sid]
+    gk::app::openFile music/lg.tune
+    set w $gk::tuned::w.main
+    set r [list [string match "Dashed boxes are the other tracks.*" [$w.info cget -text]] [$w.bar.unit cget -text]]
+    file delete [gk::files::abs music/lg.tune]
+    set r
+} {1 {beats a minute}}

@@ -35,6 +35,9 @@ namespace eval gk::tuned {
     variable at -1
     variable bpm 120
     variable problems {}
+    # The steps that a new song has drawn so far (-1: all), and the timer.
+    variable shown -1
+    variable revealTimer ""
 }
 
 proc gk::tuned::build {w} {
@@ -52,7 +55,13 @@ proc gk::tuned::build {w} {
 
     ttk::frame $w.main
     ttk::frame $w.main.top
-    ttk::button $w.main.top.play -text "Play" -style Big.TButton -command gk::tuned::togglePlay
+    ttk::style configure Play.TButton -font [gk::theme::font title] -padding {18 12} \
+        -foreground [gk::theme::color canvas] -background [gk::theme::color go]
+    ttk::style map Play.TButton -background [list active [gk::theme::color go] pressed [gk::theme::color go]]
+    ttk::style configure Stop.TButton -font [gk::theme::font title] -padding {18 12} \
+        -foreground [gk::theme::color canvas] -background [gk::theme::color stop]
+    ttk::style map Stop.TButton -background [list active [gk::theme::color stop] pressed [gk::theme::color stop]]
+    ttk::button $w.main.top.play -text "Play it!" -style Play.TButton -command gk::tuned::togglePlay
     ttk::label $w.main.top.l -text "Make a song:"
     pack $w.main.top.play -side left -padx {0 16}
     pack $w.main.top.l -side left -padx 4
@@ -63,15 +72,16 @@ proc gk::tuned::build {w} {
 
     ttk::label $w.main.title -text "" -font [gk::theme::font title] -anchor w
     ttk::frame $w.main.bar
-    ttk::style configure Big.TRadiobutton -font [gk::theme::font title] -padding {6 4}
+    ttk::style configure Big.TRadiobutton -font [gk::theme::font title] -padding {12 8}
     ttk::frame $w.main.bar.tracks
     ttk::button $w.main.bar.up -text "Higher" -style Big.TButton -command {gk::tuned::shift 12}
     ttk::button $w.main.bar.down -text "Lower" -style Big.TButton -command {gk::tuned::shift -12}
-    ttk::label $w.main.bar.sl -text "Speed"
+    ttk::label $w.main.bar.sl -text "Speed:"
     ttk::spinbox $w.main.bar.bpm -from 40 -to 300 -increment 10 -width 5 -textvariable gk::tuned::bpm -command gk::tuned::setBpm
     bind $w.main.bar.bpm <Return> gk::tuned::setBpm
-    pack $w.main.bar.tracks -side left
-    pack $w.main.bar.bpm $w.main.bar.sl $w.main.bar.down $w.main.bar.up -side right -padx 2
+    ttk::label $w.main.bar.unit -text "beats a minute"
+    pack $w.main.bar.tracks -side top -fill x
+    pack $w.main.bar.unit $w.main.bar.bpm $w.main.bar.sl $w.main.bar.down $w.main.bar.up -side right -padx 2
 
     ttk::frame $w.main.view
     canvas $w.main.view.c -background [gk::theme::color canvas] -highlightthickness 0 -width 200 -height 160 \
@@ -82,7 +92,7 @@ proc gk::tuned::build {w} {
     bind $w.main.view.c <Configure> {
         if {%h != $gk::tuned::drawnHeight} {set gk::tuned::drawnHeight %h; gk::tuned::draw}
     }
-    ttk::label $w.main.info -text "" -anchor w -justify left -wraplength 900
+    ttk::label $w.main.info -text "" -anchor w -justify left -wraplength 900 -font [gk::theme::font default]
 
     pack $w.main.top -side top -fill x -padx 6 -pady 6
     pack $w.main.title -side top -fill x -padx 8
@@ -146,6 +156,51 @@ proc gk::tuned::make {mood} {
     gk::undo::checkpoint
     gk::tune::save $path [gk::tune::make $chip $mood]
     open $path
+    reveal
+}
+
+# A new song draws in note by note: one column each 60 ms, and the line
+# sweeps with them. Headless, the song draws at once.
+proc gk::tuned::reveal {} {
+    variable shown
+    variable revealTimer
+    variable d
+    if {$::gk::headless || ![dict size $d]} return
+    stopReveal
+    set shown 0
+    draw
+    set revealTimer [after 60 gk::tuned::revealStep]
+}
+
+proc gk::tuned::revealStep {} {
+    variable shown
+    variable revealTimer
+    variable at
+    variable d
+    incr shown
+    set revealTimer ""
+    if {$shown >= [dict get $d steps]} {
+        set shown -1
+        set at -1
+        draw
+        return
+    }
+    set at [expr {$shown - 1}]
+    draw
+    set revealTimer [after 60 gk::tuned::revealStep]
+}
+
+# Ends a reveal in progress: the whole song shows.
+proc gk::tuned::stopReveal {} {
+    variable shown
+    variable revealTimer
+    variable at
+    after cancel $revealTimer
+    set revealTimer ""
+    if {$shown >= 0} {
+        set shown -1
+        set at -1
+    }
 }
 
 proc gk::tuned::open {rel} {
@@ -154,6 +209,7 @@ proc gk::tuned::open {rel} {
     variable problems
     variable track
     variable bpm
+    stopReveal
     set d [gk::tune::load $rel]
     set problems [gk::tune::check $d]
     set bpm [dict get $d bpm]
@@ -237,6 +293,7 @@ proc gk::tuned::draw {} {
     variable left
     variable track
     variable problems
+    variable shown
     if {$w eq "" || ![dict size $d]} return
     set c $w.main.view.c
     $c delete all
@@ -267,8 +324,10 @@ proc gk::tuned::draw {} {
     set order {}
     for {set i 0} {$i < [llength [dict get $d tracks]]} {incr i} {if {$i != $track} {lappend order $i}}
     lappend order $track
+    set limit [expr {$shown >= 0 ? $shown : $steps}]
     foreach i $order {
         foreach {s n l} [dict get [lindex [dict get $d tracks] $i] notes] {
+            if {$s >= $limit} continue
             if {[catch {gk::tune::number $n} num]} continue
             set r [expr {$low + $rows - 1 - $num}]
             if {$r < 0 || $r >= $rows} continue
@@ -285,7 +344,8 @@ proc gk::tuned::draw {} {
     }
     $c configure -scrollregion [list 0 0 $gw $gh]
     playhead
-    set text [expr {[llength $problems] ? "Problems: [join $problems {; }]" : "Click to put a note, drag right to make it longer, click a note to take it away."}]
+    set legend "Dashed boxes are the other tracks. Click an empty cell to put a note, drag right to make it longer, and click a note to take it away."
+    set text [expr {[llength $problems] ? "Problems: [join $problems {; }]\n$legend" : $legend}]
     $w.main.info configure -text $text
 }
 
@@ -336,6 +396,7 @@ proc gk::tuned::press {x y} {
     if {$old ne "" && [lindex $old 1] eq $note} {
         set d [gk::tune::takeNote $d $track $s]
         set drag {}
+        hear $note
     } else {
         set d [gk::tune::putNote $d $track $s $note 1]
         set drag [list $s $note]
@@ -376,14 +437,21 @@ proc gk::tuned::release {} {
     draw
 }
 
-# Plays one note of the track, short, so the child hears the pitch.
+# The tune of one note of the track, 150 ms long: one step at 100
+# beats a minute (gk::tune::stepMs is 150 ms).
+proc gk::tuned::previewTune {d track note} {
+    dict create chip [dict get $d chip] bpm 100 steps 1 \
+        tracks [list [dict replace [lindex [dict get $d tracks] $track] notes [list 0 $note 1]]]
+}
+
+# Plays one note of the track, short, when the note is put or taken, so
+# the child hears the pitch. Headless, it returns at once. With no audio,
+# the catch skips the play.
 proc gk::tuned::hear {note} {
     variable d
     variable track
     if {$::gk::headless} return
-    set one [dict create chip [dict get $d chip] bpm [dict get $d bpm] steps 2 \
-        tracks [list [dict replace [lindex [dict get $d tracks] $track] notes [list 0 $note 1]]]]
-    catch {ztcl::audio play -data [gk::tune::wav $one 22050]}
+    catch {ztcl::audio play -data [gk::tune::wav [previewTune $d $track $note] 22050]}
 }
 
 proc gk::tuned::togglePlay {} {
@@ -397,8 +465,9 @@ proc gk::tuned::togglePlay {} {
         return
     }
     if {![dict size $d] || [llength [gk::tune::check $d]]} return
+    stopReveal
     set playing 1
-    $w.main.top.play configure -text "Stop"
+    $w.main.top.play configure -text "Stop!" -style Stop.TButton
     if {!$::gk::headless && [llength [info commands ::ztcl::audio]]} {
         catch {ztcl::audio play -data [gk::tune::wav $d]}
     }
@@ -415,7 +484,7 @@ proc gk::tuned::stop {} {
     if {$playing && !$::gk::headless} {catch {ztcl::audio stop}}
     set playing 0
     set at -1
-    $w.main.top.play configure -text "Play"
+    $w.main.top.play configure -text "Play it!" -style Play.TButton
     playhead
 }
 

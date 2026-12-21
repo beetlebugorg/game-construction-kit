@@ -41,6 +41,7 @@ namespace eval gk::theme {
         text bg 7  dim bg 4.5  text canvas 7  dim canvas 4.5
         grid canvas 3  axis canvas 3  select canvas 3  hover canvas 3
         plot canvas 3  plot2 canvas 3  plot3 canvas 3
+        canvas go 4.5  canvas stop 4.5
         hover panel 4.5  dim panel 4.5  text panel 7
         spawn canvas 3  enemy canvas 4.5  item canvas 3  coin canvas 3  platform canvas 3
         door canvas 3  trigger canvas 3  other canvas 3
@@ -65,11 +66,13 @@ proc gk::theme::init {dark} {
     if {$dark} {
         set c {bg #0f1424 canvas #0a0f1d grid #54648f text #f4f1e6 dim #a9b3cf select #f3bd2c hover #6fa8ff
             plot #5cc86e plot2 #f3bd2c plot3 #b48cff axis #54648f panel #1a2950 spawn #5cc86e enemy #ef5a4f
-            item #f3bd2c coin #f3bd2c platform #6fa8ff door #d08cf0 trigger #ff9e64 other #f4f1e6}
+            item #f3bd2c coin #f3bd2c platform #6fa8ff door #d08cf0 trigger #ff9e64 other #f4f1e6
+            go #5cc86e stop #ef5a4f}
     } else {
         set c {bg #e9dfc4 canvas #f7f1de grid #8f866f text #1d2238 dim #5d5a6e select #b0561f hover #2f5fb8
             plot #2f8a46 plot2 #b0561f plot3 #6a45c4 axis #8f866f panel #ffffff spawn #2f8a46 enemy #c83a3a
-            item #8a6a00 coin #8a6a00 platform #2f5fb8 door #8e44ad trigger #d35400 other #1d2238}
+            item #8a6a00 coin #8a6a00 platform #2f5fb8 door #8e44ad trigger #d35400 other #1d2238
+            go #256c37 stop #a8302e}
     }
 }
 
