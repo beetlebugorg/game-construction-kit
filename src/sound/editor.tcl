@@ -112,10 +112,20 @@ proc gk::sounded::create {chip} {
 }
 
 proc gk::sounded::open {rel} {
-    variable path $rel
+    variable path
     variable d
     variable problems
-    set d [gk::sound::load $rel]
+    variable lastplay
+    # The file is read first: a file that is no sound leaves the editor
+    # empty and shows the problem of the file.
+    if {[catch {gk::sound::load $rel} loaded]} {
+        clear "[file tail $rel] is not a sound file that the editor can read. Ask Bit to write it again."
+        refreshList
+        return
+    }
+    set path $rel
+    set d $loaded
+    set lastplay ""
     set problems [gk::sound::check $d]
     refreshList
     draw
@@ -125,9 +135,32 @@ proc gk::sounded::reload {rel} {
     variable path
     if {$rel eq $path && [file exists [gk::files::abs $rel]]} {
         open $rel
+    } elseif {$rel eq $path && $path ne ""} {
+        clear "[file tail $rel] is gone."
+        refreshList
     } elseif {[gk::files::kindOf $rel] eq "sound"} {
         refreshList
     }
+}
+
+# Empties the editor: no file is open, so no edit can write a file. The
+# message is the problem line of the info label.
+proc gk::sounded::clear {{msg ""}} {
+    variable w
+    variable path
+    variable d
+    variable problems
+    variable lastplay
+    set path ""
+    set d {}
+    set problems [expr {$msg eq "" ? {} : [list $msg]}]
+    set lastplay ""
+    if {$w eq ""} return
+    $w.main.title configure -text ""
+    $w.main.desc configure -text ""
+    foreach child [winfo children $w.main.body.pb.c.f] {destroy $child}
+    $w.main.body.plots delete all
+    showInfo
 }
 
 proc gk::sounded::draw {} {
@@ -228,19 +261,34 @@ proc gk::sounded::setParam {name} {
     variable vals
     variable path
     variable problems
+    # After a clear no file is open, so the edit writes no file.
+    if {$path eq "" || ![dict size $d]} return
     set v [string trim $vals($name)]
     set test $d
     if {$v eq "" && $name eq "pw_end"} {
         if {![dict exists $d $name]} return
         dict unset test $name
     } else {
-        if {[dict exists $d $name] && [dict get $d $name] eq $v} return
+        if {[dict exists $d $name] && [dict get $d $name] eq $v} {
+            # The value of the file again: a problem of an earlier value is gone.
+            if {[llength $problems]} {
+                set problems [gk::sound::check $d]
+                drawPlots
+                showInfo
+            }
+            return
+        }
         dict set test $name $v
     }
     set p [gk::sound::check $test]
     if {[llength $p]} {
         set problems $p
+        drawPlots
         showInfo
+        return
+    }
+    if {![file exists [gk::files::abs $path]]} {
+        clear "[file tail $path] is gone."
         return
     }
     set d $test
@@ -557,7 +605,7 @@ proc gk::sounded::play {} {
     variable lastplay
     if {![dict size $d]} return
     set how [gk::sound::play $d]
-    set lastplay [expr {$how eq "" ? "No player: the WAV file is .gamekit/play.wav." : "Played with $how."}]
+    set lastplay [expr {$how eq "" ? "Bit can't play sounds on this computer yet. Ask a grown-up to open .gamekit/play.wav." : "Played with $how."}]
     showInfo
 }
 
@@ -586,7 +634,11 @@ proc gk::sounded::askAgent {} {
     variable ask
     variable path
     variable hint
-    if {[string trim $ask] eq "" || $ask eq $hint} return
+    variable w
+    if {[string trim $ask] eq "" || $ask eq $hint} {
+        $w.main.info configure -text "Type what the sound should do first, then press Ask Bit."
+        return
+    }
     set file [expr {$path eq "" ? "a new file in sounds/" : $path}]
     gk::app::ask "Sound editor, $file: $ask. Keep my words in description."
     set ask ""

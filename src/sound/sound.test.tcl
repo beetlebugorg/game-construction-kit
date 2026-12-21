@@ -134,3 +134,36 @@ test sounded-selected-text {
     set ::gk::sounded::d {}
     set text
 } {Muffle: 800. Lower = more muffled, higher = more buzzy.}
+
+# A sound file that is deleted or broken leaves the editor empty, so a
+# parameter edit cannot write the file back.
+test sounded-deleted-file {
+    gk::sound::save sounds/gone.sound [gk::sound::new sid]
+    gk::sounded::open sounds/gone.sound
+    file delete [gk::files::abs sounds/gone.sound]
+    gk::sounded::reload sounds/gone.sound
+    set ::gk::sounded::vals(decay) 3
+    gk::sounded::setParam decay
+    list $gk::sounded::path [file exists [gk::files::abs sounds/gone.sound]]
+} {{} 0}
+
+test sounded-broken-file {
+    gk::files::write sounds/broken.sound "chip sid \{attack"
+    gk::sounded::open sounds/broken.sound
+    set r [list $gk::sounded::path [llength $gk::sounded::problems] [string match "*not a sound file*" [lindex $gk::sounded::problems 0]]]
+    file delete [gk::files::abs sounds/broken.sound]
+    set r
+} {{} 1 1}
+
+# A value out of range shows the problem on the plots, and the file value
+# again clears it.
+test sounded-range-plot-problem {
+    gk::sounded::open sounds/jump.sound
+    set c $gk::sounded::w.main.body.plots
+    set ::gk::sounded::vals(gate_ms) 99999
+    gk::sounded::setParam gate_ms
+    set shown [string match "*The sound has a problem*" [$c itemcget [lindex [$c find all] 0] -text]]
+    set ::gk::sounded::vals(gate_ms) [gk::sound::value [gk::sound::load sounds/jump.sound] gate_ms]
+    gk::sounded::setParam gate_ms
+    list $shown $gk::sounded::problems
+} {1 {}}
