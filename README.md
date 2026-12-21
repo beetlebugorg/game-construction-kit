@@ -54,9 +54,10 @@ Every asset is a plain text file, so it diffs well in git and the agent reads an
 You need [Zig](https://ziglang.org) 0.17.0. The build fetches the rest, and compiles VICE and Nestopia UE from their source releases.
 
 ```sh
-zig build -Doptimize=ReleaseFast
-zig-out/bin/gamekit ~/games/my-game
+./dev run ~/games/my-game
 ```
+
+`./dev run` builds gamekit in ReleaseSafe into `zig-out/release/` and runs it. A Debug build of a plain `zig build` is several times slower in the editors and the game. To build by hand: `zig build -Doptimize=ReleaseSafe`, then `zig-out/bin/gamekit ~/games/my-game`.
 
 An empty folder gets a demo game (`--demo c64`, `nes`, or `maze`). gamekit writes a `CLAUDE.md` and a `.mcp.json` into the folder, so Claude Code knows the file formats and finds the tools. Bit needs [Claude Code](https://claude.com/claude-code) on the PATH to think. The editors and the game work without it.
 

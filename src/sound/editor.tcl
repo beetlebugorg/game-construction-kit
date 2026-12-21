@@ -249,15 +249,43 @@ proc gk::sounded::line {c x0 y0 x1 y1 pts lo hi color {tag plot} {dash {}}} {
     set coords {}
     set top [expr {$y0 + 18}]
     set bot [expr {$y1 - 6}]
+    # A long line is slow to draw: the plots of 3,900 points took
+    # 0.8 s to show in a ReleaseSafe build. So each column of 8 pixels
+    # keeps the lowest and the highest point of its values, in their
+    # order, and the shape of the plot stays the same.
     set i 0
+    set col -1
+    set lo_ {}
+    set hi_ {}
     foreach v $pts {
         set x [expr {$x0 + 6 + ($x1 - $x0 - 12) * $i / double($n - 1)}]
         set k [expr {$hi == $lo ? 0.5 : ($v - $lo) / double($hi - $lo)}]
         set k [expr {max(0.0, min(1.0, $k))}]
-        lappend coords $x [expr {$bot - ($bot - $top) * $k}]
+        set y [expr {$bot - ($bot - $top) * $k}]
+        set cx [expr {int($x) / 8}]
+        if {$cx != $col} {
+            lappend coords {*}[columnPoints $lo_ $hi_]
+            set col $cx
+            set lo_ [list $i $x $y]
+            set hi_ $lo_
+        } else {
+            if {$y < [lindex $lo_ 2]} {set lo_ [list $i $x $y]}
+            if {$y > [lindex $hi_ 2]} {set hi_ [list $i $x $y]}
+        }
         incr i
     }
+    lappend coords {*}[columnPoints $lo_ $hi_]
+    if {[llength $coords] < 4} {lappend coords {*}$coords}
     $c create line {*}$coords -fill $color -width 2 -dash $dash -tags $tag
+}
+
+# The points of one column of a plot line: the lowest and the highest,
+# each a list of its index, x, and y, in the order of their index.
+proc gk::sounded::columnPoints {a b} {
+    if {$a eq ""} {return {}}
+    if {$a eq $b} {return [lrange $a 1 2]}
+    if {[lindex $a 0] > [lindex $b 0]} {lassign [list $b $a] a b}
+    return [list {*}[lrange $a 1 2] {*}[lrange $b 1 2]]
 }
 
 proc gk::sounded::drawPlots {} {

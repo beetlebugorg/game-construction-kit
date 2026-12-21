@@ -154,6 +154,12 @@ proc gk::game::action {what} {
     gk::firstrun::event $what
     variable w
     if {$what eq "play" && $w ne "" && [winfo exists $w.play.pause]} {$w.play.pause configure -text "Pause"}
+    if {$what eq "play"} {
+        # The start of a machine lasts up to a second: the tab says so
+        # first.
+        show "Starting the machine..."
+        update idletasks
+    }
     if {[catch {run $what} text]} {
         set text "Error: $text"
     }

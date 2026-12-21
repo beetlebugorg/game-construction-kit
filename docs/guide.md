@@ -5,9 +5,10 @@ The window of gamekit is the game: the editors Sprites, Levels, Sound, Music, an
 ## Start
 
 ```sh
-zig build -Doptimize=ReleaseFast
-zig-out/bin/gamekit ~/games/my-game
+./dev run ~/games/my-game
 ```
+
+`./dev run` builds gamekit in ReleaseSafe and runs it. A Debug build of a plain `zig build` is several times slower.
 
 In an empty folder, gamekit makes a demo project, one for each game type: "Comet Garden", a side scroller for the C64 (`--demo c64`, the default); "Lantern Keep", a game of rooms for the NES (`--demo nes`); or "Star Maze", a first person maze for the C64 (`--demo maze`). `--demo none` makes no demo. gamekit also writes two files for the agent program:
 

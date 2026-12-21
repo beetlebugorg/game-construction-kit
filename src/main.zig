@@ -46,6 +46,8 @@ const usage =
 
 pub const version = "0.1.0";
 
+const debug = @import("builtin").mode == .debug;
+
 fn write(ctx: ?*anyopaque, bytes: []const u8) void {
     const w: *Io.Writer = @ptrCast(@alignCast(ctx.?));
     w.writeAll(bytes) catch {};
@@ -71,7 +73,16 @@ pub fn main(init: std.process.Init) !void {
     const start_us = ztk.loop.system_clock.now(null);
     const arena = init.arena.allocator();
     const io = init.io;
-    const gpa = init.gpa;
+    // The allocator of a Debug build keeps no stack of an allocation: the
+    // stack of each one took most of the time of the window, in the
+    // unwinder of DWARF. GAMEKIT_LEAK_FRAMES=N keeps N frames, so a leak
+    // at the exit names its caller.
+    const frames: usize = if (init.environ_map.get("GAMEKIT_LEAK_FRAMES")) |v| std.fmt.parseInt(usize, v, 10) catch 0 else 0;
+    var safe: std.heap.SafeAllocator = .init(std.heap.page_allocator, .{ .stack_trace_frames = frames });
+    defer if (debug) {
+        _ = safe.deinit();
+    };
+    const gpa = if (debug) safe.allocator() else init.gpa;
     const args = try init.minimal.args.toSlice(arena);
     var err_buf: [1024]u8 = undefined;
     var err_w: Io.File.Writer = .initStreaming(.stderr(), io, &err_buf);
@@ -151,6 +162,7 @@ pub fn main(init: std.process.Init) !void {
     try host.setup(&it, arena, io, init.environ_map, gpa);
     try api.register(&it);
     try @import("game/api.zig").register(&it, gpa);
+    defer @import("game/api.zig").deinit();
     try @import("level/api.zig").register(&it);
     try @import("ui/screen.zig").register(&it);
     _ = try it.eval("namespace eval ::gk {}");

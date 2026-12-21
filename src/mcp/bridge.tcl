@@ -64,9 +64,26 @@ proc gk::bridge::readHead {ch} {
         answer $ch error "bad token"
         return
     }
-    fconfigure $ch -blocking 1
-    set body [encoding convertfrom utf-8 [read $ch $len]]
+    # The body comes in the event loop too, so a slow or stopped client
+    # never holds the window.
+    fileevent $ch readable [list gk::bridge::readBody $ch $len ""]
+    readBody $ch $len ""
+}
+
+proc gk::bridge::readBody {ch len got} {
+    append got [read $ch [expr {$len - [string length $got]}]]
+    if {[string length $got] < $len} {
+        if {[eof $ch]} {
+            close $ch
+            return
+        }
+        fileevent $ch readable [list gk::bridge::readBody $ch $len $got]
+        return
+    }
     fileevent $ch readable {}
+    # The answer is written with the channel blocking, as before.
+    fconfigure $ch -blocking 1
+    set body [encoding convertfrom utf-8 $got]
     if {[catch {call {*}$body} result]} {
         gk::log "tool [lindex $body 0]: $result"
         answer $ch error $result
@@ -142,7 +159,7 @@ proc gk::tools::check {a} {
 proc gk::tools::screenshot {a} {
     set which [arg $a editor window]
     set w [gk::app::show $which]
-    update
+    update idletasks
     return [list [list image [ztk::snapshot $w]]]
 }
 
@@ -214,7 +231,7 @@ proc gk::tools::game {a} {
             set ::gk::play::bits 0
             if {$was} {gk::play::resume}
             gk::app::show game
-            update
+            update idletasks
             set png [ztk::snapshot $::gk::game::w.body.screen]
             return [list [list text "held {[arg $a buttons ""]} for $frames frames"] [list image $png]]
         }
@@ -437,7 +454,7 @@ proc gk::tools::undo {a} {
 
 proc gk::tools::preview {a} {
     gk::talk::speak [arg $a text]
-    update
+    update idletasks
     return [list [list text "Bit says: [arg $a text]"] [list image [ztk::snapshot .bar.bit]]]
 }
 

@@ -152,8 +152,8 @@ proc gk::play::soundChanged {} {
     if {$sound} {gamekit::machine sound on} else {gamekit::machine sound off}
 }
 
-# One turn of the loop (frames), then the next turn in 4 ms. A machine
-# that fails stops the loop, and the Game tab says so.
+# One turn of the loop (frames), then the next turn at the next frame. A
+# machine that fails stops the loop, and the Game tab says so.
 proc gk::play::tick {} {
     variable running
     variable timer
@@ -165,7 +165,8 @@ proc gk::play::tick {} {
         gk::log "play: $err"
         return
     }
-    set timer [after 4 gk::play::tick]
+    if {![string is integer -strict $err]} {set err 4}
+    set timer [after $err gk::play::tick]
 }
 
 proc gk::play::frames {} {
@@ -195,6 +196,12 @@ proc gk::play::frames {} {
         gamekit::machine run $n
         gamekit::machine show gk_screen $scale
     }
+    # The next turn is due at the next frame, so the turns leave the rest
+    # of each frame to the window. A turn every 4 ms kept the loop busy
+    # when a frame took longer than that, and an `update` then never
+    # ended. Gives the milliseconds to the next frame.
+    set due [expr {$start + ($done + 1) * 1000.0 / [dict get $info fps]}]
+    return [expr {max(2, int(ceil($due - [clock milliseconds])))}]
 }
 
 # Runs N frames with no clock, for the tests and for a screenshot.

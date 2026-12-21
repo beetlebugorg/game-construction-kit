@@ -55,6 +55,14 @@ pub fn register(it: *Interp, gpa: std.mem.Allocator) !void {
     try it.register("gamekit::machine", cmdMachine);
 }
 
+/// Closes the machine and frees the picture buffer, at the end of the
+/// program.
+pub fn deinit() void {
+    close();
+    state.scaled.deinit(gpa_);
+    state.scaled = .empty;
+}
+
 fn eq(a: []const u8, b: []const u8) bool {
     return std.mem.eql(u8, a, b);
 }

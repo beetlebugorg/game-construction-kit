@@ -87,7 +87,7 @@ proc gk::leveled::build {w} {
     pack $w.main.bar2.layers -side left
 
     ttk::frame $w.main.view
-    canvas $w.main.view.c -background [gk::theme::color canvas] -highlightthickness 0 -width 200 -height 160 \
+    canvas $w.main.view.c -background [gk::theme::color canvas] -highlightthickness 0 -width 200 -height 100 \
         -xscrollcommand [list $w.main.view.x set] -yscrollcommand [list $w.main.view.y set]
     ttk::scrollbar $w.main.view.x -orient horizontal -command [list $w.main.view.c xview]
     ttk::scrollbar $w.main.view.y -orient vertical -command [list $w.main.view.c yview]
@@ -293,11 +293,7 @@ proc gk::leveled::draw {} {
             foreach k [split $row ""] {
                 set ik $k
                 if {$nes && [dict exists $tileimg $k,[expr {[gk::level::areaAt $d $x $y] + 1}]]} {set ik $k,[expr {[gk::level::areaAt $d $x $y] + 1}]}
-                if {$k ne "." && [dict exists $tileimg $ik]} {
-                    $c create image [expr {$x * $s}] [expr {$y * $s}] -image [dict get $tileimg $ik] -anchor nw -tags [list tile L$l]
-                } elseif {$k ne "."} {
-                    $c create rectangle [expr {$x * $s}] [expr {$y * $s}] [expr {($x + 1) * $s}] [expr {($y + 1) * $s}] -fill #ff00ff -outline "" -tags [list tile L$l]
-                }
+                if {$k ne "."} {tileItem $c $l $x $y $k $ik $s}
                 incr x
             }
             incr y
@@ -316,6 +312,42 @@ proc gk::leveled::draw {} {
     markSelection
     showInfo
     gk::view3d::show
+}
+
+# The canvas item of tile K of layer L at cell x y, with the image of
+# key IK: tagged tile, L<layer>, and C<x>,<y>.
+proc gk::leveled::tileItem {c l x y k ik s} {
+    variable tileimg
+    set tags [list tile L$l C$x,$y]
+    if {[dict exists $tileimg $ik]} {
+        return [$c create image [expr {$x * $s}] [expr {$y * $s}] -image [dict get $tileimg $ik] -anchor nw -tags $tags]
+    }
+    return [$c create rectangle [expr {$x * $s}] [expr {$y * $s}] [expr {($x + 1) * $s}] [expr {($y + 1) * $s}] -fill #ff00ff -outline "" -tags $tags]
+}
+
+# Draws again only the tile of layer L at cell cx cy, after a paint: a
+# full draw of a big level is slow, and a drag paints many cells.
+# The new item goes right above the other tiles of its layer, so the
+# layers keep their order. Gives 0 when it cannot (no other tile of the
+# layer), and the caller draws all.
+proc gk::leveled::drawCell {l cx cy} {
+    variable w
+    variable d
+    variable zoom
+    variable tileimg
+    set c $w.main.view.c
+    foreach id [$c find withtag C$cx,$cy] {
+        if {"L$l" in [$c gettags $id]} {$c delete $id}
+    }
+    set k [gk::level::tileAt $d $l $cx $cy]
+    if {$k eq "."} {return 1}
+    set others [$c find withtag L$l]
+    if {![llength $others]} {return 0}
+    set ik $k
+    if {[nes] && [dict exists $tileimg $k,[expr {[gk::level::areaAt $d $cx $cy] + 1}]]} {set ik $k,[expr {[gk::level::areaAt $d $cx $cy] + 1}]}
+    set id [tileItem $c $l $cx $cy $k $ik [expr {8 * $zoom}]]
+    $c raise $id [lindex $others end]
+    return 1
 }
 
 proc gk::leveled::drawRooms {} {
@@ -640,7 +672,11 @@ proc gk::leveled::paintCell {cx cy} {
     if {[gk::level::tileAt $d $l $cx $cy] eq $paintkey} return
     set d [gk::level::setTile $d $l $cx $cy $paintkey]
     set dirty 1
-    draw
+    if {[catch {drawCell $l $cx $cy} ok] || !$ok} {
+        draw
+    } elseif {[dict get $d kind] eq "firstperson"} {
+        gk::view3d::show
+    }
 }
 
 # Selects the cell cx cy: the selection of `gk::level::hit`.

@@ -314,6 +314,7 @@ proc gk::tuned::cellAt {x y} {
     variable rows
     variable low
     variable d
+    if {![dict size $d]} {return ""}
     set c $w.main.view.c
     set cx [$c canvasx $x]
     set s [expr {int(floor(($cx - $left) / double($cw)))}]

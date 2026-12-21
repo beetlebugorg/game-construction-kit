@@ -24,6 +24,8 @@ Use Zig 0.17.0. On Linux, run each build and test under a memory cap: `systemd-r
 | `zig-out/bin/gamekit --script tests/run.tcl [NAME]` | Runs the script tests of the files whose name has NAME. |
 | `zig-out/bin/gamekit [--headless] [--dark] [--agent PROGRAM] [--demo c64\|nes\|none] [project folder]` | Runs the app. |
 | `./dev help` | Lists the commands of the dev tool. |
+| `./dev run [-debug] [ARGS]` | Builds gamekit in ReleaseSafe into `zig-out/release/` and runs it. |
+| `./dev stall [-budget MS] [-minutes N]` | Drives the main flows of the headless window and lists each stall of the event loop over the budget (100 ms), with the command that blocked, and the memory of each round. |
 | `./dev check run` | Runs each check: the gate before a land. `-changed origin/main` runs the checks of the areas that a branch changes. |
 | `./dev land -dry` | The checks of the lander on the current branch, with no push. |
 | `./dev land BRANCH` | The only way to main: rebase, checks, fast-forward push. |
