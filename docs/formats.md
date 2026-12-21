@@ -84,12 +84,12 @@ objects {
 |---|---|
 | `kind` | `side`, `topdown`, or `firstperson`. A `firstperson` level has one layer, `walls`, and its `spawn` has `dir` in its props ([levels.md](levels.md)). |
 | `tileset` | The name of a file in `tilesets/`, with no extension. |
-| `palettes` | NES only: the 4 color sets of the background, each 4 colors $00 to $3F, with the same color 0. With none, set 1 is the palette of the tile set. |
+| `palettes` | NES only: the 4 color sets of the background, each 4 colors $00 to $3F, with the same color 0. With none, the first set is the palette of the tile set, and the other three are fixed defaults. |
 | `attrs` | NES only: the color set (0 to 3) of each square of 2 x 2 tiles: a row of characters for each 2 rows of tiles. |
 | `width`, `height` | The size of the map in tiles. |
 | `room` | `topdown`: `{w 16 h 11}`, the size of one room. The map is a whole number of rooms. |
 | `layers` | The name of each layer and its rows, from the back to the front. A row has one tile key for each cell, and `.` is no tile. |
-| `objects` | A list of dicts. Each has `id`, `kind`, `x`, and `y` in tiles, and can have `w`, `h`, `type`, and `props`. The kinds of the editor are `spawn`, `enemy`, `coin`, `item`, `platform`, `door`, and `trigger`; another word is fine. The settings of an enemy (`speed`, `moves`, `range`), a coin (`points`), a door (`to`, `locked`), and a platform (`moves`, `speed`, `range`) are keys of `props` ([levels.md](levels.md)). A `type` that names a sprite file shows that sprite. |
+| `objects` | A list of dicts. Each has `id`, `kind`, `x`, and `y` in tiles, and can have `w`, `h`, `type`, and `props`. The kinds of the editor are `spawn`, `enemy`, `coin`, `item`, `platform`, `door`, and `trigger`. Another word is fine. The settings of an enemy (`speed`, `moves`, `range`), a coin (`points`), a door (`to`, `locked`), and a platform (`moves`, `speed`, `range`) are keys of `props` ([levels.md](levels.md)). A `type` that names a sprite file shows that sprite. |
 | `links` | `topdown`: a list of `{from {RX RY} side east to {RX RY}}`, the exits of the rooms. |
 
 ## Sound: sounds/NAME.sound
