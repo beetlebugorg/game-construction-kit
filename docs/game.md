@@ -16,7 +16,7 @@ The build and the run use the module `ztcl::c64` of the ztcl in gamekit. `ztcl::
 The file of a first person level has the map, the tables of the rays, the characters of the tile set, and the objects, with these procs:
 
 - `level_NAME_show` shows the view, and `level_NAME_frame` draws it again.
-- `level_NAME_step` reads the joystick of port 2: left and right turn, up and down walk. A walk into a door opens it. A locked door (red) opens only after the key; an open door is green.
+- `level_NAME_step` reads the joystick of port 2: left and right turn, up and down walk. A walk into a door opens it. A locked door (red) opens only after the key. An open door is green.
 - `level_NAME_things` moves the enemies and picks up a key or a coin under the player: `level_NAME_key` becomes 1, and `level_NAME_score` grows by the points of the coin. An enemy that meets the player sends the player back to the start.
 - `level_NAME_sprites` places the sprites of the objects in the view.
 - `level_NAME_play` runs the game: about 13 frames a second on a turn.
@@ -84,4 +84,4 @@ NAME is the name of the file of the asset, with `_` in place of other characters
 
 ## The machines
 
-The machine runs one frame when the clock says one is due, at 60.1 frames a second for the NES. The sound goes to the default output of the system on macOS; other systems play the picture with no sound for now. The MCP tool `game` lets the agent play too: it holds buttons for some frames and looks at the screen, or reads a byte of the RAM.
+The machine runs one frame when the clock signals that a frame is due, at 60.1 frames a second for the NES. On macOS, the sound goes to the default output of the system. Other systems play the picture with no sound for now. The MCP tool `game` lets the agent play too: it holds buttons for some frames and looks at the screen, or reads a byte of the RAM.
