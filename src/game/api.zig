@@ -191,15 +191,17 @@ fn cmdMachine(it: *Interp, argv: []const Value, _: ?*Cmd) Error!Value {
         if (args.len < 1 or args.len > 2) return it.fail("wrong # args: should be \"gamekit::machine show PHOTO ?SCALE?\"", .{});
         const m = try need(it);
         const name = try it.str(args[0]);
-        const scale: u32 = if (args.len == 2) @intCast(std.math.clamp(try it.int(args[1]), 1, 6)) else 1;
+        // The scale may have a fraction, so the picture fits the tab of a
+        // small screen: each pixel of the output takes the nearest pixel.
+        const scale: f64 = if (args.len == 2) std.math.clamp(try it.real(args[1]), 1, 6) else 1;
         const app = ztk.App.of(it);
         const photo = app.images.find(name) orelse return it.fail("no photo image \"{s}\"", .{name});
         const pic = m.picture();
         if (pic.width == 0) return .{ .str = "" };
-        const w = pic.width * scale;
-        const h = pic.height * scale;
+        const w: u32 = @intFromFloat(@floor(@as(f64, @floatFromInt(pic.width)) * scale));
+        const h: u32 = @intFromFloat(@floor(@as(f64, @floatFromInt(pic.height)) * scale));
         state.scaled.resize(gpa_, w * h * 4) catch return it.fail("out of memory", .{});
-        machine.scaleRgba(pic, scale, state.scaled.items);
+        machine.scaleRgbaTo(pic, w, h, state.scaled.items);
         const block: ztk.image.Block = .{
             .pixels = state.scaled.items.ptr,
             .width = @intCast(w),

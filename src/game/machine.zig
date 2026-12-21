@@ -96,13 +96,19 @@ pub const Machine = struct {
 /// each pixel becomes `scale` by `scale` pixels. `out` holds
 /// `width * scale * height * scale * 4` bytes.
 pub fn scaleRgba(p: Picture, scale: u32, out: []u8) void {
-    const w = p.width * scale;
+    scaleRgbaTo(p, p.width * scale, p.height * scale, out);
+}
+
+/// Scales a picture to W by H RGBA pixels: each output pixel takes the
+/// nearest pixel of the picture.
+pub fn scaleRgbaTo(p: Picture, w: u32, h: u32, out: []u8) void {
     var y: u32 = 0;
-    while (y < p.height * scale) : (y += 1) {
-        const src = p.pixels[(y / scale) * p.width ..][0..p.width];
+    while (y < h) : (y += 1) {
+        const sy: usize = @as(usize, y) * p.height / h;
+        const src = p.pixels[sy * p.width ..][0..p.width];
         const row = out[y * w * 4 ..][0 .. w * 4];
         for (0..w) |x| {
-            const c = src[x / scale];
+            const c = src[x * p.width / w];
             row[x * 4 + 0] = @truncate(c >> 16);
             row[x * 4 + 1] = @truncate(c >> 8);
             row[x * 4 + 2] = @truncate(c);

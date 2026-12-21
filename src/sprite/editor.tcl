@@ -68,34 +68,35 @@ proc gk::sprited::build {w} {
     foreach b {prev frame next add dup del} {pack $w.main.bar2.$b -side left -padx 1}
 
     ttk::frame $w.main.body
-    canvas $w.main.body.c -background [gk::theme::color canvas] -highlightthickness 0
-    ttk::frame $w.main.body.tools
-    ttk::frame $w.main.body.tools.mode
-    ttk::radiobutton $w.main.body.tools.mode.paint -text Paint -value paint -variable gk::sprited::tool
-    ttk::radiobutton $w.main.body.tools.mode.select -text Select -value select -variable gk::sprited::tool
-    pack $w.main.body.tools.mode.paint $w.main.body.tools.mode.select -side left -padx 4
-    ttk::label $w.main.body.tools.mode.zl -text "Zoom"
-    ttk::button $w.main.body.tools.mode.zin -text "+" -width 2 -command {gk::sprited::zoomBy 2}
-    ttk::button $w.main.body.tools.mode.zout -text "-" -width 2 -command {gk::sprited::zoomBy 0.5}
-    pack $w.main.body.tools.mode.zin $w.main.body.tools.mode.zout -side right -padx 1
-    pack $w.main.body.tools.mode.zl -side right -padx {12 4}
-    canvas $w.main.body.tools.sw -width 200 -height 70 -highlightthickness 0 -background [gk::theme::color canvas]
-    ttk::label $w.main.body.tools.help -text "Click an index, then a color:" -font [gk::theme::font small]
-    canvas $w.main.body.tools.pal -width 200 -height 120 -highlightthickness 0 -background [gk::theme::color canvas]
-    ttk::label $w.main.body.tools.problems -text "" -wraplength 200 -justify left -font [gk::theme::font small]
-    pack $w.main.body.tools.mode $w.main.body.tools.sw $w.main.body.tools.help $w.main.body.tools.pal -side top -anchor w -pady 2
-    pack $w.main.body.tools.problems -side top -anchor w -pady 8 -fill x
-    ttk::frame $w.main.body.tools.anim
+    canvas $w.main.body.c -background [gk::theme::color canvas] -highlightthickness 0 -width 200 -height 160
+    # The tools scroll when the window is short.
+    gk::scroll::column $w.main.body.tb
+    ttk::frame $w.main.body.tb.c.f.mode
+    ttk::radiobutton $w.main.body.tb.c.f.mode.paint -text Paint -value paint -variable gk::sprited::tool
+    ttk::radiobutton $w.main.body.tb.c.f.mode.select -text Select -value select -variable gk::sprited::tool
+    pack $w.main.body.tb.c.f.mode.paint $w.main.body.tb.c.f.mode.select -side left -padx 4
+    ttk::label $w.main.body.tb.c.f.mode.zl -text "Zoom"
+    ttk::button $w.main.body.tb.c.f.mode.zin -text "+" -width 2 -command {gk::sprited::zoomBy 2}
+    ttk::button $w.main.body.tb.c.f.mode.zout -text "-" -width 2 -command {gk::sprited::zoomBy 0.5}
+    pack $w.main.body.tb.c.f.mode.zin $w.main.body.tb.c.f.mode.zout -side right -padx 1
+    pack $w.main.body.tb.c.f.mode.zl -side right -padx {12 4}
+    canvas $w.main.body.tb.c.f.sw -width 200 -height 70 -highlightthickness 0 -background [gk::theme::color canvas]
+    ttk::label $w.main.body.tb.c.f.help -text "Click an index, then a color:" -font [gk::theme::font small]
+    canvas $w.main.body.tb.c.f.pal -width 200 -height 120 -highlightthickness 0 -background [gk::theme::color canvas]
+    ttk::label $w.main.body.tb.c.f.problems -text "" -wraplength 200 -justify left -font [gk::theme::font small]
+    pack $w.main.body.tb.c.f.mode $w.main.body.tb.c.f.sw $w.main.body.tb.c.f.help $w.main.body.tb.c.f.pal -side top -anchor w -pady 2
+    pack $w.main.body.tb.c.f.problems -side top -anchor w -pady 8 -fill x
+    ttk::frame $w.main.body.tb.c.f.anim
     image create photo gk_sprite_preview -width 96 -height 96
-    ttk::label $w.main.body.tools.anim.img -image gk_sprite_preview
-    ttk::button $w.main.body.tools.anim.play -text "Play" -style Big.TButton -command gk::sprited::togglePlay
-    ttk::label $w.main.body.tools.anim.sl -text "Speed"
-    ttk::spinbox $w.main.body.tools.anim.fps -from 1 -to 30 -width 4 -textvariable gk::sprited::fps -command gk::sprited::setFps
-    bind $w.main.body.tools.anim.fps <Return> gk::sprited::setFps
-    grid $w.main.body.tools.anim.img - - -sticky w
-    grid $w.main.body.tools.anim.play $w.main.body.tools.anim.sl $w.main.body.tools.anim.fps -sticky w -padx 2 -pady 4
-    pack $w.main.body.tools.anim -side top -anchor w -pady 8
-    pack $w.main.body.tools -side right -fill y -padx 8
+    ttk::label $w.main.body.tb.c.f.anim.img -image gk_sprite_preview
+    ttk::button $w.main.body.tb.c.f.anim.play -text "Play" -style Big.TButton -command gk::sprited::togglePlay
+    ttk::label $w.main.body.tb.c.f.anim.sl -text "Speed"
+    ttk::spinbox $w.main.body.tb.c.f.anim.fps -from 1 -to 30 -width 4 -textvariable gk::sprited::fps -command gk::sprited::setFps
+    bind $w.main.body.tb.c.f.anim.fps <Return> gk::sprited::setFps
+    grid $w.main.body.tb.c.f.anim.img - - -sticky w
+    grid $w.main.body.tb.c.f.anim.play $w.main.body.tb.c.f.anim.sl $w.main.body.tb.c.f.anim.fps -sticky w -padx 2 -pady 4
+    pack $w.main.body.tb.c.f.anim -side top -anchor w -pady 8
+    pack $w.main.body.tb -side right -fill y -padx 8
     pack $w.main.body.c -side left -fill both -expand 1
 
     canvas $w.main.strip -height 90 -highlightthickness 0 -background [gk::theme::color panel]
@@ -113,8 +114,8 @@ proc gk::sprited::build {w} {
     bind $c <ButtonRelease-1> {gk::sprited::release %x %y}
     bind $c <ButtonPress-3> {gk::sprited::eyedrop %x %y}
     bind $c <Configure> gk::sprited::resized
-    bind $w.main.body.tools.sw <ButtonPress-1> {gk::sprited::swatchClick %x %y}
-    bind $w.main.body.tools.pal <ButtonPress-1> {gk::sprited::paletteClick %x %y}
+    bind $w.main.body.tb.c.f.sw <ButtonPress-1> {gk::sprited::swatchClick %x %y}
+    bind $w.main.body.tb.c.f.pal <ButtonPress-1> {gk::sprited::paletteClick %x %y}
     bind $w.main.strip <ButtonPress-1> {gk::sprited::stripClick %x %y}
     refreshList
     return $w
@@ -277,7 +278,7 @@ proc gk::sprited::draw {} {
         append label "  key [dict get $t key] [dict get $t name][expr {[dict get $t solid] ? " solid" : ""}]"
     }
     $w.main.bar.name configure -text $label
-    $w.main.body.tools.problems configure -text [expr {[llength $problems] ? "Problems:\n[join [lrange $problems 0 5] \n]" : "No problems."}]
+    $w.main.body.tb.c.f.problems configure -text [expr {[llength $problems] ? "Problems:\n[join [lrange $problems 0 5] \n]" : "No problems."}]
     drawSwatches
     drawPalette
     drawStrip
@@ -299,7 +300,7 @@ proc gk::sprited::drawSwatches {} {
     variable w
     variable d
     variable index
-    set c $w.main.body.tools.sw
+    set c $w.main.body.tb.c.f.sw
     $c delete all
     set colors [gk::sprite::colors $d $::gk::sprited::frame]
     set names [gk::sprite::indexNames $d]
@@ -319,7 +320,7 @@ proc gk::sprited::targetColors {} {
 
 proc gk::sprited::drawPalette {} {
     variable w
-    set c $w.main.body.tools.pal
+    set c $w.main.body.tb.c.f.pal
     $c delete all
     set colors [targetColors]
     set cols [expr {[llength $colors] == 16 ? 8 : 16}]
@@ -548,7 +549,7 @@ proc gk::sprited::paletteClick {x y} {
         # The color RAM of a multicolor character: 0 to 7 only.
         if {$n > 7} {
             variable w
-            $w.main.body.tools.problems configure -text "A multicolor character can use only the first 8 colors (0 to 7) for its own color."
+            $w.main.body.tb.c.f.problems configure -text "A multicolor character can use only the first 8 colors (0 to 7) for its own color."
             return
         }
         variable frame
@@ -587,7 +588,7 @@ proc gk::sprited::togglePlay {} {
     variable timer
     set playing [expr {!$playing}]
     after cancel $timer
-    $w.main.body.tools.anim.play configure -text [expr {$playing ? "Stop" : "Play"}]
+    $w.main.body.tb.c.f.anim.play configure -text [expr {$playing ? "Stop" : "Play"}]
     if {$playing} tick
 }
 

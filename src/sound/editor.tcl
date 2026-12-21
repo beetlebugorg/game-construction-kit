@@ -56,9 +56,9 @@ proc gk::sounded::build {w} {
     ttk::label $w.main.desc -text "" -anchor w -wraplength 800
 
     ttk::frame $w.main.body
-    canvas $w.main.body.plots -background [gk::theme::color canvas] -highlightthickness 0 -width 560 -height 420
-    ttk::frame $w.main.body.params
-    pack $w.main.body.params -side right -fill y -padx {8 0}
+    canvas $w.main.body.plots -background [gk::theme::color canvas] -highlightthickness 0 -width 360 -height 240
+    gk::scroll::column $w.main.body.pb
+    pack $w.main.body.pb -side right -fill y -padx {8 0}
     pack $w.main.body.plots -side left -fill both -expand 1
 
     ttk::label $w.main.info -text "" -anchor w -justify left -wraplength 900
@@ -142,7 +142,7 @@ proc gk::sounded::drawParams {} {
     variable w
     variable d
     variable vals
-    set f $w.main.body.params
+    set f $w.main.body.pb.c.f
     foreach child [winfo children $f] {destroy $child}
     array unset vals
     ttk::label $f.h -text "Parameters" -font [gk::theme::font bold]
@@ -213,8 +213,8 @@ proc gk::sounded::layout {} {
     variable w
     variable d
     set c $w.main.body.plots
-    set cw [expr {max(300, [winfo width $c])}]
-    set ch [expr {max(300, [winfo height $c])}]
+    set cw [expr {max(240, [winfo width $c])}]
+    set ch [expr {max(180, [winfo height $c])}]
     set pad 14
     set gw [expr {($cw - 3 * $pad) / 2}]
     set gh [expr {($ch - 4 * $pad) / 3}]

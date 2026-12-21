@@ -18,6 +18,10 @@ namespace eval gk::app {
     variable tabs {sprites Sprites levels Levels sound Sound music Music game Game}
     variable status ""
     variable hint "Click a thing, then hold the space bar and talk to Bit."
+    # The size of the screen for a test, WIDTH HEIGHT; empty: the real
+    # screen.
+    variable screen {}
+    variable saveId ""
 }
 
 proc gk::app::start {{demo c64}} {
@@ -28,7 +32,7 @@ proc gk::app::start {{demo c64}} {
     gk::voice::load
     set p [gk::files::project]
     wm title . "Game Construction Kit - [dict get $p name]"
-    wm geometry . 1440x860
+    fit
     ttk::style configure Big.TButton -font [gk::theme::font title] -padding {18 12}
     ttk::frame .main
     ttk::notebook .main.tabs
@@ -95,6 +99,52 @@ proc gk::app::start {{demo c64}} {
     }
     if {!$::gk::headless && [gk::firstrun::due]} {after 800 gk::firstrun::start}
     focus .
+}
+
+# The part of the screen that the window may use: X Y WIDTH HEIGHT. On
+# macOS `gamekit::workarea` gives the screen less the menu bar and the
+# Dock. The other systems give the screen of `winfo`, less 48 pixels
+# for a task bar.
+proc gk::app::workArea {} {
+    variable screen
+    if {[llength $screen] == 2} {return [list 0 0 {*}$screen]}
+    if {!$::gk::headless && ![catch gamekit::workarea a] && [llength $a] == 4} {return $a}
+    return [list 0 0 [winfo screenwidth .] [expr {[winfo screenheight .] - 48}]]
+}
+
+# Sizes the window to the screen: the last size and place of the person
+# when they fit, else at most 92% of the work area (and 1440 by 900),
+# centered. The title bar of the system is 32 pixels at most and is not
+# part of the geometry.
+proc gk::app::fit {} {
+    lassign [workArea] ax ay aw ah
+    set ah [expr {$ah - 32}]
+    set mw [expr {min(720, $aw)}]
+    set mh [expr {min(480, $ah)}]
+    wm minsize . $mw $mh
+    set saved [gk::voice::setting window]
+    if {[regexp {^(\d+)x(\d+)([+-]-?\d+)([+-]-?\d+)$} $saved -> w h x y]
+            && $w >= $mw && $h >= $mh && $w <= $aw && $h <= $ah} {
+        set x [expr {max($ax, min($ax + $aw - $w, $x))}]
+        set y [expr {max($ay, min($ay + $ah - $h, $y))}]
+    } else {
+        set w [expr {max($mw, min(1440, int($aw * 0.92)))}]
+        set h [expr {max($mh, min(900, int($ah * 0.92)))}]
+        set x [expr {$ax + ($aw - $w) / 2}]
+        set y [expr {$ay + ($ah + 32 - $h) / 2}]
+    }
+    wm geometry . ${w}x${h}+$x+$y
+    bind . <Configure> {if {"%W" eq "."} gk::app::placed}
+}
+
+# The window moved or changed size: its geometry goes in the settings
+# half a second after the last change.
+proc gk::app::placed {} {
+    variable saveId
+    after cancel $saveId
+    set saveId [after 500 {
+        if {[wm state .] eq "normal"} {gk::voice::setting window [wm geometry .]}
+    }]
 }
 
 # Opens the project again after a change of its files from outside the

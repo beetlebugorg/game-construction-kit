@@ -28,7 +28,7 @@ proc gk::game::build {w} {
     ttk::button $w.bar.build -text "Build" -command {gk::game::action build}
     ttk::button $w.bar.run -text "Run" -command {gk::game::action run}
     ttk::button $w.bar.export -text "Export" -command {gk::game::action export}
-    pack $w.bar.target -side top -anchor w -pady {0 6}
+    pack $w.bar.target -side left -padx {0 12}
     pack $w.bar.build $w.bar.run $w.bar.export -side left -padx 2
     ttk::frame $w.play
     ttk::button $w.play.go -text "Play" -command {gk::game::action play}
@@ -39,14 +39,16 @@ proc gk::game::build {w} {
     ttk::frame $w.body
     set screen [gk::play::build $w.body]
     ttk::label $w.body.keys -text "Keys: arrows, X = A, Z = B, Return = Start, Tab = Select" -font [gk::theme::font small]
-    text $w.out -height 20 -width 30 -wrap word -font [gk::theme::font mono] -relief flat -borderwidth 0
+    text $w.out -height 8 -width 24 -wrap word -font [gk::theme::font mono] -relief flat -borderwidth 0
     grid $screen -in $w.body -row 0 -column 0 -sticky nw
     grid $w.body.keys -in $w.body -row 1 -column 0 -sticky nw -pady 4
     grid $w.out -in $w.body -row 0 -column 1 -rowspan 2 -sticky nsew -padx {8 0}
-    grid columnconfigure $w.body 1 -weight 1
+    grid columnconfigure $w.body 1 -weight 1 -minsize 200
     grid rowconfigure $w.body 1 -weight 1
+    # The picture of the game fits the room that the tab has.
+    bind $w.body <Configure> {gk::play::fit [expr {%w - 216}] [expr {%h - [winfo reqheight %W.keys] - 8}]}
     pack $w.bar -side top -fill x -padx 8 -pady {8 2}
-    pack $w.play -side top -fill x -padx 8 -pady {2 8}
+    pack $w.play -side top -fill x -padx 8 -pady {2 6}
     pack $w.body -side top -fill both -expand 1 -padx 8 -pady {0 8}
     refresh
     return $w

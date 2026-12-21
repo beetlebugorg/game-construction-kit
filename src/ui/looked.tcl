@@ -24,6 +24,7 @@ namespace eval gk::looked {
     variable grid {}
     variable color b
     variable cell 20
+    variable side 640
     variable note ""
 }
 
@@ -56,7 +57,10 @@ proc gk::looked::show {} {
     pack $w.left.parts -fill y -expand 1
     pack $w.left -side left -fill y -padx 8 -pady 8
     ttk::frame $w.main
-    canvas $w.main.c -width 660 -height 660 -highlightthickness 0 -background [gk::theme::color canvas]
+    # The cells fit the screen: the window has about 260 pixels more than
+    # the canvas.
+    variable side [expr {max(320, min(640, [lindex [gk::app::workArea] 3] - 32 - 260))}]
+    canvas $w.main.c -width [expr {$side + 20}] -height [expr {$side + 20}] -highlightthickness 0 -background [gk::theme::color canvas]
     bind $w.main.c <ButtonPress-1> {gk::looked::paint %x %y}
     bind $w.main.c <B1-Motion> {gk::looked::paint %x %y}
     bind $w.main.c <ButtonRelease-1> gk::looked::commit
@@ -64,7 +68,7 @@ proc gk::looked::show {} {
     bind $w.main.c <B3-Motion> {gk::looked::paint %x %y .}
     bind $w.main.c <ButtonRelease-3> gk::looked::commit
     ttk::frame $w.main.colors
-    ttk::label $w.main.note -textvariable gk::looked::note -wraplength 640
+    ttk::label $w.main.note -textvariable gk::looked::note -wraplength [expr {$side}]
     ttk::frame $w.main.bar
     ttk::button $w.main.bar.say -text "Say a test line" -command {gk::talk::speak "Hi! This is how I look now."}
     ttk::button $w.main.bar.color -text "New color..." -command gk::looked::newColor
@@ -133,7 +137,8 @@ proc gk::looked::draw {} {
     set c $w.main.c
     $c delete all
     set p [gk::bit::pack]
-    set cell [expr {640 / max([llength $grid], [string length [lindex $grid 0]], 16)}]
+    variable side
+    set cell [expr {$side / max([llength $grid], [string length [lindex $grid 0]], 16)}]
     set colors [dict get $p colors]
     set r 0
     foreach row $grid {

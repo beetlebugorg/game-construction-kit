@@ -73,3 +73,72 @@ test firstrun-maze {
     file delete -force $dir
     set r
 } {{.first.choices.firstperson .first.choices.rooms .first.choices.side} 200 point maze 1 0 {Star Maze}}
+
+# The window fits a small screen, and each tab fits the window: no
+# widget ends past its tab or gets less room than it asks for, except
+# inside a scroll column whose scroll bar shows. The screens are the work
+# area of a 1504 by 846 Mac (less the menu bar and the Dock) and of a
+# 1280 by 720 screen with a task bar.
+proc gk::test::cutOff {f} {
+    set out {}
+    set W [winfo width $f]
+    set H [winfo height $f]
+    set fx [winfo rootx $f]
+    set fy [winfo rooty $f]
+    set todo [winfo children $f]
+    while {[llength $todo]} {
+        set todo [lassign $todo c]
+        if {![winfo ismapped $c]} continue
+        # A scroll column: its content scrolls when the bar shows.
+        if {[winfo exists $c.sb] && [winfo exists $c.c.f]} {
+            if {[winfo reqheight $c.c.f] > [winfo height $c.c] + 1 && [winfo manager $c.sb] eq ""} {
+                lappend out "$c has no scroll bar"
+            }
+            continue
+        }
+        set x1 [expr {[winfo rootx $c] - $fx + [winfo width $c]}]
+        set y1 [expr {[winfo rooty $c] - $fy + [winfo height $c]}]
+        if {$x1 > $W + 1 || $y1 > $H + 1 || [winfo width $c] < [winfo reqwidth $c] - 1 || [winfo height $c] < [winfo reqheight $c] - 1} {
+            lappend out "$c [winfo width $c]x[winfo height $c] asks [winfo reqwidth $c]x[winfo reqheight $c]"
+        }
+        lappend todo {*}[winfo children $c]
+    }
+    return $out
+}
+
+test window-fits-screen {
+    set r {}
+    set old [.main.tabs select]
+    foreach scr {{1504 739} {1280 672}} {
+        set gk::app::screen $scr
+        gk::app::fit
+        update
+        lassign [split [wm geometry .] x+] w h
+        lappend r [expr {$w <= [lindex $scr 0] && $h <= [lindex $scr 1] - 32}]
+        foreach key {sprites levels sound music game} {
+            gk::app::show $key
+            update
+            lappend r $key [gk::test::cutOff .main.tabs.$key]
+        }
+    }
+    set gk::app::screen {}
+    .main.tabs select $old
+    set r
+} {1 sprites {} levels {} sound {} music {} game {} 1 sprites {} levels {} sound {} music {} game {}}
+
+# A saved size that fits comes back; one that does not fit gives way to
+# the size of the screen.
+test window-saved-size {
+    set old [gk::voice::setting window]
+    set gk::app::screen {1280 672}
+    dict set gk::voice::settings window 1000x600+10+20
+    gk::app::fit
+    set a [wm geometry .]
+    dict set gk::voice::settings window 2000x1200+0+0
+    gk::app::fit
+    set b [wm geometry .]
+    dict set gk::voice::settings window $old
+    set gk::app::screen {}
+    gk::app::fit
+    list $a $b
+} {1000x600+10+20 1177x588+51+42}

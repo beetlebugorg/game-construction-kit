@@ -152,6 +152,7 @@ pub fn main(init: std.process.Init) !void {
     try api.register(&it);
     try @import("game/api.zig").register(&it, gpa);
     try @import("level/api.zig").register(&it);
+    try @import("ui/screen.zig").register(&it);
     _ = try it.eval("namespace eval ::gk {}");
     try it.setVar("::gk::project", .{ .str = folder });
     try it.setVar("::gk::version", .{ .str = version });
@@ -252,6 +253,7 @@ test {
     _ = @import("api.zig");
     _ = @import("game/machine.zig");
     _ = @import("level/api.zig");
+    _ = @import("ui/screen.zig");
     _ = @import("game/fake.zig");
     _ = @import("game/audio.zig");
     _ = @import("target/c64/machine.zig");

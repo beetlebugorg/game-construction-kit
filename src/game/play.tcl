@@ -8,7 +8,8 @@
 # the fill of the sound output steers the count: one frame more when
 # the output has less than half of its target, one less when it has
 # more than twice the target. Then the last picture goes into the photo
-# `gk_screen`, at 2 pixels for each pixel of the machine.
+# `gk_screen`, at 1 to 3 pixels for each pixel of the machine, as the
+# room of the tab permits (`fit`).
 #
 # The keys (on the screen, which takes the focus on a click): the arrow
 # keys, X for A, Z for B, Return for Start, and Tab or the right Shift
@@ -26,10 +27,32 @@ namespace eval gk::play {
     variable bits 0
     variable sound 1
     variable scale 2
+    # The room of the picture in the Game tab: width and height.
+    variable room {512 480}
     variable keys {
         Up up Down down Left left Right right
         x a X a z b Z b Return start Tab select Shift_R select
     }
+}
+
+# Sets the scale of the picture so it fits W by H pixels: from 1 to 3,
+# in steps of a quarter. A small screen gets a small picture.
+proc gk::play::fit {w h} {
+    variable scale
+    variable room [list $w $h]
+    lassign {256 240} pw ph
+    if {$::gk::play::kind ne ""} {
+        set info [gamekit::machine info]
+        if {[dict get $info width] > 0} {
+            set pw [dict get $info width]
+            set ph [dict get $info height]
+        }
+    }
+    set s [expr {min(3.0, max(1.0, floor(4.0 * min($w / double($pw), $h / double($ph))) / 4.0))}]
+    if {$s == $scale} return
+    set scale $s
+    gk_screen configure -width [expr {int($pw * $s)}] -height [expr {int($ph * $s)}]
+    if {$::gk::play::kind ne ""} {gamekit::machine show gk_screen $scale}
 }
 
 # Makes the screen widget in frame F: a label with the photo.
@@ -65,6 +88,9 @@ proc gk::play::start {kind bytes} {
     gamekit::machine open {*}$kind
     gamekit::machine load $bytes
     set ::gk::play::kind [lindex $kind 0]
+    # The picture of this machine may have another size.
+    set ::gk::play::scale 0
+    fit {*}$::gk::play::room
     resume
 }
 

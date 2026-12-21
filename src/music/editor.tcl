@@ -27,6 +27,7 @@ namespace eval gk::tuned {
     variable rows 25
     variable cw 28
     variable ch 21
+    variable drawnHeight 0
     variable left 44
     variable drag {}
     variable playing 0
@@ -73,11 +74,14 @@ proc gk::tuned::build {w} {
     pack $w.main.bar.bpm $w.main.bar.sl $w.main.bar.down $w.main.bar.up -side right -padx 2
 
     ttk::frame $w.main.view
-    canvas $w.main.view.c -background [gk::theme::color canvas] -highlightthickness 0 \
+    canvas $w.main.view.c -background [gk::theme::color canvas] -highlightthickness 0 -width 200 -height 160 \
         -xscrollcommand [list $w.main.view.x set]
     ttk::scrollbar $w.main.view.x -orient horizontal -command [list $w.main.view.c xview]
     pack $w.main.view.x -side bottom -fill x
     pack $w.main.view.c -side top -fill both -expand 1
+    bind $w.main.view.c <Configure> {
+        if {%h != $gk::tuned::drawnHeight} {set gk::tuned::drawnHeight %h; gk::tuned::draw}
+    }
     ttk::label $w.main.info -text "" -anchor w -justify left -wraplength 900
 
     pack $w.main.top -side top -fill x -padx 6 -pady 6
@@ -238,6 +242,9 @@ proc gk::tuned::draw {} {
     $c delete all
     $w.main.title configure -text "[dict get $d name] ([string toupper [dict get $d chip]])"
     set steps [dict get $d steps]
+    # The rows fit the height of the canvas: 12 to 21 pixels each.
+    set vh [winfo height $c]
+    set ch [expr {$vh > 1 ? max(12, min(21, $vh / $rows)) : 21}]
     set gw [expr {$left + $steps * $cw}]
     set gh [expr {$rows * $ch}]
     # The rows, top is high; a C row has its name.
@@ -276,7 +283,7 @@ proc gk::tuned::draw {} {
             }
         }
     }
-    $c configure -scrollregion [list 0 0 $gw $gh] -height $gh
+    $c configure -scrollregion [list 0 0 $gw $gh]
     playhead
     set text [expr {[llength $problems] ? "Problems: [join $problems {; }]" : "Click to put a note, drag right to make it longer, click a note to take it away."}]
     $w.main.info configure -text $text

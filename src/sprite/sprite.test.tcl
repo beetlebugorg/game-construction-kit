@@ -195,7 +195,7 @@ test chars-editor {
     set c1 [dict get [lindex [dict get [gk::sprite::load $rel] tiles] 0] color]
     gk::sprited::paletteClick [expr {2 + 1 * 24 + 4}] [expr {2 + 24 + 4}]
     set c2 [dict get [lindex [dict get [gk::sprite::load $rel] tiles] 0] color]
-    set msg [$gk::sprited::w.main.body.tools.problems cget -text]
+    set msg [$gk::sprited::w.main.body.tb.c.f.problems cget -text]
     file delete [gk::files::abs $rel]
     list [string match tilesets/new-*.tiles $rel] $c1 $c2 $msg
 } {1 5 5 {A multicolor character can use only the first 8 colors (0 to 7) for its own color.}}

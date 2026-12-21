@@ -37,6 +37,7 @@ pub const models =
 
 pub const editors =
     @embedFile("ui/theme.tcl") ++
+    @embedFile("ui/scroll.tcl") ++
     @embedFile("sprite/editor.tcl") ++
     @embedFile("level/editor.tcl") ++
     @embedFile("level/thingsui.tcl") ++

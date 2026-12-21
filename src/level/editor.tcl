@@ -87,7 +87,7 @@ proc gk::leveled::build {w} {
     pack $w.main.bar2.layers -side left
 
     ttk::frame $w.main.view
-    canvas $w.main.view.c -background [gk::theme::color canvas] -highlightthickness 0 \
+    canvas $w.main.view.c -background [gk::theme::color canvas] -highlightthickness 0 -width 200 -height 160 \
         -xscrollcommand [list $w.main.view.x set] -yscrollcommand [list $w.main.view.y set]
     ttk::scrollbar $w.main.view.x -orient horizontal -command [list $w.main.view.c xview]
     ttk::scrollbar $w.main.view.y -orient vertical -command [list $w.main.view.c yview]

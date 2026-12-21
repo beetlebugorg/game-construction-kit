@@ -1,0 +1,1 @@
+- **Window size**: the window opens at most 92% of the screen less the menu bar and the Dock, centered, and comes back at the last size and place of the person. On a short screen the tools of the Sprites tab and the parameters of the Sound tab scroll, and the picture of the Game tab gets smaller.
