@@ -253,3 +253,11 @@ test build-file-stem {
         list [gk::c64::prgName] [gk::nes::romName]
     }
 } {build/game.prg build/game.nes}
+
+test machine-open-bad-kind-keeps-machine {
+    gamekit::machine open fake
+    catch {gamekit::machine open bogus} m
+    set r [catch {gamekit::machine run 1}]
+    gamekit::machine close
+    list $m $r
+} {{bad machine "bogus": must be fake, nes, or c64} 0}

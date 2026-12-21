@@ -128,6 +128,10 @@ fn cmdMachine(it: *Interp, argv: []const Value, _: ?*Cmd) Error!Value {
     if (eq(sub, "open")) {
         if (args.len != 1 and args.len != 4) return it.fail("wrong # args: should be \"gamekit::machine open KIND ?KERNAL BASIC CHARGEN?\"", .{});
         const kind = try it.str(args[0]);
+        if (!eq(kind, "fake") and !eq(kind, "nes") and !eq(kind, "c64")) {
+            return it.fail("bad machine \"{s}\": must be fake, nes, or c64", .{kind});
+        }
+        if (eq(kind, "c64") and args.len != 4) return it.fail("the c64 machine needs its ROMs: gamekit::machine open c64 KERNAL BASIC CHARGEN", .{});
         close();
         if (eq(kind, "fake")) {
             const f = fake.Fake.create(gpa_) catch return it.fail("out of memory", .{});
@@ -166,7 +170,11 @@ fn cmdMachine(it: *Interp, argv: []const Value, _: ?*Cmd) Error!Value {
         const bytes = try bytesOf(it, args[0]);
         m.load(bytes) catch return it.fail("the {s} machine cannot load this file ({d} bytes)", .{ state.kind, bytes.len });
         state.frames = 0;
+        // The device thread moves the tail of the ring, so the device stops while the window clears it.
+        const was_on = state.out.on;
+        state.out.stop();
         state.out.ring.clear();
+        if (was_on) _ = state.out.start(m.rate());
         return .{ .str = "" };
     }
     if (eq(sub, "reset")) {

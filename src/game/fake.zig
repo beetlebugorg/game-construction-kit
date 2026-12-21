@@ -57,7 +57,7 @@ pub const Fake = struct {
     fn load(p: *anyopaque, bytes: []const u8) machine.Error!void {
         const f = self(p);
         f.frames = 0;
-        f.x = if (bytes.len > 0) bytes[0] else 120;
+        f.x = std.math.clamp(@as(i32, if (bytes.len > 0) bytes[0] else 120), 0, width - 16);
         f.y = 112;
         f.draw(.{});
     }
@@ -85,8 +85,9 @@ pub const Fake = struct {
         f.draw(pad);
         // A square wave of 440 Hz: the half period is 48000 / 880 samples.
         for (&f.audio) |*s| {
-            s.* = if (pad.b) 0 else if ((f.phase * 880 / rate) % 2 == 0) 4000 else -4000;
-            f.phase +%= 1;
+            s.* = if (pad.b) 0 else if ((@as(u64, f.phase) * 880 / rate) % 2 == 0) 4000 else -4000;
+            // 2 * rate samples hold 1760 half periods, a whole number, so the wrap keeps the wave.
+            f.phase = (f.phase + 1) % (2 * rate);
         }
     }
 
@@ -149,4 +150,26 @@ test "the fake machine moves its square with the pad" {
     m.frame(.{ .{ .a = true, .b = true }, .{} });
     try std.testing.expectEqual(@as(u32, 0xffffff), m.picture().pixels[112 * width + 102]);
     try std.testing.expectEqual(@as(i16, 0), m.samples()[0]);
+}
+
+test "the fake machine keeps its sound wave after a long run" {
+    const f = try Fake.create(std.testing.allocator);
+    const m = f.machine_();
+    defer m.deinit();
+    f.phase = std.math.maxInt(u32) - 10;
+    m.frame(.{ .{}, .{} });
+    try std.testing.expectEqual(@as(i16, 4000), m.samples()[0]);
+    try std.testing.expect(f.phase < 2 * rate);
+}
+
+test "load keeps the square inside the picture" {
+    const f = try Fake.create(std.testing.allocator);
+    const m = f.machine_();
+    defer m.deinit();
+    try m.load(&.{255});
+    const pic = m.picture();
+    try std.testing.expectEqual(@as(u32, 0x202020), pic.pixels[112 * width + 240]);
+    try std.testing.expectEqual(@as(u32, 0x202020), pic.pixels[112 * width + 255]);
+    // Row 113 starts with the first bar, white, and no square reaches it.
+    try std.testing.expectEqual(@as(u32, 0xffffff), pic.pixels[113 * width]);
 }
