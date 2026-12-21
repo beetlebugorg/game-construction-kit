@@ -23,14 +23,14 @@ With no microphone, press Return and type a line, then Return again.
 
 ## The grown-ups' menu
 
-The menu of the grown-ups opens from the small **Grown-ups** button at the bottom right: hold it for 3 seconds (it counts down). A shorter press does nothing. The menu has:
+The menu of the grown-ups opens from the small **Grown-ups** button at the bottom right: hold it for 3 seconds (it counts down). A shorter press has no effect. The menu has:
 
 - **Settings**: how much Bit explains (Simple, More detail, or Expert), bigger text and buttons, slower speech, captions only (Bit does not talk aloud), and how long a caption stays. You can also ask Bit: "tell me more", "just do it", "talk slower".
 - **Voice settings**: the backend that listens and the backend that talks, and the switch for voice services on the internet (off by default).
 - **Show or hide the log** (Ctrl+L): the turns of the talk, with the tools that the agent used and the errors.
 - **Type instead of talking**, **Download the speech model**, and **Restart the helper**.
 
-The settings go in `settings.tcl` in the data folder of gamekit (on macOS, `~/Library/Application Support/gamekit`), not in the project.
+The settings go in `settings.tcl` in the data folder of gamekit (on macOS, `~/Library/Application Support/gamekit`). The project does not hold them.
 
 ## The backends
 
@@ -40,17 +40,17 @@ Each kind of backend has an order. gamekit uses the first one that works, and a 
 
 | Order | Backend | File | State |
 |---|---|---|---|
-| 1 | `ztcl::speech`: the speech models of ztcl on the CPU of the computer (Cohere Transcribe 2 nano by default, or Whisper) | `stt_speech.tcl` | Works. The model (about 900 MB) downloads at the first launch, in the background, into the cache folder of ztcl::speech. After that it needs no network. |
+| 1 | `ztcl::speech`: the speech models of ztcl on the CPU of the computer (Cohere Transcribe 2 nano by default, set by `model`) | `stt_speech.tcl` | Works. The model downloads at the first launch, in the background, into the cache folder of ztcl::speech. After that it needs no network. |
 | 2 | The recognizer of the system, on the device (macOS Speech, Windows) | `stt_system.tcl` | Not yet: ztk and ztcl have no binding for it. |
 | 3 | A service on the internet | `stt_cloud.tcl` | Not yet. Off by default. |
 
-The microphone is the input of `ztcl::audio listen` (CoreAudio on macOS, ALSA on Linux, WASAPI on Windows). The stream of ztcl::speech ends the request after a silence of 400 ms, so a tap needs no stop. Its pass over the words starts after 200 ms of silence, so the text is back about half a second after you stop (on an Apple M-series Mac). The stream makes a pass only each 10 seconds while you talk: two passes in the middle give final words before the end, and ztcl::speech gives no mark of the end of an utterance yet, so gamekit takes the one final text as the end (ztcl#2566 asks for the mark).
+The microphone is the input of `ztcl::audio listen` (CoreAudio on macOS, ALSA on Linux, WASAPI on Windows). The stream of ztcl::speech ends the request after a silence of 400 ms, so a tap needs no stop. Its pass over the words starts after 200 ms of silence, so the text comes back after you stop. This page gives no measured delay. The stream makes a pass only each 10 seconds while you talk: two passes in the middle give final words before the end, and ztcl::speech gives no mark of the end of an utterance yet, so gamekit uses the one final text as the end (ztcl#2566 asks for the mark).
 
 ### Talking (text to speech)
 
 | Order | Backend | File | State |
 |---|---|---|---|
-| 1 | A local voice model of ztcl | `tts_ours.tcl` | Not yet: ztcl has no voice model. The slot waits for one. |
+| 1 | A local voice model of ztcl | `tts_ours.tcl` | Not yet: ztcl has no voice model. The order goes on to the next backend. |
 | 2 | The voices of the system: `say` on macOS, PowerShell with System.Speech (SAPI) on Windows, `espeak-ng` on Linux when it is installed | `tts_system.tcl` | Works on macOS. gamekit runs the program of the system; it links no library. |
 | 3 | A service on the internet | `tts_cloud.tcl` | Not yet. Off by default. |
 
