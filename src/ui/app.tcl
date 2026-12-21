@@ -25,11 +25,17 @@ namespace eval gk::app {
 }
 
 proc gk::app::start {{demo c64}} {
+    gk::voice::load
+    # The colors of the settings, else the flag --dark.
+    set colors [gk::voice::setting colors]
+    if {$colors in {light dark}} {
+        set ::gk::dark [expr {$colors eq "dark"}]
+        catch {ztk::style scheme $colors}
+    }
     ztk::style theme pixel
     ztk::style add [gk::theme::css]
     gk::theme::init $::gk::dark
     gk::template::setup $demo
-    gk::voice::load
     set p [gk::files::project]
     wm title . "Game Construction Kit - [dict get $p name]"
     fit
@@ -212,7 +218,10 @@ proc gk::app::fileChanged {rel} {
         sound {gk::sounded::reload $rel}
         tune {gk::tuned::reload $rel}
         default {
-            if {$rel eq "project.gk"} gk::machine::changed
+            if {$rel eq "project.gk"} {
+                wm title . "Game Construction Kit - [dict get [gk::files::project] name]"
+                gk::machine::changed
+            }
         }
     }
 }

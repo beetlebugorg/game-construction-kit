@@ -96,6 +96,12 @@ proc gk::firstrun::go {s} {
         place .first -in .main -relx 0.5 -y 72 -anchor n
         raise .first
     }
+    # With no ears, the talk step asks to type.
+    if {$s eq "talk" && [catch {gk::voice::pick stt} ears] == 0 && $ears eq ""} {
+        set text "Great! Now type what to change in the box, like \"make this longer\", then press Return."
+        .first.text configure -text $text
+        catch gk::talk::type
+    }
     switch $s {
         point {catch {gk::app::show levels}}
         play {catch {gk::app::show game}}
@@ -182,7 +188,7 @@ proc gk::firstrun::choose {kind} {
         set ::gk::template::demo $demo
         gk::files::snapshot
         gk::undo::checkpoint
-        catch {gk::app::reopen}
+        if {[catch gk::app::reopen m]} {gk::log "first run: the starter did not open: $m"}
     }
     go machine
 }

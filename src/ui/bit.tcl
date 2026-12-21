@@ -66,10 +66,14 @@ proc gk::bit::pack {} {
 proc gk::bit::reload {} {
     variable w
     set problem [loadPack]
+    if {$problem ne ""} {gk::log "Bit's look has a problem: $problem"}
     if {$w ne "" && [winfo exists $w]} {
         cells
         draw
     }
+    # The window of the look shows the look of now, also after an undo,
+    # so the next stroke starts from it.
+    if {[info exists ::gk::looked::w] && [winfo exists $::gk::looked::w]} {catch gk::looked::pick}
     return $problem
 }
 

@@ -30,7 +30,7 @@ proc gk::grownups::build {corner} {
     .grownups add command -label "Bit's look..." -command gk::looked::show
     .grownups add command -label "Bit's voice..." -command gk::voiced::show
     .grownups add command -label "C64 ROMs folder..." -command gk::grownups::roms
-    .grownups add command -label "Restart the helper" -command gk::agent::stop
+    .grownups add command -label "Restart the agent program" -command gk::agent::stop
     ttk::label $corner -text "Grown-ups" -foreground [gk::theme::color dim] -cursor hand2
     bind $corner <ButtonPress-1> gk::grownups::press
     bind $corner <ButtonRelease-1> gk::grownups::release
@@ -107,9 +107,17 @@ proc gk::grownups::settings {} {
         pack $w.$kind -fill x -padx 12 -pady 8
     }
     ttk::checkbutton $w.cloud -text "Allow voice services on the internet (off by default)" \
-        -variable gk::grownups::cloud -command {gk::voice::setting cloud $::gk::grownups::cloud}
+        -variable gk::grownups::cloud -command [list gk::grownups::cloudChanged $w]
     ttk::button $w.close -text "Close" -command [list destroy $w]
-    pack $w.cloud -anchor w -padx 12 -pady 4
+    # The switch shows only when a service on the internet works in this
+    # build: with none, it has no effect.
+    set any 0
+    foreach kind {stt tts} {
+        foreach {name why} [gk::voice::backends $kind] {
+            if {$name eq "cloud" && $why eq ""} {set any 1}
+        }
+    }
+    if {$any} {pack $w.cloud -anchor w -padx 12 -pady 4}
     pack $w.close -anchor e -padx 12 -pady 8
     return $w
 }
@@ -129,6 +137,15 @@ proc gk::grownups::name {kind name} {
     }
     if {$name eq ""} {return "none works now"}
     return [dict get $names $kind,$name]
+}
+
+# The cloud switch changed: the setting, and the Automatic lines show
+# the backend of now.
+proc gk::grownups::cloudChanged {w} {
+    gk::voice::setting cloud $::gk::grownups::cloud
+    foreach kind {stt tts} {
+        $w.$kind.auto configure -text "Automatic: [name $kind [gk::voice::pick $kind]]"
+    }
 }
 
 # Asks for the folder of the C64 ROMs (KERNAL, BASIC, character) and

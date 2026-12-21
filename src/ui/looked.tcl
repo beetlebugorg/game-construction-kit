@@ -235,6 +235,7 @@ proc gk::voiced::show {} {
         ttk::scale $f.$key -from $from -to $to -length 320 -variable gk::voiced::v($key)
         ttk::label $f.v$key -textvariable gk::voiced::v($key) -width 6
         bind $f.$key <ButtonRelease-1> [list gk::voiced::apply $key]
+        bind $f.$key <KeyRelease> [list gk::voiced::apply $key]
         grid $f.l$key $f.$key $f.v$key -sticky w -pady 6
     }
     ttk::label $f.lchar -text "Character"

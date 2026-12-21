@@ -181,3 +181,19 @@ test machine-switch {
     gk::app::reopen
     set r
 } {c64 1 1 1 0 nes nes 1 c64 c64 nes c64 {}}
+
+# The settings have the colors, the voice settings hide the switch of the
+# internet when no service there works, and the menu has the agent
+# program.
+test settings-colors {
+    set w [gk::access::show]
+    set r [list [winfo exists $w.colors.dark] [winfo exists $w.colors.light]]
+    .access.colors.dark invoke
+    lappend r [gk::voice::setting colors]
+    gk::voice::setting colors {}
+    destroy $w
+    gk::grownups::settings
+    lappend r [expr {[winfo manager .voice.cloud] ne ""}]
+    destroy .voice
+    lappend r [.grownups entrycget 9 -label]
+} {1 1 dark 0 {Restart the agent program}}

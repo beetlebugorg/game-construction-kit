@@ -31,7 +31,7 @@ proc gk::access::apply {} {
 proc gk::access::detail {level} {
     variable levels
     if {![dict exists $levels $level]} {
-        error "There is no detail level \"$level\". The levels are simple, more, and expert."
+        error "There is no detail level \"$level\". The levels are simple (Simple), more (More detail), and expert (Expert)."
     }
     gk::voice::setting detail $level
     set ::gk::access::detail $level
@@ -70,8 +70,20 @@ proc gk::access::show {} {
             -command {gk::access::changed captions}
         pack $w.see.c$v -anchor w -padx 20 -pady 2
     }
+    # The colors: the flag --dark, or the setting `colors`, at the start.
+    set ::gk::access::colors [gk::voice::setting colors]
+    if {$::gk::access::colors eq ""} {set ::gk::access::colors [expr {$::gk::dark ? "dark" : "light"}]}
+    ttk::labelframe $w.colors -text "Colors"
+    foreach {v text} {light "Light" dark "Dark"} {
+        ttk::radiobutton $w.colors.$v -text $text -value $v -variable gk::access::colors \
+            -command {gk::voice::setting colors $::gk::access::colors}
+        pack $w.colors.$v -anchor w -padx 8 -pady 2
+    }
+    ttk::label $w.colors.note -text "The new colors show at the next start of gamekit." \
+        -foreground [gk::theme::color dim]
+    pack $w.colors.note -anchor w -padx 8 -pady 2
     ttk::button $w.close -text "Close" -command [list destroy $w]
-    pack $w.detail $w.see -fill x -padx 12 -pady 8
+    pack $w.detail $w.see $w.colors -fill x -padx 12 -pady 8
     pack $w.close -anchor e -padx 12 -pady 8
     return $w
 }
