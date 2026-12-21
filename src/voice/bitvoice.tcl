@@ -48,17 +48,20 @@ proc gk::voice::bit::get {} {
     return $v
 }
 
+# Whether X is a number from LO to HI. NaN fails both comparisons, so it
+# is refused: the JSON writer has no form for it.
+proc gk::voice::bit::inRange {x lo hi} {
+    expr {[string is double -strict $x] && $x >= $lo && $x <= $hi}
+}
+
 # Checks the fields of V. Gives the problems in plain words.
 proc gk::voice::bit::check {v} {
     variable characters
     set out {}
-    set p [dict get $v pitch]
-    if {![string is double -strict $p] || $p < -12 || $p > 12} {lappend out "the pitch goes from -12 to 12"}
-    set s [dict get $v speed]
-    if {![string is double -strict $s] || $s < 0.5 || $s > 2} {lappend out "the speed goes from 0.5 to 2"}
+    if {![inRange [dict get $v pitch] -12 12]} {lappend out "the pitch goes from -12 to 12"}
+    if {![inRange [dict get $v speed] 0.5 2]} {lappend out "the speed goes from 0.5 to 2"}
     if {[dict get $v character] ni $characters} {lappend out "a voice can be [join $characters {, }]"}
-    set k [dict get $v strength]
-    if {![string is double -strict $k] || $k < 0 || $k > 1} {lappend out "the strength goes from 0 to 1"}
+    if {![inRange [dict get $v strength] 0 1]} {lappend out "the strength goes from 0 to 1"}
     return $out
 }
 
@@ -69,6 +72,11 @@ proc gk::voice::bit::change {fields} {
     if {![dict size $fields]} {
         catch {file delete [gk::files::abs [path]]}
         return $defaults
+    }
+    # A name that is no field would be dropped by the write: refuse it, so
+    # the caller sees the typo.
+    foreach k [dict keys $fields] {
+        if {![dict exists $defaults $k]} {error "I don't know the voice setting \"$k\""}
     }
     set v [dict merge [get] $fields]
     set problems [check $v]
