@@ -405,6 +405,25 @@ test fp-ray {
         [gamekit::ray pick 40 30 $rows SR {1.5 2.5 0} 20 29] [catch {gamekit::ray rgba 40 30 $rows SR {{2 2 abc}} {1 1 0}} m] $m
 } {4800 {150 0 0 255} {0 0 17 255} {4 2 west 2.5} {} 1 {a texture of 2 x 2 has 16 bytes of RGBA, not 3}}
 
+# The model reports a tile key that is not one character, a place off the
+# map, and a room of 0 as errors, and reports an object with x and no y
+# in check. Before, a missing y or a room of 0 raised a Tcl error.
+test level-model-guards {
+    set d [gk::level::load levels/garden-1.level]
+    set r {}
+    lappend r [catch {gk::level::fill $d ground 2 2 ""} m1] $m1
+    lappend r [catch {gk::level::setTile $d ground 2 2 ""} m2] $m2
+    lappend r [catch {gk::level::place $d coin coin 3 -2 4} m3] $m3
+    lappend r [catch {gk::level::place $d coin coin 3 2 99} m4] $m4
+    set bad $d
+    dict lappend bad objects {id 77 kind coin x 3}
+    lappend r [catch {gk::level::check $bad} m5] [lindex $m5 end]
+    set t [gk::level::new topdown 32 14]
+    dict set t room {w 0 h 11}
+    lappend r [catch {gk::level::check $t} m6] $m6
+    set r
+} {1 {a tile key is one character, not ""} 1 {a tile key is one character, not ""} 1 {there is no place at -2,4 on the map} 1 {there is no place at 2,99 on the map} 0 {an object has no y: id 77 kind coin x 3} 0 {{a room is at least 1 x 1 tiles, not 0 x 11}}}
+
 # The Levels tab of a first person level: the 3D view, the keys, and a
 # click on a wall that selects its cell.
 test fp-editor {

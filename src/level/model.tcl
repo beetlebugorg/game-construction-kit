@@ -104,6 +104,7 @@ proc gk::level::tileAt {d layer x y} {
 }
 
 proc gk::level::setTile {d layer x y key} {
+    if {[string length $key] != 1} {error "a tile key is one character, not \"$key\""}
     set rows [dict get $d layers $layer]
     if {$y < 0 || $y >= [llength $rows]} {return $d}
     set row [lindex $rows $y]
@@ -118,6 +119,7 @@ proc gk::level::roomOf {d x y} {
     if {[dict get $d kind] ne "topdown"} {return ""}
     set rw [dict get $d room w]
     set rh [dict get $d room h]
+    if {$rw < 1 || $rh < 1} {error "a room is at least 1 x 1 tiles, not $rw x $rh"}
     return [list [expr {$x / $rw}] [expr {$y / $rh}]]
 }
 
@@ -228,14 +230,18 @@ proc gk::level::check {d} {
         set id [dict get $o id]
         if {$id in $ids} {lappend out "object id $id is used twice"}
         lappend ids $id
-        if {[dict exists $o x] && ([dict get $o x] < 0 || [dict get $o x] >= $w || [dict get $o y] < 0 || [dict get $o y] >= $h)} {
+        if {[dict exists $o x] && [dict exists $o y] && ([dict get $o x] < 0 || [dict get $o x] >= $w || [dict get $o y] < 0 || [dict get $o y] >= $h)} {
             lappend out "object $id is outside the map"
         }
     }
     if {[dict get $d kind] eq "topdown"} {
         set rw [dict get $d room w]
         set rh [dict get $d room h]
-        if {$w % $rw || $h % $rh} {lappend out "the map is not a whole number of rooms of $rw x $rh"}
+        if {$rw < 1 || $rh < 1} {
+            lappend out "a room is at least 1 x 1 tiles, not $rw x $rh"
+        } elseif {$w % $rw || $h % $rh} {
+            lappend out "the map is not a whole number of rooms of $rw x $rh"
+        }
         foreach l [dict get $d links] {
             if {[dict get $l side] ni {north south east west}} {lappend out "a link has the side [dict get $l side]"}
         }
@@ -276,12 +282,18 @@ proc gk::level::describe {sel} {
 
 # Fills the area of cells of the same tile as x y (4 neighbors) with KEY.
 proc gk::level::fill {d layer x y key} {
+    if {[string length $key] != 1} {error "a tile key is one character, not \"$key\""}
     set old [tileAt $d $layer $x $y]
     set rows [dict get $d layers $layer]
     if {$old eq $key || $y < 0 || $y >= [llength $rows] || $x < 0 || $x >= [string length [lindex $rows 0]]} {return $d}
+    # The queue is a list read by index: lassign would copy the rest of
+    # the list on each pop.
     set todo [list $x $y]
-    while {[llength $todo]} {
-        set todo [lassign $todo cx cy]
+    set head 0
+    while {$head < [llength $todo]} {
+        set cx [lindex $todo $head]
+        set cy [lindex $todo [expr {$head + 1}]]
+        incr head 2
         if {$cy < 0 || $cy >= [llength $rows]} continue
         set row [lindex $rows $cy]
         if {$cx < 0 || $cx >= [string length $row]} continue
@@ -358,6 +370,7 @@ proc gk::level::paste {d layer x y rows} {
 # level; the new objects get the next ids.
 proc gk::level::place {d kind type n x y {props {}}} {
     if {![string is integer -strict $n] || $n < 1 || $n > 50} {error "I can put from 1 to 50 things at a time"}
+    if {$x < 0 || $y < 0 || $x >= [dict get $d width] || $y >= [dict get $d height]} {error "there is no place at $x,$y on the map"}
     set objs [dict get $d objects]
     set id 0
     foreach o $objs {set id [expr {max($id, [dict get $o id])}]}
@@ -391,6 +404,7 @@ proc gk::level::resize {d w h {left 0} {top 0}} {
     if {[dict get $d kind] eq "topdown"} {
         set rw [dict get $d room w]
         set rh [dict get $d room h]
+        if {$rw < 1 || $rh < 1} {error "a room is at least 1 x 1 tiles, not $rw x $rh"}
         if {$w % $rw || $h % $rh || $left % $rw || $top % $rh} {
             error "a topdown level grows and shrinks by whole rooms of $rw x $rh tiles"
         }
