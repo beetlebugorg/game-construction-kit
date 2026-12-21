@@ -46,6 +46,7 @@ pub const editors =
     @embedFile("level/view3d.tcl") ++
     @embedFile("sound/editor.tcl") ++
     @embedFile("music/editor.tcl") ++
+    @embedFile("game/job.tcl") ++
     @embedFile("game/play.tcl") ++
     @embedFile("game/tab.tcl") ++
     @embedFile("mcp/bridge.tcl") ++

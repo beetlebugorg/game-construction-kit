@@ -112,12 +112,15 @@ proc gk::play::start {kind bytes} {
     resume
 }
 
+# Goes on with a paused machine. A machine that runs already has its tick
+# chain, so a second call changes nothing: each call starts one chain.
 proc gk::play::resume {} {
     variable running
     variable start
     variable done
     variable sound
     if {$::gk::play::kind eq ""} return
+    if {$running} return
     set running 1
     set start [clock milliseconds]
     set done 0

@@ -261,3 +261,47 @@ test machine-open-bad-kind-keeps-machine {
     gamekit::machine close
     list $m $r
 } {{bad machine "bogus": must be fake, nes, or c64} 0}
+
+# A resume of a running machine starts no tick chain: 50 resumes leave
+# the timers of the one loop.
+test play-resume-once {
+    gk::play::start fake [binary format c 10]
+    set n0 [llength [after info]]
+    for {set i 0} {$i < 50} {incr i} {gk::play::resume}
+    set n1 [llength [after info]]
+    gk::play::stop
+    expr {$n1 - $n0}
+} 0
+
+# A host program runs in a job: its output and its error output come
+# back together, and a program that fails is an error with its output.
+test job-run-output {
+    set ok [gk::job::run [list sh -c {echo one; echo two 1>&2}]]
+    set bad [catch {gk::job::run [list sh -c {echo bad; exit 2}]} m]
+    list $ok $bad $m
+} {{one
+two} 1 bad}
+
+# The event loop runs while a job waits for its program.
+test job-window-live {
+    set ::gk::test::ticks 0
+    after 10 {incr ::gk::test::ticks}
+    gk::job::run [list sh -c {sleep 0.3; echo ok}]
+    set ::gk::test::ticks
+} 1
+
+# A second job while one runs is an error, and the first one goes on.
+test job-busy {
+    set ::gk::job::busy 1
+    set m [catch {gk::job::run [list true]} msg]
+    set ::gk::job::busy 0
+    list $m $msg
+} {1 {another build or run of the game is still going: wait for it to end}}
+
+# Build of a project with no game script says so in plain words.
+test game-missing-script {
+    gk::test::in [gk::test::project c64] {
+        file delete [gk::files::abs game.tcl]
+        gk::game::run build
+    }
+} {The project has no game.tcl. Put the game script in the project folder.}

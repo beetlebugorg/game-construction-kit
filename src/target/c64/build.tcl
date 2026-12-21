@@ -57,7 +57,7 @@ close $ch
 puts [ztcl::c64::run $s {*}[lrange $argv 1 end]]
 }
     try {
-        return [exec $z --allow file,channels,package $runner $src {*}$args]
+        return [gk::job::run [list $z --allow file,channels,package $runner $src {*}$args]]
     } finally {
         file delete $src $runner
     }
@@ -92,7 +92,7 @@ proc gk::c64::build {} {
         program {
             gk::files::write build/.c64-script.tcl [script]
             try {
-                exec [lindex $b 1] c64 build [gk::files::abs build/.c64-script.tcl] -o [gk::files::abs $rel]
+                gk::job::run [list [lindex $b 1] c64 build [gk::files::abs build/.c64-script.tcl] -o [gk::files::abs $rel]]
             } finally {
                 file delete [gk::files::abs build/.c64-script.tcl]
             }

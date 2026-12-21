@@ -1,0 +1,3 @@
+- **The window stays live while Build and Run work**: the compile of the game and its run in the simulator no longer freeze the window. A second Build or Run while one runs says so.
+- **NES export keeps the preview in range**: a spawn outside the screen is drawn at the edge with a note, a tile past 256 gives a note, and an 8 x 8 sprite uses its own tile.
+- **Fix**: resume of a running machine no longer starts another tick chain, so the timers of the Game tab stay at one loop.

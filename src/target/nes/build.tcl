@@ -55,9 +55,10 @@ proc gk::nes::where {msg n} {
     return $msg
 }
 
-# Runs `ztcl nes ...` or the runner script in the program Z.
+# Runs `ztcl nes ...` or the runner script in the program Z, in a job
+# (src/game/job.tcl): the window stays live while it runs.
 proc gk::nes::zrun {z args} {
-    ::exec $z {*}$args 2>@1
+    gk::job::run [list $z {*}$args]
 }
 
 # Builds the .nes file of the game (TEXT in place of game.tcl when it is

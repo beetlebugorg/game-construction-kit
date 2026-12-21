@@ -85,7 +85,13 @@ proc gk::game::show {text} {
 
 # Runs one action of the target and gives its text.
 proc gk::game::run {what} {
-    set target [dict get [gk::files::project] target]
+    set p [gk::files::project]
+    set target [dict get $p target]
+    # Build, Run, and Play of a game script need the script: the NES
+    # export and the preview of Play do not.
+    if {($what in {build run} || ($what eq "play" && ($target eq "c64" || [gk::nes::available]))) && ![file exists [gk::files::abs [dict get $p main]]]} {
+        return "The project has no [dict get $p main]. Put the game script in the project folder."
+    }
     switch $target,$what {
         c64,build {
             lassign [gk::c64::build] rel size
@@ -99,7 +105,7 @@ proc gk::game::run {what} {
             return $text
         }
         c64,export {
-            set text "Wrote [join [gk::c64::export] {, }]: lines for game.tcl, which Build makes into the .prg file."
+            set text "Wrote [join [gk::c64::export] {, }]. Build puts these files before game.tcl in the .prg file."
             foreach n $::gk::c64::notes {append text "\n$n"}
             return $text
         }
@@ -154,10 +160,10 @@ proc gk::game::action {what} {
     gk::firstrun::event $what
     variable w
     if {$what eq "play" && $w ne "" && [winfo exists $w.play.pause]} {$w.play.pause configure -text "Pause"}
-    if {$what eq "play"} {
-        # The start of a machine lasts up to a second: the tab says so
-        # first.
-        show "Starting the machine..."
+    if {$what in {build run play}} {
+        # A compile or a run lasts a while: the tab says so first, and the
+        # window goes on while the job runs (src/game/job.tcl).
+        show [expr {$what eq "play" ? "Starting the machine..." : "Working on the game..."}]
         update idletasks
     }
     if {[catch {run $what} text]} {
