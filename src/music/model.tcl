@@ -329,7 +329,7 @@ proc gk::tune::exportC64 {d id} {
         incr v
     }
     set ms [expr {int(round([stepMs $d]))}]
-    set out "# The tune \"[dict get $d name]\", from gamekit: $steps steps of $ms ms.\n"
+    set out "# The tune \"[string map {\n { } \r { }} [dict get $d name]]\", from gamekit: $steps steps of $ms ms.\n"
     append out "# Call tune_${id}_setup once, then tune_${id}_play.\n"
     append out "set tune_$id {$table}\n"
     append out "proc tune_${id}_setup {} {\n    ztcl::board::sid volume 15\n"
@@ -366,7 +366,7 @@ proc gk::tune::exportC64 {d id} {
 # line for each note. ztcl has no NES board yet (docs/dev/plan.md), so
 # a game cannot play it yet.
 proc gk::tune::exportNes {d} {
-    set out "# The tune \"[dict get $d name]\", from gamekit: [dict get $d steps] steps of [format %.1f [stepMs $d]] ms.\n"
+    set out "# The tune \"[string map {\n { } \r { }} [dict get $d name]]\", from gamekit: [dict get $d steps] steps of [format %.1f [stepMs $d]] ms.\n"
     append out "# channel step length timer (CPU / (16 or 32 * (timer + 1)) Hz)\n"
     foreach t [dict get $d tracks] {
         set ch [expr {[dict exists $t sound channel] ? [dict get $t sound channel] : "pulse1"}]

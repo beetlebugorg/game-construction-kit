@@ -29,9 +29,7 @@ proc gk::nes::available {} {
 }
 
 proc gk::nes::romName {} {
-    set name [string tolower [dict get [gk::files::project] name]]
-    regsub -all {[^a-z0-9]+} $name - name
-    return build/[string trim $name -].nes
+    return build/[gk::c64::fileStem].nes
 }
 
 # The script of the game: the library, then game.tcl. Writes

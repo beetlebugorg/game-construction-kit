@@ -119,3 +119,21 @@ test nes-side-scroll {
     }]}
     set r
 } [expr {$::gk::test::nes ? {720 1 0 0 1 300 1 0 0 1} : "skipped"}]
+
+# The parts that are not in the NES game get a line in plain words: a
+# first person level, a level of a C64 tile set, and a C64 sprite. A
+# newline in the name of a level stays in the comment of the library.
+test nes-lib-notes {
+    gk::test::in [gk::test::project nes] {
+        set fp [gk::level::new firstperson 8 8]
+        dict set fp tileset keep
+        gk::level::save levels/fp.level $fp
+        set d [gk::level::load levels/keep.level]
+        dict set d name "Keep\nputs hi"
+        gk::level::save levels/keep.level $d
+        set s [gk::sprite::new c64multi]
+        gk::sprite::save sprites/bee.sprite $s
+        lassign [gk::nes::lib] text
+        list [lsort $gk::nes::notes] [llength [lsearch -all [split $text \n] "puts hi*"]]
+    }
+} {{{The level fp is not in the NES game: first person levels play on the C64 only for now.} {The sprite bee is not in the NES game: it is a C64 sprite.}} 0}

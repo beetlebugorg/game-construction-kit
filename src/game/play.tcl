@@ -65,6 +65,9 @@ proc gk::play::build {f} {
     # A key of the pad does not move the focus (Tab) or reach the window.
     bind $f.screen <KeyPress> {if {[gk::play::key %K 1]} break}
     bind $f.screen <KeyRelease> {if {[gk::play::key %K 0]} break}
+    # A key held while the focus leaves never gets its release: let go of
+    # each button.
+    bind $f.screen <FocusOut> gk::play::release
     return $f.screen
 }
 
@@ -77,6 +80,21 @@ proc gk::play::key {sym down} {
     set bits [expr {$down ? $bits | $bit : $bits & ~$bit}]
     if {$::gk::play::kind ne ""} {gamekit::machine pad 1 $bits}
     return 1
+}
+
+# Lets go of each button of pad 1.
+proc gk::play::release {} {
+    variable bits 0
+    if {$::gk::play::kind ne ""} {gamekit::machine pad 1 0}
+}
+
+# Pauses a running machine, or goes on with a paused one. Gives 1 when
+# the machine runs after the call.
+proc gk::play::toggle {} {
+    variable running
+    if {$::gk::play::kind eq ""} {return 0}
+    if {$running} {pause} else {resume}
+    return $running
 }
 
 # Loads BYTES in a machine of KIND and runs it. KIND is the list of the
@@ -134,7 +152,23 @@ proc gk::play::soundChanged {} {
     if {$sound} {gamekit::machine sound on} else {gamekit::machine sound off}
 }
 
+# One turn of the loop (frames), then the next turn in 4 ms. A machine
+# that fails stops the loop, and the Game tab says so.
 proc gk::play::tick {} {
+    variable running
+    variable timer
+    if {!$running} return
+    if {[catch frames err]} {
+        set running 0
+        catch {gamekit::machine sound off}
+        catch {gk::game::show "The machine stopped: $err"}
+        gk::log "play: $err"
+        return
+    }
+    set timer [after 4 gk::play::tick]
+}
+
+proc gk::play::frames {} {
     variable running
     variable start
     variable done
@@ -149,8 +183,8 @@ proc gk::play::tick {} {
         set target [dict get $info target]
         if {$fill < $target / 2} {incr n} elseif {$fill > $target * 2 && $n > 0} {incr n -1}
     }
-    if {$n > 4} {
-        # A long stop: count again from now.
+    if {$n > 4 || $n < 0} {
+        # A long stop, or a clock that went back: count again from now.
         set start [clock milliseconds]
         set done 0
         set n 1
@@ -161,7 +195,6 @@ proc gk::play::tick {} {
         gamekit::machine run $n
         gamekit::machine show gk_screen $scale
     }
-    set timer [after 4 gk::play::tick]
 }
 
 # Runs N frames with no clock, for the tests and for a screenshot.

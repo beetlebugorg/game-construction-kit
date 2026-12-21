@@ -165,7 +165,7 @@ proc gk::c64::exportMaze {rel} {
     }
     lappend wallColors 30 13 31 10
 
-    set out "# The first person level \"[dict get $d name]\" from gamekit for the C64: a raycaster\n"
+    set out "# The first person level \"[string map {\n { } \r { }} [dict get $d name]]\" from gamekit for the C64: a raycaster\n"
     append out "# in character mode, 20 columns of 2 characters. Call level_${id}_play, or\n"
     append out "# level_${id}_show once and then level_${id}_step and level_${id}_frame in a loop.\n"
     append out "# It uses \$5000 to \$56FF, \$6000 to \$67FF, \$8000 to \$887F, and \$C000 to \$CFFF.\n"

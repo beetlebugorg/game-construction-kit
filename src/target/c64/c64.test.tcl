@@ -12,8 +12,18 @@
 # Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: GPL-3.0-or-later
 
+# 1 when the ztcl::c64 of the backend has `ztcl::board::data`: an older
+# ztcl rejects the command by name. Any other error of the probe is a
+# fault of the run, so the tests run and fail on it.
+proc gk::test::hasData {} {
+    if {[catch {gk::c64::run 100000 "ztcl::board::data 0xC000 {1 2 3 4}\nputs ok"} m]} {
+        return [expr {![string match "*not a command*" $m] && ![string match "*unknown*" $m]}]
+    }
+    return 1
+}
+
 set ::gk::test::vice [expr {"c64" in [gamekit::machine kinds] && [gk::c64::romdir] ne ""
-    && [gk::c64::available] && ![catch {gk::c64::run 100000 "ztcl::board::data 0xC000 {1 2 3 4}\nputs ok"}]}]
+    && [gk::c64::available] && [gk::test::hasData]}]
 
 # Builds SCRIPT as the game of the project, boots it on the C64 machine,
 # and runs N frames. The caller closes the machine.
@@ -294,3 +304,26 @@ test c64-maze-no-things {
     }
     set r
 } [expr {[catch {gk::c64::run 100000 "ztcl::board::data 0xC000 {1 2 3 4}\nputs ok"}] ? "skipped" : "0 0"}]
+
+# The parts that are not in the C64 export get a line in plain words: a
+# level of a tile set that is not a character set, a level past the
+# first screen, a first person level past 16 x 16, and the frames past
+# 16. The other levels go in.
+test c64-export-notes {
+    gk::test::in [gk::test::project maze] {
+        set m [gk::level::load levels/maze.level]
+        lassign [gk::level::resize $m 20 15] big
+        gk::level::save levels/big.level $big
+        set w [gk::level::new side 48 14]
+        dict set w tileset walls
+        gk::level::save levels/wide.level $w
+        set k [gk::level::new side 10 10]
+        dict set k tileset nothere
+        gk::level::save levels/lost.level $k
+        set s [gk::sprite::load sprites/star.sprite]
+        set f [lindex [gk::sprite::frames $s] 0]
+        gk::sprite::save sprites/star.sprite [gk::sprite::withFrames $s [lrepeat 20 $f]]
+        set files [gk::c64::export]
+        list $files [lsort $gk::c64::notes]
+    }
+} {{build/sprites-c64.tcl build/level-maze-c64.tcl build/level-wide-c64.tcl} {{The C64 sprites have room for 16 frames: 6 frames are not in the export.} {The level big is 20 x 15 cells: the C64 first person view takes at most 16 x 16, so it is not in the export.} {The level lost is not in the export: its tile set nothere is not a C64 character set.} {The level wide is 48 x 14 tiles: the export has its first screen, 40 x 25 from the top left.}}}

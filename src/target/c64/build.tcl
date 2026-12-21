@@ -27,7 +27,10 @@
 # Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-namespace eval gk::c64 {}
+namespace eval gk::c64 {
+    # The notes of the last export (export).
+    variable notes {}
+}
 
 # The backend: `program PATH` when the variable GAMEKIT_ZTCL names a
 # ztcl program (a newer ztcl than the one inside gamekit, for a test of
@@ -74,9 +77,7 @@ proc gk::c64::script {} {
 }
 
 proc gk::c64::prgName {} {
-    set name [string tolower [dict get [gk::files::project] name]]
-    regsub -all {[^a-z0-9]+} $name - name
-    return build/[string trim $name -].prg
+    return build/[fileStem].prg
 }
 
 # Builds the .prg file. Gives {file size}.
@@ -120,7 +121,9 @@ proc gk::c64::run {{max_cycles 2000000} {text ""}} {
 
 # The text of the export of the C64 sprites.
 proc gk::c64::exportText {} {
+    variable notes
     set addr 0xC000
+    set left 0
     set out "# The sprites of the project, from gamekit. Each frame is 64 bytes.\n"
     foreach rel [gk::files::assets sprite] {
         set d [gk::sprite::load $rel]
@@ -128,6 +131,8 @@ proc gk::c64::exportText {} {
         set i 0
         set first [expr {($addr & 0x3fff) / 64}]
         foreach f [gk::sprite::frames $d] {
+            # 16 frames fill $C000 to $C3FF; the screen is at $C400.
+            if {$addr >= 0xC400} {incr left; continue}
             binary scan [gamekit::sprite encode [dict get $d format] $f] cu* bytes
             append out "# [file rootname [file tail $rel]] frame $i: pointer [expr {($addr & 0x3fff) / 64}]\n"
             append out "ztcl::board::data [format 0x%04X $addr] {$bytes}\n"
@@ -136,6 +141,7 @@ proc gk::c64::exportText {} {
         }
         append out [spriteShow $d [file rootname [file tail $rel]] $first]
     }
+    if {$left} {lappend notes "The C64 sprites have room for 16 frames: $left frames are not in the export."}
     return $out
 }
 
@@ -215,7 +221,7 @@ proc gk::c64::exportLevel {rel} {
     }
     while {[llength $colors] < 4} {lappend colors 9}
     lassign [lmap n [dict get $ts palette] {gk::sprite::num $n}] bg mc1 mc2
-    set out "# The level \"[dict get $d name]\" from gamekit: [llength [dict get $ts tiles]] characters at \$C800, the screen at \$C400.\n"
+    set out "# The level \"[string map {\n { } \r { }} [dict get $d name]]\" from gamekit: [llength [dict get $ts tiles]] characters at \$C800, the screen at \$C400.\n"
     append out "# Call level_${id}_show to show it.\n"
     append out "ztcl::board::data 0xC800 {$charbytes}\n"
     append out "ztcl::board::data 0xC400 {$screen}\n"
@@ -287,20 +293,51 @@ proc gk::c64::exportThings {d id} {
     return $out
 }
 
+# Writes the export files. Gives the files it wrote; `notes` gets a line
+# in plain words for each part that did not go in whole: a level with no
+# C64 character set, a first person level that does not fit, the cells
+# of a level past the first screen, and the frames of the sprites past
+# 16.
 proc gk::c64::export {} {
+    variable notes {}
     gk::files::write build/sprites-c64.tcl [exportText]
     set out build/sprites-c64.tcl
     foreach rel [gk::files::assets level] {
-        if {[catch {gk::sprite::chars [gk::level::tileset [gk::level::load $rel]]} c] || !$c} continue
-        set name build/level-[file rootname [file tail $rel]]-c64.tcl
-        if {[dict get [gk::level::load $rel] kind] eq "firstperson"} {
-            gk::files::write $name [exportMaze $rel]
+        set lname [file rootname [file tail $rel]]
+        if {[catch {gk::level::load $rel} d]} {
+            lappend notes "The level $lname did not load: $d"
+            continue
+        }
+        if {[catch {gk::sprite::chars [gk::level::tileset $d]} c] || !$c} {
+            set ts [expr {[dict exists $d tileset] ? [dict get $d tileset] : ""}]
+            lappend notes "The level $lname is not in the export: its tile set $ts is not a C64 character set."
+            continue
+        }
+        set name build/level-$lname-c64.tcl
+        if {[dict get $d kind] eq "firstperson"} {
+            if {[catch {exportMaze $rel} text]} {
+                lappend notes "[string toupper $text 0 0], so it is not in the export."
+                continue
+            }
+            gk::files::write $name $text
         } else {
             gk::files::write $name [exportLevel $rel]
+            if {[dict get $d width] > 40 || [dict get $d height] > 25} {
+                lappend notes "The level $lname is [dict get $d width] x [dict get $d height] tiles: the export has its first screen, 40 x 25 from the top left."
+            }
         }
         lappend out $name
     }
     return $out
+}
+
+# A file name made from the project name, for build/NAME.EXT: a name with
+# no letter or digit of a-z or 0-9 gives "game".
+proc gk::c64::fileStem {} {
+    set name [string tolower [dict get [gk::files::project] name]]
+    regsub -all {[^a-z0-9]+} $name - name
+    set name [string trim $name -]
+    expr {$name eq "" ? "game" : $name}
 }
 
 # The folders where an installed VICE keeps the ROMs of the C64: the

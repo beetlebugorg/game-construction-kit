@@ -36,7 +36,7 @@ proc gk::game::build {w} {
     pack $w.bar.build $w.bar.run $w.bar.export -side left -padx 2
     ttk::frame $w.play
     ttk::button $w.play.go -text "Play" -command {gk::game::action play}
-    ttk::button $w.play.pause -text "Pause" -command gk::play::pause
+    ttk::button $w.play.pause -text "Pause" -command gk::game::pause
     ttk::button $w.play.reset -text "Reset" -command gk::play::reset
     ttk::checkbutton $w.play.sound -text "Sound" -variable gk::play::sound -command gk::play::soundChanged
     pack $w.play.go $w.play.pause $w.play.reset $w.play.sound -side left -padx 2
@@ -99,19 +99,24 @@ proc gk::game::run {what} {
             return $text
         }
         c64,export {
-            return "Wrote [join [gk::c64::export] {, }]."
+            set text "Wrote [join [gk::c64::export] {, }]: lines for game.tcl, which Build makes into the .prg file."
+            foreach n $::gk::c64::notes {append text "\n$n"}
+            return $text
         }
         nes,build {
             if {![gk::nes::available]} {return "This gamekit has no ztcl::nes, so the NES game script does not build yet. Export writes a .nes file with the tiles and the preview program, and Play plays it."}
             lassign [gk::nes::build] rel size
-            return "Built $rel: $size bytes, from the NES library (build/nes-lib.tcl) and [dict get [gk::files::project] main]. Play plays it."
+            set text "Built $rel: $size bytes, from the NES library (build/nes-lib.tcl) and [dict get [gk::files::project] main]. Play plays it."
+            foreach n $::gk::nes::notes {append text "\n$n"}
+            return $text
         }
         nes,run {
             if {![gk::nes::available]} {return "This gamekit has no ztcl::nes, so the NES game script does not build yet. Export writes a .nes file with the tiles and the preview program, and Play plays it."}
             set r [gk::nes::run 120 0 119]
             set text "Ran [dict get [gk::files::project] main] in the NES simulator of ztcl for [dict get $r frames] frames.\n"
             append text "status: [dict get $r status], the most work in a frame: [dict get $r work_max] of 29780 cycles, late frames: [dict get $r late], APU writes: [llength [dict get $r apu]]\n"
-            append text "The last frame: [lindex [dict get $r shots] end]\n\n[dict get $r out]"
+            if {[llength [dict get $r shots]]} {append text "The last frame: [lindex [dict get $r shots] end]\n"}
+            append text "\n[dict get $r out]"
             return $text
         }
         nes,export {
@@ -125,6 +130,7 @@ proc gk::game::run {what} {
             if {[gk::nes::available]} {
                 set rel [lindex [gk::nes::build] 0]
                 set text "Built $rel from [dict get [gk::files::project] main]."
+                foreach n $::gk::nes::notes {append text "\n$n"}
             } else {
                 set text [gk::nes::export]
                 set rel [lindex [split $text :] 0]
@@ -146,10 +152,23 @@ proc gk::game::run {what} {
 
 proc gk::game::action {what} {
     gk::firstrun::event $what
+    variable w
+    if {$what eq "play" && $w ne "" && [winfo exists $w.play.pause]} {$w.play.pause configure -text "Pause"}
     if {[catch {run $what} text]} {
         set text "Error: $text"
     }
     show $text
     gk::log "game $what: [lindex [split $text \n] 0]"
     return $text
+}
+
+# The Pause button: pauses the game, and its second press goes on from
+# the same place. Play starts the game again from the start.
+proc gk::game::pause {} {
+    variable w
+    set on [gk::play::toggle]
+    if {$w ne "" && [winfo exists $w.play.pause]} {
+        $w.play.pause configure -text [expr {$on || $::gk::play::kind eq "" ? "Pause" : "Go on"}]
+    }
+    return $on
 }

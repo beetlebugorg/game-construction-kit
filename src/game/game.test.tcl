@@ -201,3 +201,55 @@ test machine-c64-bad-rom {
     }
     set r
 } [expr {"c64" in [gamekit::machine kinds] ? {the ROMs of the C64 must be 8192, 8192, and 4096 bytes} : "skipped"}]
+
+# The Pause button pauses the game, and its second press goes on with
+# the same machine.
+test play-pause-goes-on {
+    gk::play::start fake [binary format c 10]
+    set a [gk::game::pause]
+    set la [$::gk::game::w.play.pause cget -text]
+    gk::play::step 3
+    set b [gk::game::pause]
+    set lb [$::gk::game::w.play.pause cget -text]
+    set k $::gk::play::kind
+    gk::play::stop
+    list $a $la $b $lb $k
+} {0 {Go on} 1 Pause fake}
+
+# A key held while the screen loses the focus lets go of its button.
+test play-focus-out-release {
+    gk::play::start fake [binary format c 10]
+    gk::play::pause
+    gk::play::key Right 1
+    set held $::gk::play::bits
+    set screen $::gk::game::w.body.screen
+    set bound [bind $screen <FocusOut>]
+    uplevel #0 $bound
+    set r [list $held $::gk::play::bits $bound]
+    gk::play::stop
+    set r
+} {128 0 gk::play::release}
+
+# A machine that fails in the loop stops the loop and says so in the tab.
+test play-tick-error {
+    gk::play::start fake [binary format c 10]
+    gk::play::pause
+    gamekit::machine close
+    set ::gk::play::running 1
+    set ::gk::play::start [expr {[clock milliseconds] - 100}]
+    set ::gk::play::done 0
+    gk::play::tick
+    set r [list $::gk::play::running [string match "The machine stopped*" $::gk::game::last]]
+    set ::gk::play::kind ""
+    set r
+} {0 1}
+
+# A project name with no letter or digit of a-z or 0-9 builds game.prg
+# and game.nes, not a hidden file.
+test build-file-stem {
+    gk::test::in [gk::test::project nes] {
+        set t [gk::files::read project.gk]
+        gk::files::write project.gk [string map {"Lantern Keep" "\u6708\u306e\u57ce"} $t]
+        list [gk::c64::prgName] [gk::nes::romName]
+    }
+} {build/game.prg build/game.nes}

@@ -59,6 +59,8 @@ namespace eval gk::nes {
     variable lengths {10 254 20 2 40 4 80 6 160 8 60 10 14 12 26 14 12 16 24 18 48 20 96 22 192 24 72 26 16 28 32 30}
     # The data blocks of the text being made: name bytes ...
     variable blocks {}
+    # The assets of the last lib that are not in it, in plain words.
+    variable notes {}
 }
 
 # A name of the 6502 subset from a file name.
@@ -247,7 +249,7 @@ proc gk::nes::topdown {d id chr} {
     }
     block level_${id}_screens $screens
     block level_${id}_pal [palette $d $chr]
-    set out "# The level \"[dict get $d name]\": topdown, $w x $h tiles, $sw x $sh screens of $ww x $wh tiles.\n"
+    set out "# The level \"[string map {\n { } \r { }} [dict get $d name]]\": topdown, $w x $h tiles, $sw x $sh screens of $ww x $wh tiles.\n"
     append out "set level_${id}_ox 0\nset level_${id}_oy 0\n"
     append out "proc level_${id}_show {s} {
     global level_${id}_ox level_${id}_oy
@@ -292,7 +294,7 @@ proc gk::nes::side {d id chr} {
     set lomax [expr {max(0, $w - 64)}]
     set pxmax [expr {max(0, $w * 8 - 256)}]
     set top [expr {$off * 32}]
-    set out "# The level \"[dict get $d name]\": side, $w x $h tiles, from row $off of the screen.\n"
+    set out "# The level \"[string map {\n { } \r { }} [dict get $d name]]\": side, $w x $h tiles, from row $off of the screen.\n"
     append out "set level_${id}_top [expr {$off * 8}]\nset level_${id}_lo 0\n"
     append out "proc level_${id}_camera {px} {
     ztcl::board::poke 6 \[expr {\$px & 255}\]
@@ -462,7 +464,7 @@ proc gk::nes::tune {rel} {
     }
     block tune_${id} $table
     set fps [expr {max(1, int(round([gk::tune::stepMs $d] * 60.0988 / 1000)))}]
-    set out "# The tune \"[dict get $d name]\": $steps steps of $fps frames.\n"
+    set out "# The tune \"[string map {\n { } \r { }} [dict get $d name]]\": $steps steps of $fps frames.\n"
     append out "set tune_${id}_on 0\nset tune_${id}_step 0\nset tune_${id}_wait 0\n"
     append out "proc tune_${id}_start {} {\n    global tune_${id}_on tune_${id}_step tune_${id}_wait\n"
     append out "    set tune_${id}_step 0\n    set tune_${id}_wait 0\n    set tune_${id}_on 1\n}\n"
@@ -586,6 +588,7 @@ proc sprite_hide {slot count} {
 # The text of build/nes-lib.tcl, and the CHR map. Gives {text map}.
 proc gk::nes::lib {} {
     variable blocks
+    variable notes {}
     set blocks {}
     set chr [gameChr]
     set out "# The NES library of the project, from gamekit. The build puts it before game.tcl.\n"
@@ -603,9 +606,19 @@ proc gk::nes::lib {} {
     block nes_solid [dict get $chr solid]
     append out [runtime]
     foreach rel [gk::files::assets level] {
-        set d [gk::level::load $rel]
-        if {[dict get $d kind] eq "firstperson"} continue
-        if {[catch {gk::sprite::target [gk::level::tileset $d]} t] || $t ne "nes"} continue
+        set lname [file rootname [file tail $rel]]
+        if {[catch {gk::level::load $rel} d]} {
+            lappend notes "The level $lname did not load: $d"
+            continue
+        }
+        if {[catch {gk::sprite::target [gk::level::tileset $d]} t] || $t ne "nes"} {
+            lappend notes "The level $lname is not in the NES game: its tile set is not an NES tile set."
+            continue
+        }
+        if {[dict get $d kind] eq "firstperson"} {
+            lappend notes "The level $lname is not in the NES game: first person levels play on the C64 only for now."
+            continue
+        }
         set id [ident $rel]
         if {[dict get $d kind] eq "side"} {
             append out [side $d $id $chr]
@@ -614,8 +627,19 @@ proc gk::nes::lib {} {
         }
     }
     dict for {rel s} [dict get $chr sprites] {append out [spriteProc $rel {*}$s]}
-    foreach rel [gk::files::assets tune] {append out [tune $rel]}
-    foreach rel [gk::files::assets sound] {append out [sound $rel]}
+    foreach rel [gk::files::assets tune] {
+        set t [tune $rel]
+        if {$t eq ""} {lappend notes "The tune [file rootname [file tail $rel]] is not in the NES game: it is a SID tune of the C64."}
+        append out $t
+    }
+    foreach rel [gk::files::assets sound] {
+        set t [sound $rel]
+        if {$t eq ""} {lappend notes "The sound [file rootname [file tail $rel]] is not in the NES game: it is a SID sound of the C64."}
+        append out $t
+    }
+    foreach rel [gk::files::assets sprite] {
+        if {[gk::sprite::target [gk::sprite::load $rel]] ne "nes"} {lappend notes "The sprite [file rootname [file tail $rel]] is not in the NES game: it is a C64 sprite."}
+    }
     # The data from the top of the PRG ROM down.
     set top 0xFFD2
     set data ""

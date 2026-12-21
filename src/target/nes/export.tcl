@@ -38,13 +38,12 @@ proc gk::nes::chr {} {
 
 proc gk::nes::export {} {
     lassign [chr] chr map
-    set name [string tolower [dict get [gk::files::project] name]]
-    regsub -all {[^a-z0-9]+} $name - name
-    set rel build/[string trim $name -].nes
+    set rel [gk::nes::romName]
     gk::files::writeBytes $rel [gamekit::nes preview $chr {*}[screen]]
     gk::files::write build/chr-map.txt "[join $map \n]\n"
     set note ""
     if {[string length $chr] > 8192} {set note " The CHR data has [string length $chr] bytes; the file keeps the first 8192."}
+    if {[string length $chr] > 4096} {append note " The preview shows only tiles 0 to 255: the rest show as other tiles."}
     return "$rel: [expr {[string length $chr] / 16}] tiles in the CHR ROM, and the preview program: the first screen of the first level, and the first sprite on the pad.$note"
 }
 
@@ -97,9 +96,17 @@ proc gk::nes::screen {} {
             }
         }
     }
+    # With no NES sprite, the metasprite goes below the screen (line 240).
+    set y 240
     foreach rel [gk::files::assets sprite] {
         set d [gk::sprite::load $rel]
         if {[gk::sprite::target $d] ne "nes"} continue
+        if {[dict exists $level objects]} {
+            foreach o [dict get $level objects] {
+                if {[dict get $o kind] eq "spawn"} {set y [expr {min(216, [dict get $o y] * 8)}]; break}
+            }
+        }
+        if {$y == 240} {set y 112}
         set t [dict get $base $rel]
         set f [lindex [gk::sprite::frames $d] 0]
         set cols [expr {[string length [lindex $f 0]] / 8}]

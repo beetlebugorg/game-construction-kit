@@ -46,7 +46,7 @@ The memory of the export:
 - **Build** compiles the game script (`game.tcl`) to `build/NAME.nes` with the board `nes` of ztcl (NROM: 32 KB of PRG ROM and 8 KB of CHR ROM). The build first writes the NES library of the project, `build/nes-lib.tcl`, and puts it before the game script, so the script calls the procs of the levels, the sprites, the tunes, and the sounds. An error names its line in `game.tcl` or in `build/nes-lib.tcl`.
 - **Run** runs the game in the NES simulator of ztcl for 120 frames, and gives the most work of a frame in cycles (a frame has 29,780), the late frames, and the count of the writes to the APU. It keeps the last frame as `build/frame-119.png`.
 - **Export** writes `build/nes-lib.tcl` and `build/chr-map.txt`, the CHR number of each tile and frame.
-- **Play** builds the game and plays the file in the NES machine, Nestopia UE, in the tab: the picture at twice its size, the sound, and the pad on the keys. Click the picture first. The keys are the arrows, X for A, Z for B, Return for Start, and Tab for Select. **Pause** stops the clock of the machine, and **Reset** presses its reset button.
+- **Play** builds the game and plays the file in the NES machine, Nestopia UE, in the tab: the picture at twice its size, the sound, and the pad on the keys. Click the picture first. The keys are the arrows, X for A, Z for B, Return for Start, and Tab for Select. **Pause** stops the clock of the machine, and a second press (**Go on**) runs it again from the same place. **Reset** presses its reset button.
 
 The demo Lantern Keep has a game script: the knight walks the keep with the pad, the walls stop it, and its tune plays.
 

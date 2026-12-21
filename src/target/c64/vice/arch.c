@@ -318,12 +318,13 @@ static int gk_argc;
 static void *gk_main(void *arg)
 {
     (void)arg;
-    if (main_program(gk_argc, gk_argv) != 0) {
-        pthread_mutex_lock(&gk_mu);
-        gk_failed = 1;
-        pthread_cond_broadcast(&gk_cv);
-        pthread_mutex_unlock(&gk_mu);
-    }
+    /* main_program does not return while the machine runs: any return
+       ends the machine, so the waits of gk_wait end too. */
+    (void)main_program(gk_argc, gk_argv);
+    pthread_mutex_lock(&gk_mu);
+    gk_failed = 1;
+    pthread_cond_broadcast(&gk_cv);
+    pthread_mutex_unlock(&gk_mu);
     return NULL;
 }
 
@@ -401,6 +402,9 @@ static const char *gk_romdir(const char *kernal, const char *basic, const char *
         }
         snprintf(sub, sizeof sub, "%s/C64", gk_sysdir);
         if (mkdir(sub, 0700) != 0) {
+            /* The next open makes a new folder. */
+            rmdir(gk_sysdir);
+            gk_sysdir[0] = 0;
             return NULL;
         }
     }
@@ -505,6 +509,16 @@ int gk_c64_frame(int joy)
     return gk_wait(want);
 }
 
+/* The last program file goes away when the process ends. */
+static int gk_tmp_hook;
+
+static void gk_tmp_remove(void)
+{
+    if (gk_tmp[0]) {
+        unlink(gk_tmp);
+    }
+}
+
 /* Loads the bytes of a program file (.prg: the load address, then the
    bytes) at the next frame and runs it. The bytes go to a temp file,
    which the autostart of VICE reads. */
@@ -528,6 +542,10 @@ int gk_c64_load(const uint8_t *data, size_t len)
         return -1;
     }
     fclose(f);
+    if (!gk_tmp_hook) {
+        atexit(gk_tmp_remove);
+        gk_tmp_hook = 1;
+    }
     /* The file of the last load: its autostart is over. */
     if (gk_tmp[0]) {
         unlink(gk_tmp);
