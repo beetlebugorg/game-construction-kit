@@ -4,6 +4,12 @@
 # Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: GPL-3.0-or-later
 
+test sound-value-defaults {
+    # A file with no key reads the default that the synth uses.
+    list [gk::sound::value {chip sid} release] [gk::sound::value {chip sid} gate_ms] \
+        [gk::sound::value {chip apu} constant] [gk::sound::value {chip apu} envelope]
+} {0 200 0 6}
+
 test sound-check-good {
     gk::sound::check [gk::sound::load sounds/jump.sound]
 } {}

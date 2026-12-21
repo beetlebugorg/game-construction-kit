@@ -94,12 +94,13 @@ proc gk::sound::check {d} {
 # The value of a parameter: the file, else the default of the chip.
 proc gk::sound::value {d key} {
     if {[dict exists $d $key]} {return [dict get $d $key]}
-    set def [new [dict get $d chip]]
-    if {[dict exists $def $key]} {return [dict get $def $key]}
-    set defaults {freq_end 0 sweep_ms 0 pw 2048 pw_end -1 attack 0 decay 9 sustain 0 release 0 gate_ms 200
+    set defaults {freq 440 freq_end 0 sweep_ms 0 pw 2048 pw_end -1 attack 0 decay 9 sustain 0 release 0 gate_ms 200
         filter none cutoff 1024 resonance 0 volume 15 vibrato_hz 0 vibrato_cents 0 wave pulse
         duty 2 noise_period 8 noise_short 0 constant 1 envelope 4 loop 0 sweep 0 sweep_period 0
         sweep_negate 0 sweep_shift 0 length_ms 0 duration_ms 400 channel pulse1}
+    if {[dict exists $d chip] && [dict get $d chip] eq "apu"} {
+        set defaults [dict merge $defaults {constant 0 envelope 6}]
+    }
     if {[dict exists $defaults $key]} {return [dict get $defaults $key]}
     return ""
 }
