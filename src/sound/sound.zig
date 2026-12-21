@@ -121,7 +121,34 @@ test "mix" {
     try std.testing.expect(peak > 0 and peak <= 0.5001);
 }
 
-pub const ParseError = error{ UnknownKey, BadValue, BadChip, OddList };
+pub const ParseError = error{ UnknownKey, BadValue, BadChip, OddList, DuplicateKey };
+
+/// The range of a number field: the values of the editor (`sound.tcl`
+/// lists the same ranges for the boxes).
+const Range = struct { key: []const u8, lo: i32, hi: i32 };
+
+const sid_ranges = [_]Range{
+    .{ .key = "freq", .lo = 1, .hi = 3995 },
+    .{ .key = "freq_end", .lo = 0, .hi = 3995 },
+    .{ .key = "sweep_ms", .lo = 0, .hi = 10000 },
+    .{ .key = "pw", .lo = 0, .hi = 4095 },
+    .{ .key = "pw_end", .lo = -1, .hi = 4095 },
+    .{ .key = "gate_ms", .lo = 0, .hi = 10000 },
+    .{ .key = "cutoff", .lo = 0, .hi = 2047 },
+    .{ .key = "vibrato_hz", .lo = 0, .hi = 50 },
+    .{ .key = "vibrato_cents", .lo = 0, .hi = 1200 },
+};
+
+const apu_ranges = [_]Range{
+    .{ .key = "freq", .lo = 1, .hi = 12000 },
+    .{ .key = "length_ms", .lo = 0, .hi = 10000 },
+    .{ .key = "duration_ms", .lo = 1, .hi = 10000 },
+};
+
+fn rangeOf(ranges: []const Range, key: []const u8) ?Range {
+    for (ranges) |r| if (std.mem.eql(u8, r.key, key)) return r;
+    return null;
+}
 
 /// The text of the last error of `parse`.
 pub var parse_error: [128]u8 = undefined;
@@ -132,7 +159,7 @@ fn setError(comptime fmt: []const u8, args: anytype) void {
     parse_error_len = s.len;
 }
 
-fn setField(comptime T: type, p: *T, key: []const u8, val: []const u8) ParseError!void {
+fn setField(comptime T: type, p: *T, key: []const u8, val: []const u8, ranges: []const Range) ParseError!void {
     const info = @typeInfo(T).@"struct";
     inline for (info.field_names, info.field_types) |fname, F| {
         if (std.mem.eql(u8, fname, key)) {
@@ -148,6 +175,10 @@ fn setField(comptime T: type, p: *T, key: []const u8, val: []const u8) ParseErro
                         setError("{s} is out of range: \"{s}\"", .{ key, val });
                         return error.BadValue;
                     }
+                    if (rangeOf(ranges, key)) |r| if (x < @as(f64, @floatFromInt(r.lo)) or x > @as(f64, @floatFromInt(r.hi))) {
+                        setError("{s} must be {d} to {d}: \"{s}\"", .{ key, r.lo, r.hi, val });
+                        return error.BadValue;
+                    };
                     @field(p, fname) = x;
                 },
                 .int => @field(p, fname) = std.fmt.parseInt(F, val, 0) catch {
@@ -192,12 +223,21 @@ pub fn parse(pairs: []const []const u8) ParseError!Sound {
         setError("chip must be sid or apu: \"{s}\"", .{chip});
         return error.BadChip;
     };
+    // A key set twice gives the last value silently, so the file is refused.
+    i = 0;
+    while (i < pairs.len) : (i += 2) {
+        var j: usize = 0;
+        while (j < i) : (j += 2) if (std.mem.eql(u8, pairs[j], pairs[i])) {
+            setError("{s} is set twice", .{pairs[i]});
+            return error.DuplicateKey;
+        };
+    }
     i = 0;
     outer: while (i < pairs.len) : (i += 2) {
         for (text_keys) |k| if (std.mem.eql(u8, pairs[i], k)) continue :outer;
         switch (s) {
-            .sid => |*p| try setField(sid.Params, p, pairs[i], pairs[i + 1]),
-            .apu => |*p| try setField(apu.Params, p, pairs[i], pairs[i + 1]),
+            .sid => |*p| try setField(sid.Params, p, pairs[i], pairs[i + 1], &sid_ranges),
+            .apu => |*p| try setField(apu.Params, p, pairs[i], pairs[i + 1], &apu_ranges),
         }
     }
     return s;
@@ -218,6 +258,21 @@ test "parse errors" {
 test "parse rejects nan and huge numbers" {
     try std.testing.expectError(error.BadValue, parse(&.{ "chip", "sid", "freq", "nan" }));
     try std.testing.expectError(error.BadValue, parse(&.{ "chip", "sid", "gate_ms", "1e300" }));
+}
+
+test "parse rejects values outside the editor ranges" {
+    try std.testing.expectError(error.BadValue, parse(&.{ "chip", "sid", "freq", "-1" }));
+    try std.testing.expectError(error.BadValue, parse(&.{ "chip", "sid", "freq", "0" }));
+    try std.testing.expectError(error.BadValue, parse(&.{ "chip", "sid", "pw", "-1" }));
+    try std.testing.expectError(error.BadValue, parse(&.{ "chip", "sid", "cutoff", "100000" }));
+    try std.testing.expectError(error.BadValue, parse(&.{ "chip", "sid", "gate_ms", "100000" }));
+    try std.testing.expectError(error.BadValue, parse(&.{ "chip", "apu", "freq", "0" }));
+    try std.testing.expectError(error.BadValue, parse(&.{ "chip", "apu", "duration_ms", "0" }));
+    _ = try parse(&.{ "chip", "sid", "pw_end", "-1", "freq_end", "0" });
+}
+
+test "parse rejects a key that is set twice" {
+    try std.testing.expectError(error.DuplicateKey, parse(&.{ "chip", "sid", "attack", "3", "attack", "9" }));
 }
 
 test "parse apu" {
