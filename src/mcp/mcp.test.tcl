@@ -252,5 +252,17 @@ test mcp-voice-fields-dict {
     set e [catch {gk::bridge::call voice [list action set fields "{pitch 2 speed 1.5}"]} m]
     list $e [string match "fields is a dict like*" $m]
 } {1 1}
+# Each tool of the server has a row in the tools table of docs/mcp.md.
+test mcp-docs-table-lists-each-tool {
+    set f [open [file join [file dirname $::gk::test::root] docs mcp.md]]
+    set doc [read $f]
+    close $f
+    set missing {}
+    foreach t [dict get [gk::test::mcp::call 90 tools/list] result tools] {
+        set name [dict get $t name]
+        if {![string match "*| `$name` *" $doc]} {lappend missing $name}
+    }
+    set missing
+} {}
 
 catch {close $gk::test::mcp::ch}

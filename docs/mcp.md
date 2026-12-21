@@ -17,6 +17,8 @@
 | `tune` | `path`, `action` (`make`, `play`, or `export`), `mood`, `chip` | A tune of the Music tab: `make` writes a song for a mood (happy, sad, spooky, fast, or calm) and plays it ([music.md](music.md)). |
 | `avatar` | `action`: `get`, `set`, or `reset`; `fields` for `set` | Bit's own look, when the person asks Bit to change itself ([avatars.md](avatars.md)). |
 | `voice` | `action`: `get`, `set`, or `reset`; `fields` for `set` | Bit's own voice: the base voice, pitch, speed, and character. |
+| `detail` | `level` | The level of your answers: `simple`, `more`, or `expert`. Bit sets it when the person asks for more or less explanation. |
+| `undo` | | Puts back the last change, as the Oops button does. Gives what it did. |
 | `preview` | `text` | Bit says the text in its look and voice now, and gives a PNG of Bit. |
 | `log` | | The messages of the window since the last call. |
 | `eval` | `script` | Runs Tcl in the window. Only for a developer: the window must start with `GAMEKIT_MCP_DEV=1` in its environment. The agent of Bit never has it. |
