@@ -9,7 +9,7 @@ A release is a version, a section of `CHANGELOG.md`, a tag, and a program for ea
    - copies the entries of `changes/` into a section of `CHANGELOG.md` for VERSION, and moves their files to `changes/VERSION/`;
    - writes VERSION into `build.zig.zon` and `src/main.zig`;
    - makes the commit `Release VERSION` and the annotated tag `vVERSION`, both local.
-3. Build the programs: `./dev release VERSION -build all`, or a list such as `-build aarch64-macos,x86_64-linux`. The command makes `dist/VERSION/`, with a folder and an archive for each target, and `SHA256SUMS`. Each archive has the program, `README.md`, `LICENSE`, `licenses/`, and `NOTES.md` (the section of the changelog).
+3. Build the programs: `./dev release VERSION -build all`, or a list such as `-build aarch64-macos,x86_64-linux`. The command makes `dist/VERSION/`, with a folder and an archive for each target, and `SHA256SUMS`. Each archive has the program, `README.md`, `LICENSE`, `licenses/`, `share/gamekit` (the assets), and `NOTES.md` (the section of the changelog).
 4. Test the program of each platform on that platform: the window, the terminal pane, each tab with a demo project, and the MCP tools with an agent program.
 5. With the approval of the owner: push the commit and the tag, and upload the archives to the release of the tag.
 
@@ -23,4 +23,4 @@ A release is a version, a section of `CHANGELOG.md`, a tag, and a program for ea
 
 ## The license of a program
 
-gamekit is GPL-3.0-or-later. Each archive has the license and the notices of the code in the program. The source of a release is the tag. From milestone 2, a program has VICE and Nestopia UE in it, and the archive gives the URL and the hash of their sources, from `build.zig.zon`.
+gamekit is GPL-3.0-or-later. Each archive has the license in `LICENSE` and the notices of the code in the program in `licenses/`. The source of a release is the tag. A program has Nestopia UE, and it has VICE except on Windows. The build options `-Dnestopia=false` and `-Dvice=false` leave each one out. The URL and the hash of each source are in `build.zig.zon`. The archive does not repeat them.
