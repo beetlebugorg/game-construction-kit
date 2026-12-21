@@ -1,0 +1,10 @@
+- **Deleted sound or tune.** A sound or tune file that is deleted or renamed while open closes the editor. A parameter, a note, or a speed change no longer writes the file back.
+- **Broken sound file.** A sound file that the editor cannot read shows a plain message in the info line, and the list still refreshes.
+- **Sound ranges.** A sound value outside the range of its box, such as a frequency of 0 or a gate of 100000 ms, is refused with the range in the message. A key that is set twice is refused.
+- **Sound plot problem.** A value out of range shows the problem on the plots. The file value again clears it.
+- **Play message.** The Sound tab says that Bit cannot play sounds, and what to ask a grown-up to do. The result of Play goes when another sound opens.
+- **Ask Bit.** Asking Bit with an empty box says what to type.
+- **Tune speed.** The speed in the box counts for Play and for the saved tune, without Return.
+- **Grid moves.** Higher and Lower move the grid of the Music tab within the notes, and the grid has a scrollbar for its rows.
+- **Tune with no track.** A tune with no track opens with the problem "the tune has no track" in the info line.
+- **Stop on another tune.** Opening another tune stops the playing tune.
