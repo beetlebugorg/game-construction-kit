@@ -155,7 +155,7 @@ proc gk::talk::request {text} {
     if {![gk::agent::available]} {
         gk::log "agent: claude not found. Searched: $::gk::agent_searched"
         gk::drawer::add error "Bit needs Claude Code, and it was not found. Install Claude Code, run claude once in a terminal to log in, then open gamekit again."
-        speak "I can't think right now. Ask a grown-up to start me with my helper."
+        speak "I can't think right now. Ask a grown-up to help."
         gk::bit::mood sorry
         # The tour goes on: the request is answered, with no answer of Bit.
         gk::firstrun::event request
