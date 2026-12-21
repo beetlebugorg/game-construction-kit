@@ -1,0 +1,1 @@
+- The pages of the MCP tools, the voice settings, the C64 Play action, and the FAQ name what the program does, with tests that keep the pages and the program the same.
