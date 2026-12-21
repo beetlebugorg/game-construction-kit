@@ -1,0 +1,5 @@
+- **Undo groups by checkpoint:** a steady stream of strokes takes one undo step each second, so Oops no longer rolls back a whole burst of painting.
+- **Moved project folder:** a save into a project folder that was moved or deleted is an error. gamekit no longer makes the folder again with the old files.
+- **Target switch:** CLAUDE.md is rewritten when the target of the project changes, as long as the file still has the text of a target.
+- **Agent level edits:** a level change that adds a problem, such as a key with no tile or rows of the wrong width, is not saved. A place needs a kind of thing: enemy, coin, door, or platform.
+- **Agent resize and voice:** a resize with no width or height, and a voice setting that is not a dict, are errors with the form to use.
