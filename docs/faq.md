@@ -6,15 +6,15 @@ Bit needs an agent program that speaks the JSON lines of `claude -p` (`--agent P
 
 ## Is the agent a sandbox?
 
-No. The agent program runs as you. gamekit lets it read and edit files and use the MCP tools of gamekit, with no shell command, and it starts in the project folder; that is a limit of Claude Code, not a sandbox.
+No. The agent program runs as you. gamekit lets it read, search, and edit files and use the MCP tools of gamekit, with no shell command. It starts in the project folder. These limits come from Claude Code and do not make a sandbox.
 
 ## Does my voice leave the computer?
 
-Not by default. The speech model of ztcl runs on the computer, and the voice of Bit is the voice of the system. Only the words of the request go to the agent. The voice services of the internet are off until a grown-up turns them on ([voice.md](voice.md)).
+Not by default. The speech model of ztcl runs on the computer. The voice of Bit comes first from the voice engine of gamekit, then from the voice of the system. Only the words of the request go to the agent. The voice services of the internet are off until a grown-up turns them on ([voice.md](voice.md)).
 
 ## What does gamekit send over the network?
 
-Nothing. The bridge between the MCP server and the window listens only on the loopback address, with a token. The agent program sends your messages and the files that it reads to its own service.
+gamekit sends no data over the network of its own. The bridge between the MCP server and the window listens only on the loopback address, with a token. The agent program sends your messages and the files that it reads to its own service.
 
 ## Does the game run in the window?
 
@@ -24,7 +24,7 @@ Yes. Play in the Game tab runs the game in the C64 machine (VICE x64sc) or the N
 
 You do. The games, sprites, levels, and sounds that you make with gamekit are yours, under the license that you pick.
 
-A new project starts with a copy of the files of a demo game (Comet Garden or Lantern Keep). These starter files are a separate work under CC BY-NC 4.0 ([licenses/game-assets.txt](../licenses/game-assets.txt)): you can change and share them, but not sell them. When you replace them with your own files, the CC BY-NC terms no longer apply to your game. The code of gamekit is GPL-3.0-or-later; it has no effect on what you make with it.
+A new project starts with a copy of the files of a demo game (Comet Garden or Lantern Keep). These starter files are a separate work under CC BY-NC 4.0 ([licenses/game-assets.txt](../licenses/game-assets.txt)): you can change and share them, but not sell them. When you replace them with your own files, the CC BY-NC terms no longer apply to your game. The code of gamekit is GPL-3.0-or-later. It has no effect on what you make with it.
 
 ## Why Tcl dicts and not JSON?
 
