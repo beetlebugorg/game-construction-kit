@@ -137,3 +137,45 @@ test nes-lib-notes {
         list [lsort $gk::nes::notes] [llength [lsearch -all [split $text \n] "puts hi*"]]
     }
 } {{{The level fp is not in the NES game: first person levels play on the C64 only for now.} {The sprite bee is not in the NES game: it is a C64 sprite.}} 0}
+
+# A spawn left of the map is at the edge of the preview, with a note: the
+# export gives the x of the sprite as a byte, so -40 was an error.
+test nes-spawn-outside-preview {
+    gk::test::in [gk::test::project nes] {
+        set d [gk::level::load levels/keep.level]
+        set objs {}
+        foreach o [dict get $d objects] {
+            if {[dict get $o kind] eq "spawn"} {dict set o x -5}
+            lappend objs $o
+        }
+        dict set d objects $objs
+        gk::level::save levels/keep.level $d
+        set r [catch {gk::nes::export} m]
+        list $r [string match "*The spawn of the level keep is outside the preview screen*" $m]
+    }
+} {0 1}
+
+# A NES sprite of 8 x 8 uses its one tile for the metasprite: no tile of
+# the sprite past its own frame.
+test nes-sprite-one-tile {
+    gk::test::in [gk::test::project nes] {
+        foreach rel [gk::files::assets sprite] {file delete [gk::files::abs $rel]}
+        set s [gk::sprite::new nes]
+        dict set s frames [list [lrepeat 8 [string repeat 0 8]]]
+        gk::sprite::save sprites/dot.sprite $s
+        gk::nes::chr
+        set sprite [lindex [gk::nes::screen] 2]
+        llength [lsort -unique $sprite]
+    }
+} 1
+
+# A tile set that starts past tile 255 gives a note: the NES addresses
+# 256 tiles, and the cells of the level would show other tiles.
+test nes-tile-past-256 {
+    gk::test::in [gk::test::project nes] {
+        gk::nes::chr
+        dict set gk::nes::base tilesets/keep.tiles 300
+        gk::nes::screen
+        string match "*uses tiles past 256*" $gk::nes::screenNotes
+    }
+} 1

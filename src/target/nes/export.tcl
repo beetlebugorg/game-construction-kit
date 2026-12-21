@@ -44,6 +44,8 @@ proc gk::nes::export {} {
     set note ""
     if {[string length $chr] > 8192} {set note " The CHR data has [string length $chr] bytes; the file keeps the first 8192."}
     if {[string length $chr] > 4096} {append note " The preview shows only tiles 0 to 255: the rest show as other tiles."}
+    variable screenNotes
+    foreach n $screenNotes {append note " $n"}
     return "$rel: [expr {[string length $chr] / 16}] tiles in the CHR ROM, and the preview program: the first screen of the first level, and the first sprite on the pad.$note"
 }
 
@@ -54,6 +56,8 @@ proc gk::nes::export {} {
 # area of 2 x 2 tiles. Call after chr.
 proc gk::nes::screen {} {
     variable base
+    variable screenNotes {}
+    set far 0
     set names [lrepeat 960 0]
     set palette [lrepeat 32 15]
     set sprite {0 0 0 0}
@@ -77,7 +81,11 @@ proc gk::nes::screen {} {
             for {set cx 0} {$cx < min(32, [dict get $level width])} {incr cx} {
                 foreach layer $layers {
                     set k [gk::level::tileAt $level $layer $cx $cy]
-                    if {$k ne "." && [dict exists $index $k]} {lset names [expr {$cy * 32 + $cx}] [expr {[dict get $index $k] & 255}]}
+                    if {$k ne "." && [dict exists $index $k]} {
+                        set n [dict get $index $k]
+                        if {$n > 255} {set far 1}
+                        lset names [expr {$cy * 32 + $cx}] [expr {$n & 255}]
+                    }
                 }
             }
         }
@@ -88,10 +96,14 @@ proc gk::nes::screen {} {
             incr p
         }
         set attrs [gk::level::attrBytes $level]
+        if {$far} {lappend screenNotes "The level [file rootname [file tail $rel]] uses tiles past 256: the NES name table addresses 256 tiles, so those cells show other tiles."}
         foreach o [dict get $level objects] {
             if {[dict get $o kind] eq "spawn"} {
-                set x [expr {min(240, [dict get $o x] * 8)}]
-                set y [expr {min(216, [dict get $o y] * 8)}]
+                set x [expr {max(0, min(240, [dict get $o x] * 8))}]
+                set y [expr {max(0, min(216, [dict get $o y] * 8))}]
+                if {$x != [dict get $o x] * 8 || $y != [dict get $o y] * 8} {
+                    lappend screenNotes "The spawn of the level [file rootname [file tail $rel]] is outside the preview screen: the preview puts it at the edge."
+                }
                 break
             }
         }
@@ -103,15 +115,24 @@ proc gk::nes::screen {} {
         if {[gk::sprite::target $d] ne "nes"} continue
         if {[dict exists $level objects]} {
             foreach o [dict get $level objects] {
-                if {[dict get $o kind] eq "spawn"} {set y [expr {min(216, [dict get $o y] * 8)}]; break}
+                if {[dict get $o kind] eq "spawn"} {set y [expr {max(0, min(216, [dict get $o y] * 8))}]; break}
             }
         }
         if {$y == 240} {set y 112}
         set t [dict get $base $rel]
         set f [lindex [gk::sprite::frames $d] 0]
-        set cols [expr {[string length [lindex $f 0]] / 8}]
-        set sprite [list $t [expr {$cols > 1 ? $t + 1 : $t}] [expr {$t + $cols}] [expr {$cols > 1 ? $t + $cols + 1 : $t + $cols}]]
-        set sprite [lmap n $sprite {expr {$n & 255}}]
+        # The 2 x 2 tiles of the metasprite are the tiles of the frame,
+        # and a tile outside the frame repeats the nearest one of it.
+        set cols [expr {max(1, [string length [lindex $f 0]] / 8)}]
+        set rows [expr {max(1, [llength $f] / 8)}]
+        set sprite {}
+        set spriteFar 0
+        foreach {r c} {0 0 0 1 1 0 1 1} {
+            set n [expr {$t + min($r, $rows - 1) * $cols + min($c, $cols - 1)}]
+            if {$n > 255} {set spriteFar 1}
+            lappend sprite [expr {$n & 255}]
+        }
+        if {$spriteFar} {lappend screenNotes "The sprite [file rootname [file tail $rel]] is past tile 256: its tiles show other tiles."}
         set pal [lmap n [lrange [dict get $d palette] 0 3] {expr {[gk::sprite::num $n] & 63}}]
         foreach n $pal j {16 17 18 19} {lset palette $j $n}
         break
