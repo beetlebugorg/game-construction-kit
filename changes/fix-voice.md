@@ -1,0 +1,4 @@
+- **Windows speech**: Bit reads a text with curly quotes (such as "it's") on Windows, and a voice name with them, without a PowerShell error.
+- **Speech after an error**: a `say` that fails no longer plays the words of the one before it.
+- **Bad voice file**: a value in `.gamekit/voice.json` that is out of range or not a number goes back to its default, and Bit still speaks.
+- **Settings**: a settings file that fails to save keeps the last settings that saved.
