@@ -53,7 +53,9 @@ test tune-round-trip {
 } {1 140 {Happy song}}
 
 # The mix plays a note of a SID tune at its pitch: the WAV has sound in
-# the time of the note, and none after its release.
+# the time of the note, and none after its release. The default voice of
+# a tune rings for about 230 ms after the gate of one step (125 ms), so
+# sample 2100 at 8000 Hz is silent.
 test tune-wav-quiet-after {
     set d [gk::tune::new sid]
     dict set d steps 8
@@ -63,7 +65,46 @@ test tune-wav-quiet-after {
     binary scan $bytes x44s* s
     set peak0 0
     foreach x [lrange $s 0 400] {set peak0 [expr {max($peak0, abs($x))}]}
-    list [expr {$peak0 > 1000}] [expr {[llength $s] < 8000}]
+    set tail 0
+    foreach x [lrange $s 2100 end] {set tail [expr {max($tail, abs($x))}]}
+    list [expr {$peak0 > 1000}] [expr {$tail < 100}]
+} {1 1}
+
+test tune-check-bad-step {
+    set d [gk::tune::new sid]
+    set t [lindex [dict get $d tracks] 0]
+    dict set t notes {abc C4 1}
+    dict set d tracks [lreplace [dict get $d tracks] 0 0 $t]
+    gk::tune::check $d
+} {{track 1: step abc is outside the tune}}
+
+test tune-check-nested-overlap {
+    set d [gk::tune::new sid]
+    set t [lindex [dict get $d tracks] 0]
+    dict set t notes {0 C4 8 2 C4 1 4 D4 1}
+    dict set d tracks [lreplace [dict get $d tracks] 0 0 $t]
+    gk::tune::check $d
+} {{track 1: two notes at once at step 2} {track 1: two notes at once at step 4}}
+
+test tune-put-zero-len {
+    set d [gk::tune::putNote [gk::tune::new sid] 0 0 C4 4]
+    list [catch {gk::tune::putNote $d 0 2 E4 0}] [dict get [lindex [dict get $d tracks] 0] notes]
+} {1 {0 C4 4}}
+
+test tune-c64-name-newline {
+    set d [gk::tune::new sid]
+    dict set d name "x\nset pwned 1"
+    set text [lindex [gk::tune::exportC64 $d t] 0]
+    expr {[lsearch -regexp [split $text \n] {^set pwned}] < 0}
+} 1
+
+test tune-export-dup-id {
+    set d [gk::tune::new sid]
+    gk::tune::save music/my-song.tune $d
+    gk::tune::save music/my_song.tune $d
+    set rc [catch {gk::tune::export} msg]
+    file delete [gk::files::abs music/my-song.tune] [gk::files::abs music/my_song.tune]
+    list $rc [string match {*have the same name*} $msg]
 } {1 1}
 
 # The export to the C64 runs in the 6502 simulator and starts the

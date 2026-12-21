@@ -141,12 +141,12 @@ proc gk::tune::check {d} {
             continue
         }
         set end -1
-        foreach {s n l} [lsort -stride 3 -integer -index 0 $notes] {
+        foreach {s n l} [lsort -stride 3 -dictionary -index 0 $notes] {
             if {![string is integer -strict $s] || $s < 0 || $s >= $steps} {lappend out "track $k: step $s is outside the tune"; continue}
             if {![string is integer -strict $l] || $l < 1 || $s + $l > $steps} {lappend out "track $k: the note at step $s is too long"}
             if {[catch {number $n} msg]} {lappend out "track $k: $msg"}
             if {$s < $end} {lappend out "track $k: two notes at once at step $s"}
-            if {[string is integer -strict $l]} {set end [expr {$s + $l}]}
+            if {[string is integer -strict $l]} {set end [expr {max($end, $s + $l)}]}
         }
     }
     return $out
@@ -198,6 +198,7 @@ proc gk::tune::duration {d} {
 proc gk::tune::putNote {d track step note {len 1}} {
     number $note
     if {$step < 0 || $step >= [dict get $d steps]} {error "step $step is outside the tune"}
+    if {$len < 1} {error "the length must be 1 or more"}
     set tracks [dict get $d tracks]
     set t [lindex $tracks $track]
     if {$t eq ""} {error "no track [expr {$track + 1}]"}
@@ -304,6 +305,11 @@ proc gk::tune::describe {sel} {
     return $text
 }
 
+# A name in a comment of the export: a line break would end the comment.
+proc gk::tune::oneLine {s} {
+    regsub -all {[\r\n]+} $s { }
+}
+
 # The C64 player of a tune: the table `tune_ID` and the procs
 # `tune_ID_setup` and `tune_ID_play` of the 6502 subset of ztcl::c64.
 # The table has 2 numbers for each step and voice: the frequency in Hz
@@ -329,7 +335,7 @@ proc gk::tune::exportC64 {d id} {
         incr v
     }
     set ms [expr {int(round([stepMs $d]))}]
-    set out "# The tune \"[string map {\n { } \r { }} [dict get $d name]]\", from gamekit: $steps steps of $ms ms.\n"
+    set out "# The tune \"[oneLine [dict get $d name]]\", from gamekit: $steps steps of $ms ms.\n"
     append out "# Call tune_${id}_setup once, then tune_${id}_play.\n"
     append out "set tune_$id {$table}\n"
     append out "proc tune_${id}_setup {} {\n    ztcl::board::sid volume 15\n"
@@ -366,7 +372,7 @@ proc gk::tune::exportC64 {d id} {
 # line for each note. ztcl has no NES board yet (docs/dev/plan.md), so
 # a game cannot play it yet.
 proc gk::tune::exportNes {d} {
-    set out "# The tune \"[string map {\n { } \r { }} [dict get $d name]]\", from gamekit: [dict get $d steps] steps of [format %.1f [stepMs $d]] ms.\n"
+    set out "# The tune \"[oneLine [dict get $d name]]\", from gamekit: [dict get $d steps] steps of [format %.1f [stepMs $d]] ms.\n"
     append out "# channel step length timer (CPU / (16 or 32 * (timer + 1)) Hz)\n"
     foreach t [dict get $d tracks] {
         set ch [expr {[dict exists $t sound channel] ? [dict get $t sound channel] : "pulse1"}]
@@ -384,10 +390,13 @@ proc gk::tune::exportNes {d} {
 proc gk::tune::export {} {
     set c64 "# The tunes of the project, from gamekit.\n"
     set nes ""
+    array set seen {}
     foreach rel [gk::files::assets tune] {
         set d [load $rel]
         set id [string map {- _} [file rootname [file tail $rel]]]
         regsub -all {[^A-Za-z0-9_]} $id _ id
+        if {[info exists seen($id)]} {error "tunes $seen($id) and $rel have the same name in the export"}
+        set seen($id) $rel
         if {[dict get $d chip] eq "sid"} {
             append c64 [lindex [exportC64 $d $id] 0]
         } else {
