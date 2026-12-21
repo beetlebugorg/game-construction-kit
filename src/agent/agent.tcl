@@ -219,7 +219,7 @@ proc gk::agent::ask {text {selection ""}} {
     set busy 1
     set content [ztcl::json array [ztcl::json object type [ztcl::json string text] text [ztcl::json string [message $text $selection $recap]]]]
     set changed {}
-    lappend turns [::list you $text [clock milliseconds]]
+    remember you $text
     set msg [ztcl::json object role [ztcl::json string user] content $content]
     set line [ztcl::json object type [ztcl::json string user] message $msg]
     if {[catch {puts $chan $line; flush $chan} m]} {
@@ -229,10 +229,16 @@ proc gk::agent::ask {text {selection ""}} {
     }
 }
 
+# Keeps the last 8 turns, which is all that the recap reads.
+proc gk::agent::remember {kind text} {
+    variable turns
+    lappend turns [::list $kind $text [clock milliseconds]]
+    set turns [lrange $turns end-7 end]
+}
+
 proc gk::agent::emit {kind text} {
     variable listener
-    variable turns
-    if {$kind ne "tool"} {lappend turns [::list $kind $text [clock milliseconds]]}
+    if {$kind ne "tool"} {remember $kind $text}
     if {$listener ne ""} {uplevel #0 [::list {*}$listener $kind $text]}
 }
 
@@ -246,6 +252,9 @@ proc gk::agent::readable {} {
         catch {close $chan}
         set chan ""
         variable busy
+        variable queue
+        # The queued requests were not sent: the person sees the error for them.
+        set queue {}
         if {$busy} {
             set busy 0
             emit error "the agent program stopped"

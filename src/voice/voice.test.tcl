@@ -69,6 +69,12 @@ test ack-phrases {
     }
 } {{OK, making it longer!} {OK, making your knight jump higher!} {OK, adding a door here!} {Let me look!} {OK, let me try!} {OK, on it!}}
 
+test ack-lead-words {
+    lmap t {"Bit, can you add a door?" "Hey Bit, can you add a door?" "Please, can you make the sky blue"} {
+        gk::ack::phrase $t
+    }
+} {{OK, adding a door!} {OK, adding a door!} {OK, making the sky blue!}}
+
 test talk-words {
     lmap t {Undo "Oops!" "undo that" "stop" "make it blue"} {gk::talk::command $t}
 } {undo undo undo quiet {}}

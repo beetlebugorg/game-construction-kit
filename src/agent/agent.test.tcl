@@ -134,3 +134,34 @@ test access-window {
     destroy $w
     list $z [wm attributes . -zoom] $d
 } {1.5 1 more}
+
+test agent-turns-trim {
+    set ::gk::agent::turns {}
+    for {set i 0} {$i < 20} {incr i} {gk::agent::emit done "answer $i"}
+    set out [list [llength $::gk::agent::turns] [lindex $::gk::agent::turns end 1]]
+    set ::gk::agent::turns {}
+    set out
+} {8 {answer 19}}
+
+test agent-eof-queue {
+    set ::gk::agent::turns {}
+    set ::gk::agent::queue [list "later" ""]
+    set ::gk::agent::busy 1
+    set ::gk::agent::chan [open /dev/null r]
+    gk::agent::readable
+    set out [list [llength $::gk::agent::queue] $::gk::agent::busy $::gk::agent::chan [lindex $::gk::agent::turns end 0]]
+    set ::gk::agent::turns {}
+    set out
+} {0 0 {} error}
+
+test agent-prompt-rules {
+    set repo [file dirname $::gk::test::root]
+    set f [open [file join $repo assets agent system.md] r]
+    set sys [read $f]
+    close $f
+    set f [open [file join $repo tools dev eval.tcl] r]
+    set ev [read $f]
+    close $f
+    list [string match {*emergency number*} $sys] [string match {*Mario*} $sys] \
+        [string match {*talks in terms*} $sys] [string match {*40 : 25*} $ev]
+} {1 1 1 1}

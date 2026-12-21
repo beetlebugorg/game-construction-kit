@@ -30,11 +30,18 @@ proc gk::ack::phrase {text} {
     set q [expr {[string index $t end] eq "?"}]
     regsub -all {[^a-z0-9' ]} $t " " t
     set words [regexp -all -inline {\S+} $t]
-    foreach lead {{please} {can you} {could you} {will you} {would you} {hey bit} {bit}} {
-        set n [llength $lead]
-        if {[lrange $words 0 [expr {$n - 1}]] eq $lead} {
-            set words [lrange $words $n end]
-            set q 0
+    # Each pass strips the leads that match the first words. A pass
+    # repeats until no lead matches, so "Bit, can you" strips both.
+    set again 1
+    while {$again} {
+        set again 0
+        foreach lead {{please} {can you} {could you} {will you} {would you} {hey bit} {bit}} {
+            set n [llength $lead]
+            if {[lrange $words 0 [expr {$n - 1}]] eq $lead} {
+                set words [lrange $words $n end]
+                set q 0
+                set again 1
+            }
         }
     }
     if {[lindex $words end] eq "please"} {set words [lrange $words 0 end-1]}
