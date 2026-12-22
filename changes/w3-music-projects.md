@@ -1,0 +1,1 @@
+- **Same name in the game.** Two sprites, levels, sounds, or tunes whose names differ only in `-` and `_` have the same proc in the game. The export and the build now name the two files, so that you can rename one ([#3](https://github.com/beetlebugorg/game-construction-kit/issues/3)).

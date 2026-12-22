@@ -170,6 +170,7 @@ proc gk::c64::exportText {} {
     foreach rel [gk::files::assets sprite] {
         set d [gk::sprite::load $rel]
         if {[gk::sprite::target $d] ne "c64"} continue
+        gk::files::exportName seen $rel
         set i 0
         set first [expr {($addr & 0x3fff) / 64}]
         foreach f [gk::sprite::frames $d] {
@@ -371,7 +372,12 @@ proc gk::c64::library {{game ""}} {
     foreach part [levels $spriteFrames] {lappend parts [lindex $part 1]}
     gk::tune::export
     lappend parts [gk::files::read build/music-c64.tcl]
-    foreach rel [gk::files::assets sound] {lappend parts [sound $rel]}
+    foreach rel [gk::files::assets sound] {
+        set text [sound $rel]
+        if {$text eq ""} continue
+        gk::files::exportName sounds $rel
+        lappend parts $text
+    }
     set defined [procNames $game]
     set out "# The C64 library of the project, from gamekit. The build puts it before game.tcl.\n"
     foreach part $parts {
@@ -443,6 +449,7 @@ proc gk::c64::levels {{base 0}} {
                 lappend notes "The level $lname is [dict get $d width] x [dict get $d height] tiles: the export has its first screen, 40 x 25 from the top left."
             }
         }
+        gk::files::exportName seen $rel
         lappend out [list $name $text]
     }
     return $out

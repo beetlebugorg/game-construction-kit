@@ -328,3 +328,43 @@ test selection-write-error-logged {
         string match "*cannot write .gamekit/selection.txt*" $::gk::logtext
     }
 } 1
+
+# Two files of a kind whose names differ only in - and _ have the same
+# proc in the game: the export names the two files. Files of another kind,
+# and files that are not in the game of the target, do not clash.
+test export-same-name {
+    set r {}
+    foreach {target lib} {c64 gk::c64::library nes gk::nes::lib} {
+        foreach kind {sprite level sound tune} {
+            # The demo maze has the C64 character set that a level needs.
+            gk::test::in [gk::test::project [expr {"$target $kind" eq "c64 level" ? "maze" : $target}]] {
+                set chip [expr {$target eq "c64" ? "sid" : "apu"}]
+                switch $kind {
+                    sound {gk::sound::save sounds/a.sound [gk::sound::new $chip]}
+                    tune {gk::tune::save music/a.tune [gk::tune::make $chip calm]}
+                    level {
+                        if {$target eq "c64"} {gk::level::save levels/a.level [dict replace [gk::level::new side 10 10] tileset walls]}
+                    }
+                }
+                # The first asset of the kind that is in the game.
+                foreach rel [gk::files::assets $kind] {
+                    set ext [file extension $rel]
+                    set dir [file dirname $rel]
+                    file copy [gk::files::abs $rel] [gk::files::abs $dir/zz-1$ext]
+                    set one [catch $lib]
+                    file copy [gk::files::abs $rel] [gk::files::abs $dir/zz_1$ext]
+                    set two [catch $lib m]
+                    file delete [gk::files::abs $dir/zz-1$ext] [gk::files::abs $dir/zz_1$ext]
+                    if {$one || $two} break
+                }
+                lappend r [list $one $two [string match "$dir/zz-1$ext and $dir/zz_1$ext have the same name in the game (zz_1)*" $m]]
+            }
+        }
+    }
+    gk::test::in [gk::test::project nes] {
+        gk::sprite::save sprites/zz-1.sprite [gk::sprite::new c64multi]
+        file copy [gk::files::abs sprites/zz-1.sprite] [gk::files::abs sprites/zz_1.sprite]
+        lappend r [catch gk::nes::lib]
+    }
+    set r
+} {{0 1 1} {0 1 1} {0 1 1} {0 1 1} {0 1 1} {0 1 1} {0 1 1} {0 1 1} 0}

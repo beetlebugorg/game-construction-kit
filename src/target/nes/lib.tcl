@@ -619,22 +619,33 @@ proc gk::nes::lib {} {
             lappend notes "The level $lname is not in the NES game: first person levels play on the C64 only for now."
             continue
         }
-        set id [ident $rel]
+        set id [gk::files::exportName levels $rel]
         if {[dict get $d kind] eq "side"} {
             append out [side $d $id $chr]
         } else {
             append out [topdown $d $id $chr]
         }
     }
-    dict for {rel s} [dict get $chr sprites] {append out [spriteProc $rel {*}$s]}
+    dict for {rel s} [dict get $chr sprites] {
+        gk::files::exportName sprites $rel
+        append out [spriteProc $rel {*}$s]
+    }
     foreach rel [gk::files::assets tune] {
         set t [tune $rel]
-        if {$t eq ""} {lappend notes "The tune [file rootname [file tail $rel]] is not in the NES game: it is a SID tune of the C64."}
+        if {$t eq ""} {
+            lappend notes "The tune [file rootname [file tail $rel]] is not in the NES game: it is a SID tune of the C64."
+            continue
+        }
+        gk::files::exportName tunes $rel
         append out $t
     }
     foreach rel [gk::files::assets sound] {
         set t [sound $rel]
-        if {$t eq ""} {lappend notes "The sound [file rootname [file tail $rel]] is not in the NES game: it is a SID sound of the C64."}
+        if {$t eq ""} {
+            lappend notes "The sound [file rootname [file tail $rel]] is not in the NES game: it is a SID sound of the C64."
+            continue
+        }
+        gk::files::exportName sounds $rel
         append out $t
     }
     foreach rel [gk::files::assets sprite] {

@@ -107,6 +107,16 @@ test tune-export-dup-id {
     list $rc [string match {*have the same name*} $msg]
 } {1 1}
 
+# An NES tune has no proc in the export for the C64, so its name does not
+# clash with the name of a SID tune.
+test tune-export-other-chip {
+    gk::tune::save music/my-song.tune [gk::tune::new sid]
+    gk::tune::save music/my_song.tune [gk::tune::new apu]
+    set rc [catch {gk::tune::export} msg]
+    file delete [gk::files::abs music/my-song.tune] [gk::files::abs music/my_song.tune]
+    list $rc $msg
+} {0 {build/music-c64.tcl build/music-nes.txt}}
+
 # The export to the C64 runs in the 6502 simulator and starts the
 # notes: the frequency register of A4 (low byte) and the gate of the
 # pulse wave. Each write of the SID is {CYCLE REGISTER VALUE}.

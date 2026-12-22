@@ -133,6 +133,21 @@ proc gk::files::kindOf {rel} {
     return ""
 }
 
+# The name of the asset REL in the procs of an export: the file name,
+# with _ for each character that a proc name cannot have. SEENVAR is a
+# dict of the caller, from each name to its file. Two files of one kind
+# with the same name are an error, because the second proc replaces the
+# first.
+proc gk::files::exportName {seenVar rel} {
+    upvar 1 $seenVar seen
+    regsub -all {[^A-Za-z0-9_]} [file rootname [file tail $rel]] _ id
+    if {[info exists seen] && [dict exists $seen $id]} {
+        error "[dict get $seen $id] and $rel have the same name in the game ($id): rename one of the files"
+    }
+    dict set seen $id $rel
+    return $id
+}
+
 # The relative paths of the assets of a kind, sorted.
 proc gk::files::assets {kind} {
     variable kinds

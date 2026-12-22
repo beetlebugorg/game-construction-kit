@@ -395,17 +395,14 @@ proc gk::tune::exportNes {d} {
 
 # Writes the export of each tune: build/music-c64.tcl and
 # build/music-nes.txt. Gives the files it wrote.
+# Only the SID tunes have procs here, so only their names can clash.
 proc gk::tune::export {} {
     set c64 "# The tunes of the project, from gamekit.\n"
     set nes ""
-    array set seen {}
     foreach rel [gk::files::assets tune] {
         set d [load $rel]
-        set id [string map {- _} [file rootname [file tail $rel]]]
-        regsub -all {[^A-Za-z0-9_]} $id _ id
-        if {[info exists seen($id)]} {error "tunes $seen($id) and $rel have the same name in the export"}
-        set seen($id) $rel
         if {[dict get $d chip] eq "sid"} {
+            set id [gk::files::exportName seen $rel]
             append c64 [lindex [exportC64 $d $id] 0]
         } else {
             append nes [exportNes $d]
