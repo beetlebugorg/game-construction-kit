@@ -9,12 +9,12 @@
 # `gk::level::hit` for the cell, marks it, and shows its text under the
 # canvas, so the person can click a part and name it to the agent with
 # "this". The layer buttons limit the click to one layer. With "Objects"
-# off, a click, a drag, and a shift-click skip the objects. Paint: a click or a drag sets the cell of
-# the layer to the tile of the strip. Fill: a click fills the area of
-# the same tile. Line and Box: a drag from one cell to another. Copy: a
-# drag copies the tiles of a box; Paste: a click puts them with their
-# top left at the cell. The tools change the layer of the layer buttons,
-# or the top layer.
+# off, a click, a drag, and a shift-click skip the objects. Paint: a
+# click or a drag sets the cell of the layer to the tile of the strip.
+# Fill: a click fills the area of the same tile. Line and Box: a drag
+# from one cell to another. Copy: a drag copies the tiles of a box;
+# Paste: a click puts them with their top left at the cell. The tools
+# change the layer of the layer buttons, or the top layer.
 #
 # The black and white squares at the right edge, the bottom edge, and
 # the corner of the map change its size: a drag puts the edge at the
@@ -51,6 +51,7 @@ namespace eval gk::leveled {
     variable resizing ""
     variable note ""
     variable noColors "Only NES levels have color sets. A C64 level takes its colors from the tile set."
+    variable synced {}
     variable colorset 0
     variable cursor {0 0}
 }
@@ -202,13 +203,17 @@ proc gk::leveled::open {rel} {
 # Loads the open level again when its file differs from the last read or
 # write of the window, as after an undo. The watcher does the same on its
 # next poll, and an edit before that poll starts from the file too.
+# `synced` is the path and the stamp of this load: the poll in the middle
+# of a stroke finds the same file, and `reload` then keeps the stroke.
 proc gk::leveled::sync {} {
     variable path
     variable dirty
+    variable synced
     if {$path eq "" || $dirty} return
     set s [gk::files::stamp $path]
     if {[dict exists $::gk::files::stamps $path] && [dict get $::gk::files::stamps $path] eq $s} return
     reload $path
+    set synced [list $path $s]
 }
 
 proc gk::leveled::reload {rel} {
@@ -216,7 +221,10 @@ proc gk::leveled::reload {rel} {
     variable path
     variable d
     set kind [gk::files::kindOf $rel]
+    variable dirty
+    variable synced
     if {$rel eq $path && [file exists [gk::files::abs $rel]]} {
+        if {$dirty && [list $rel [gk::files::stamp $rel]] eq $synced} return
         open $rel
     } elseif {$path ne "" && $kind in {tiles sprite}} {
         open $path
@@ -227,7 +235,7 @@ proc gk::leveled::reload {rel} {
             set path ""
             set d {}
             variable problems {}
-            variable dirty 0
+            set dirty 0
             variable start {}
             $w.main.view.c delete all
         }

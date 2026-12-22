@@ -804,6 +804,8 @@ test level-paint-after-undo {
         set ::gk::leveled::tool paint
         set at [gk::test::cellPixel 3 3]
         gk::leveled::press {*}$at
+        # The poll of the watcher in the middle of the stroke.
+        gk::leveled::reload levels/garden-1.level
         gk::leveled::release {*}$at
         set d [gk::level::load levels/garden-1.level]
         set r [list [expr {[dict get $d objects] eq [dict get $d0 objects]}] [expr {[dict get $d layers] ne [dict get $d0 layers]}]]
