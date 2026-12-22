@@ -18,12 +18,12 @@ test nes-lib {
     gk::test::in [gk::test::project nes] {
         lassign [gk::nes::lib] text map
         set r {}
-        foreach p {nes_wait level_keep_show level_keep_solid sprite_knight_show tune_keep_tick sound_coin_play} {
+        foreach p {nes_wait level_keep_show level_keep_solid level_keep_open level_keep_key sprite_knight_show tune_keep_tick sound_coin_play} {
             lappend r [regexp "proc $p " $text]
         }
         lappend r [regexp {@} $text] [regexp {ztcl::board::data 0x[89A-F]} $text] [llength [lsearch -all $map spr*]] [lindex $map 0]
     }
-} {1 1 1 1 1 1 0 1 2 {bg    1 tilesets/keep.tiles tile F (floor)}}
+} {1 1 1 1 1 1 1 1 0 1 4 {bg    1 tilesets/keep.tiles tile F (floor)}}
 
 # The procs of the tiles in the simulator: a wall, the floor, a door,
 # and the cells outside the map.
@@ -67,6 +67,87 @@ test nes-game-keep {
     }]}
     set r
 } [expr {$::gk::test::nes ? [list build/lantern-keep.nes 40976 limit 1 0 0 1 1 [expr {(int(round(1789773.0 / (16 * 659.2551))) - 1) & 255}] [expr {(int(round(1789773.0 / (16 * 659.2551))) - 1) & 255}]] : "skipped"}]
+
+# The locked door between the 2 screens of Lantern Keep (door 0, at the
+# tiles 31 and 32 of row 16): solid until it opens, then the floor. The
+# open cell shows at once through the update list, and again on each
+# screen after level_keep_show, with no write outside the vblank.
+test nes-door-open {
+    if {!$::gk::test::nes} {set r skipped} else {set r [gk::test::in [gk::test::project nes] {
+        set say "puts \"\[level_keep_doorAt 250 130\] \[level_keep_solid 250 130\] \[level_keep_solid 257 130\] \[level_keep_tile 250 130\]\"\n"
+        set wait "for {set i 0} {\$i < 30} {incr i} {nes_wait}\n"
+        set game "level_keep_show 0\n$say${wait}puts \"\[level_keep_open 0\] \[level_keep_open 0\] \[level_keep_open 9\]\"\n$say$wait"
+        append game "level_keep_show 1\n${wait}level_keep_show 0\nwhile {1} {nes_wait}\n"
+        set r [gk::nes::run 140 0 {25 45 139} $game]
+        set a [gk::files::readBytes build/frame-25.png]
+        set b [gk::files::readBytes build/frame-45.png]
+        set c [gk::files::readBytes build/frame-139.png]
+        list [split [string trim [dict get $r out]] \n] [expr {$a ne $b}] [expr {$b eq $c}] [dict get $r bad_writes] [expr {[dict get $r vblank_max] < 2273}]
+    }]}
+    set r
+} [expr {$::gk::test::nes ? {{{0 1 1 5} {1 0 0} {-1 0 0 1}} 1 1 0 1} : "skipped"}]
+
+# The pad from the first screen of Lantern Keep to the lantern: the key
+# of the first screen, its locked door, the second screen, its key and
+# its locked door, the lantern, and Start for a new game. The pads are
+# {frames buttons ...}. No frame is late.
+test nes-game-whole {
+    if {!$::gk::test::nes} {set r skipped} else {set r [gk::test::in [gk::test::project nes] {
+        set pads {}
+        foreach {n b} {20 0 9 8 156 1 88 4 300 1 24 4 24 8 169 2 88 8 140 1 90 0 2 16 40 0} {lappend pads {*}[lrepeat $n $b]}
+        set text [gk::files::read game.tcl]
+        foreach {line say} {
+            "    set screen \$s\n" {"screen $s"}
+            "    level_keep_open \$door\n" {"door $door"}
+            "    incr keys\n" {"key $i"}
+            "    set won 1\n" {"lantern"}
+        } {
+            if {[string first $line $text] < 0} {error "game.tcl has no line $line"}
+            set text [string map [list $line "${line}puts $say\n"] $text]
+        }
+        set r [gk::nes::run [llength $pads] $pads {} $text]
+        list [split [string trim [dict get $r out]] \n] [dict get $r late] [dict get $r bad_writes]
+    }]}
+    set r
+} [expr {$::gk::test::nes ? {{{screen 0} {key 0} {door 0} {screen 1} {key 1} {door 1} lantern {screen 0}} 0 0} : "skipped"}]
+
+# With no key in the hand the locked door stops the knight on the first
+# screen.
+test nes-game-locked {
+    if {!$::gk::test::nes} {set r skipped} else {set r [gk::test::in [gk::test::project nes] {
+        set pads {}
+        foreach {n b} {20 0 35 1 100 4 160 1} {lappend pads {*}[lrepeat $n $b]}
+        set text [string map [list "    set screen \$s\n" "    set screen \$s\nputs \"screen \$s\"\n"] [gk::files::read game.tcl]]
+        set r [gk::nes::run [llength $pads] $pads {} $text]
+        string trim [dict get $r out]
+    }]}
+    set r
+} [expr {$::gk::test::nes ? "screen 0" : "skipped"}]
+
+# A level whose doors are unlocked and whose keys are gone still builds
+# with the same game.tcl, and a door past the limits gives a note.
+test nes-doors-changed {
+    gk::test::in [gk::test::project nes] {
+        set d [gk::level::load levels/keep.level]
+        dict set d objects {{id 1 kind spawn x 3 y 5} {id 2 kind door x 31 y 16 props {locked no}}}
+        gk::level::save levels/keep.level $d
+        lassign [gk::nes::lib] text
+        set r [list [regexp {proc level_keep_doorAt \{px py\} \{return -1\}} $text] [regexp {set level_keep_keys 0} $text] $gk::nes::notes]
+        if {$::gk::test::nes} {gk::nes::build}
+        dict set d objects {{id 1 kind spawn x 3 y 5} {id 2 kind door x 2 y 2 w 5 h 4 props {locked yes}}}
+        gk::level::save levels/keep.level $d
+        gk::nes::lib
+        lappend r $gk::nes::notes
+    }
+} {1 1 {} {{The door #2 of the level The Keep is not locked in the NES game: it has 20 tiles, and a locked door has at most 16.}}}
+
+# The preview shows the knight: the key and the lantern are types of
+# objects of the level.
+test nes-preview-player {
+    gk::test::in [gk::test::project nes] {
+        gk::nes::playerFirst [gk::level::load levels/keep.level]
+    }
+} {sprites/knight.sprite sprites/key.sprite sprites/lantern.sprite}
 
 # A side level of 128 x 14 tiles: a scroll to the right to pixel 720 (past
 # the 64 columns of the 2 nametables), then to the left to 300, writes

@@ -4,8 +4,9 @@
 # frames of each NES sprite, 16 bytes for each 8 x 8 tile, and whose
 # program is the preview of `gamekit::nes preview`: the first screen
 # (32 x 30 cells) of the first NES level, and the first frame of the
-# first NES sprite as a metasprite of 2 x 2 tiles at the spawn object,
-# which the pad moves. The Game tab plays the file in the NES machine.
+# first NES sprite that is no type of an object of the level (a key, an
+# enemy) as a metasprite of 2 x 2 tiles at the spawn object, which the
+# pad moves. The Game tab plays the file in the NES machine.
 # The export also writes `build/chr-map.txt`, the tile number of each
 # tile and frame.
 #
@@ -47,6 +48,22 @@ proc gk::nes::export {} {
     variable screenNotes
     foreach n $screenNotes {append note " $n"}
     return "$rel: [expr {[string length $chr] / 16}] tiles in the CHR ROM, and the preview program: the first screen of the first level, and the first sprite on the pad.$note"
+}
+
+# The NES sprites of the project: first the ones that are no type of an
+# object of LEVEL, then the others.
+proc gk::nes::playerFirst {level} {
+    set types {}
+    if {[dict exists $level objects]} {
+        foreach o [dict get $level objects] {if {[dict exists $o type]} {lappend types [dict get $o type]}}
+    }
+    set first {}
+    set rest {}
+    foreach rel [gk::files::assets sprite] {
+        if {[gk::sprite::target [gk::sprite::load $rel]] ne "nes"} continue
+        if {[file rootname [file tail $rel]] in $types} {lappend rest $rel} else {lappend first $rel}
+    }
+    return [concat $first $rest]
 }
 
 # The arguments of `gamekit::nes preview` after CHR: the names, the
@@ -110,9 +127,8 @@ proc gk::nes::screen {} {
     }
     # With no NES sprite, the metasprite goes below the screen (line 240).
     set y 240
-    foreach rel [gk::files::assets sprite] {
+    foreach rel [playerFirst $level] {
         set d [gk::sprite::load $rel]
-        if {[gk::sprite::target $d] ne "nes"} continue
         if {[dict exists $level objects]} {
             foreach o [dict get $level objects] {
                 if {[dict get $o kind] eq "spawn"} {set y [expr {max(0, min(216, [dict get $o y] * 8))}]; break}

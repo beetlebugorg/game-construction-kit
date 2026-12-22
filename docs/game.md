@@ -49,7 +49,7 @@ The memory of the export:
 - **Export** writes `build/nes-lib.tcl` and `build/chr-map.txt`, the CHR number of each tile and frame.
 - **Play** builds the game and plays the file in the NES machine, Nestopia UE, in the tab: the picture at twice its size, the sound, and the pad on the keys. Click the picture first. The keys are the arrows, X for A, Z for B, Return for Start, and Tab for Select. **Pause** stops the clock of the machine, and a second press (**Go on**) runs it again from the same place. **Reset** presses its reset button.
 
-The demo Lantern Keep has a game script: the knight walks the keep with the pad, the walls stop it, and its tune plays.
+The demo Lantern Keep has a whole game in its script. The knight walks the keep with the pad, the walls stop it, and its tune plays. The keep has 2 screens of 2 x 2 rooms. A key opens a locked door, and the lantern in the last room ends the game. Start then plays it again. The keys, the locked doors, and the lantern are objects of the level, so a change in the Levels tab changes the game.
 
 The build needs the module `ztcl::nes`. The ztcl inside gamekit does not have it yet: set **GAMEKIT_ZTCL** to the path of a `ztcl` program from 2026-12-20 or later. With no `ztcl::nes`, Build and Run are off, and Export and Play use a preview program in place of the game: the first screen of the first NES level, and the first NES sprite on the pad.
 
@@ -65,6 +65,10 @@ NAME is the name of the file of the asset, with `_` in place of other characters
 | `level_NAME_show X` | A side level: shows the level from pixel X. |
 | `level_NAME_scroll X` | A side level: scrolls to pixel X, and gives the scroll it set. In each frame it writes one column of tiles that comes near the screen, so the scroll goes at most 8 pixels a frame. The level shows from row `level_NAME_top` (in pixels) of the screen. |
 | `level_NAME_tile X Y`, `level_NAME_solid X Y` | The CHR number of the tile at pixel X Y of the level (-1 outside), and 1 when it is solid. A pixel outside the map is solid, except below the map. |
+| `level_NAME_doorAt X Y` | A topdown level: the number of the shut locked door at pixel X Y of the level, else -1. A locked door is a door object with `locked yes`. Its cells are solid while it is shut. A level has at most 15 of them, with at most 16 tiles each. |
+| `level_NAME_open N` | Opens locked door N: its cells get the floor tile, the one that most of the free cells have. It gives 1, or 0 when the door is open already. The door stays open when the screen changes. A write of 0 to the global `level_NAME_opened` shuts all the doors, before `level_NAME_show`. |
+| `level_NAME_keys`, `level_NAME_key N` | The count of the keys (objects with the kind or the type `key`), and a proc that sets `level_NAME_x` and `level_NAME_y` to the pixel of key N. |
+| `level_NAME_goals`, `level_NAME_goal N` | The same for the goals: objects with the kind or the type `goal`. |
 | `level_NAME_things`, `level_NAME_where I FRAME` | The objects of the level and the place of a moving object, as in the C64 export. `level_NAME_spawnx` and `level_NAME_spawny` are the pixel of the spawn. |
 | `sprite_NAME_show SLOT FRAME X Y FLIP` | Shows a frame of the sprite at pixel X Y of the screen, with the hardware sprites from SLOT (0 to 63): one for each 8 x 8 tile of the frame. FLIP 1 turns it to face left. |
 | `sprite_hide SLOT COUNT` | Hides COUNT hardware sprites from SLOT. |

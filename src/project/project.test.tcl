@@ -85,7 +85,7 @@ test nes-export {
         set rom [read $f]
         close $f
         binary scan $rom a4cucu magic prg chr
-        list $magic $prg $chr [string length $rom] [string match "build/lantern-keep.nes: 12 tiles*" $text]
+        list $magic $prg $chr [string length $rom] [string match "build/lantern-keep.nes: 21 tiles*" $text]
     }
 } [list NES\x1a 1 1 24592 1]
 

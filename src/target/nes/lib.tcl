@@ -23,7 +23,9 @@
 #                       for the simulator (port $401D)
 #   nes_pad             the buttons of pad 1: A 128, B 64, Select 32,
 #                       Start 16, Up 8, Down 4, Left 2, Right 1
-#   nes_off, nes_on     the picture off for big writes to the PPU, and on
+#   nes_off, nes_on     the picture off for big writes to the PPU, and on:
+#                       the frames between them are no work of the game
+#                       for the simulator
 #   level_NAME_show     topdown: shows screen S (32 x 30 tiles at most:
 #                       the rooms that fit); side: shows the level from
 #                       pixel PX and sets the scroll
@@ -33,6 +35,8 @@
 #                       pixels a frame). Gives the scroll it set.
 #   level_NAME_tile, level_NAME_solid   the CHR number and the solid flag
 #                       of the tile at a pixel of the level
+#                       (the doors, the keys, and the goals of a level:
+#                       src/target/nes/things.tcl)
 #   sprite_NAME_show    SLOT FRAME X Y FLIP: the tiles of a frame from
 #                       hardware sprite SLOT, at X Y of the screen
 #   sprite_hide         SLOT COUNT
@@ -194,21 +198,35 @@ proc gk::nes::things {d id} {
     }
     set out "set level_${id}_spawnx $x\nset level_${id}_spawny $y\n"
     append out [gk::c64::exportThings $d $id]
+    append out [places $d $id key] [places $d $id goal]
     return $out
 }
 
 # The tile and solid procs of a level: the map MAP has H cells a column.
-proc gk::nes::tileProcs {id w h} {
+# With DOORS 1 (a level with locked doors) an open door has the tile
+# OPEN, and a shut one is solid.
+proc gk::nes::tileProcs {id w h {doors 0} {open 0}} {
     set pw [expr {$w * 8}]
     set ph [expr {$h * 8}]
+    set tile ""
+    set solid ""
+    if {$doors} {
+        set tile "    global level_${id}_opened
+    if {\$level_${id}_opened != 0} {
+        set n \[level_${id}_doorCell \$px \$py\]
+        if {\$n >= 0 && ((\$level_${id}_opened >> \$n) & 1)} {return $open}
+    }
+"
+        set solid "    if {\[level_${id}_doorAt \$px \$py\] >= 0} {return 1}\n"
+    }
     return "proc level_${id}_tile {px py} {
     if {\$px < 0 || \$py < 0 || \$px >= $pw || \$py >= $ph} {return -1}
-    return \[ztcl::board::peek \[expr {@level_${id}_map@ + (\$px / 8) * $h + \$py / 8}\]\]
+$tile    return \[ztcl::board::peek \[expr {@level_${id}_map@ + (\$px / 8) * $h + \$py / 8}\]\]
 }
 proc level_${id}_solid {px py} {
     set t \[level_${id}_tile \$px \$py\]
     if {\$t < 0} {return \[expr {\$py < $ph}\]}
-    return \[ztcl::board::peek \[expr {@nes_solid@ + \$t}\]\]
+$solid    return \[ztcl::board::peek \[expr {@nes_solid@ + \$t}\]\]
 }
 "
 }
@@ -249,6 +267,8 @@ proc gk::nes::topdown {d id chr} {
     }
     block level_${id}_screens $screens
     block level_${id}_pal [palette $d $chr]
+    set doors [lockedDoors $d]
+    set open [openTile $map [dict get $chr solid]]
     set out "# The level \"[string map {\n { } \r { }} [dict get $d name]]\": topdown, $w x $h tiles, $sw x $sh screens of $ww x $wh tiles.\n"
     append out "set level_${id}_ox 0\nset level_${id}_oy 0\n"
     append out "proc level_${id}_show {s} {
@@ -259,7 +279,7 @@ proc gk::nes::topdown {d id chr} {
     set level_${id}_ox \[expr {\$s % $sw * [expr {$ww * 8}]}\]
     set level_${id}_oy \[expr {\$s / $sw * [expr {$wh * 8}]}\]
     ztcl::board::poke 6 0
-    ztcl::board::poke 7 0
+[doorShow $id $doors]    ztcl::board::poke 7 0
     ztcl::board::poke 4 \[expr {\[ztcl::board::peek 4\] & 254}\]
     nes_on
 }
@@ -267,7 +287,8 @@ proc level_${id}_screenAt {px py} {
     return \[expr {\$py / [expr {$wh * 8}] * $sw + \$px / [expr {$ww * 8}]}\]
 }
 "
-    append out [tileProcs $id $w $h]
+    append out [doorProcs $id $doors $ww $wh $open]
+    append out [tileProcs $id $w $h [expr {[llength $doors] > 0}] $open]
     append out [things $d $id]
     return $out
 }
@@ -566,6 +587,7 @@ proc nes_off {} {
     }
     ztcl::board::poke 0x2000 0
     ztcl::board::poke 0x2001 0
+    ztcl::board::poke 0x401D 0
     set x [ztcl::board::peek 0x2002]
 }
 proc nes_on {} {
@@ -580,7 +602,7 @@ proc nes_vram {hi lo src n} {
     for {set i 0} {$i < $n} {incr i} {ztcl::board::poke 0x2007 [ztcl::board::peek [expr {$src + $i}]]}
 }
 proc sprite_hide {slot count} {
-    for {set i 0} {$i < $count} {incr i} {ztcl::board::poke [expr {512 + ($slot + $i) * 4}] 255}
+    ztcl::board::fill [expr {512 + $slot * 4}] [expr {$count * 4}] 255
 }
 }
 }

@@ -230,11 +230,11 @@ test level-nes-areas {
         set bytes [gk::level::attrBytes $d]
         set bad $d
         dict set bad palettes [lreplace $p 1 1 {0x01 0x16 0x27 0x30}]
-        dict set bad attrs [lreplace [dict get $d attrs] 0 0 0123456789abcdef]
+        dict set bad attrs [lreplace [dict get $d attrs] 0 0 [string repeat 0123456789abcdef 2]]
         list $a [llength [lindex $p 0]] [expr {[lindex $p 1 0] eq [lindex $p 0 0]}] [lindex $bytes 0] [lindex $bytes 63] [lindex $bytes 47] \
             [gk::level::check $d] [gk::level::check $bad]
     }
-} {{2 2 0 {16 11}} 4 1 8 0 12 {} {{color set 2: color 0 must be the same in all 4 sets, because the NES has one background color} {attrs row 0: each area is 0 to 3}}}
+} {{2 2 0 {32 11}} 4 1 8 0 12 {} {{color set 2: color 0 must be the same in all 4 sets, because the NES has one background color} {attrs row 0: each area is 0 to 3}}}
 
 test level-nes-resize-areas {
     gk::test::in $gk::test::nesdir {
