@@ -217,7 +217,9 @@ proc gk::tools::check {a} {
     set rel [gk::files::rel [arg $a path]]
     if {![file exists [gk::files::abs $rel]]} {error "no file $rel"}
     if {[catch {problems $rel} probs]} {
-        return [list [list text "$rel: $probs"]]
+        # Most errors of a load start with the path.
+        if {[string first "$rel " $probs] != 0 && [string first "$rel:" $probs] != 0} {set probs "$rel: $probs"}
+        return [list [list text $probs]]
     }
     if {![llength $probs]} {return [list [list text "$rel: no problems"]]}
     return [list [list text "$rel:\n[join $probs \n]"]]
@@ -400,6 +402,12 @@ proc gk::tools::level {a} {
     set rel [gk::files::rel [arg $a path]]
     set d [gk::level::load $rel]
     set f [arg $a args {}]
+    if {[catch {dict size $f}]} {error "args is a dict like: x 5 y 3 key G"}
+    foreach k {x y x1 y1 w h n left top dx dy} {
+        if {[dict exists $f $k] && ![string is integer -strict [dict get $f $k]]} {
+            error "$k is a whole number, not \"[dict get $f $k]\""
+        }
+    }
     set sel [gk::sel::get]
     if {[arg $a action] eq "resize"} {return [resizeLevel $rel $d $f]}
     if {[arg $a action] eq "set"} {return [setThing $rel $d $f $sel]}

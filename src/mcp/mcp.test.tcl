@@ -239,6 +239,24 @@ test mcp-level-refuses-bad-change {
     list $e1 [expr {[gk::files::read $rel] eq $before}] $e2 [string match "*a thing needs a kind*" $m2] $e3 [string match "*kinds are*" $m3]
 } {1 1 1 1 1 1}
 
+# A field that counts cells and is no whole number is an error that names
+# the field, and args that are no dict give the form.
+test mcp-level-args-numbers {
+    set rel [lindex [gk::files::assets level] 0]
+    set before [gk::files::read $rel]
+    set out {}
+    foreach {action args_} {fill {x abc y 1 key G} line {x 1 y 1 x1 q y1 2 key G} fill {x 1 y}} {
+        catch {gk::bridge::call level [list path $rel action $action args $args_]} m
+        lappend out $m
+    }
+    lappend out [expr {[gk::files::read $rel] eq $before}]
+} {{x is a whole number, not "abc"} {x1 is a whole number, not "q"} {args is a dict like: x 5 y 3 key G} 1}
+
+# The path is in the text one time for a file that is no asset.
+test mcp-check-no-asset {
+    lindex [gk::bridge::call check {path game.tcl}] 0 1
+} {game.tcl is no asset: the kinds are .sprite, .tiles, .level, .sound, and .tune}
+
 # A resize with args that have no w or h is an error, not a silent no-op.
 test mcp-resize-args-dict {
     set rel [lindex [gk::files::assets level] 0]

@@ -1,0 +1,4 @@
+- **Bit says what is wrong with a change of its look:** an empty name, an unknown field or mouth shape, and a field with a part missing each give an error with the reason in plain words, and the look stays as it was.
+- **A longer memory after a long session:** the recap that starts a new session has the last 4 requests and their answers. It had 2 or 3 before.
+- **Questions with a polite start:** "Could you tell me why?" gives "Let me look!".
+- **Agent level edits:** a cell or a size that is not a whole number is an error that names the field.
