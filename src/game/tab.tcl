@@ -98,7 +98,9 @@ proc gk::game::run {what} {
     switch $target,$what {
         c64,build {
             lassign [gk::c64::build] rel size
-            return "Built $rel: $size bytes. Load it with LOAD \"[string toupper [file rootname [file tail $rel]]]\",8 and RUN."
+            set text "Built $rel: $size bytes. Load it with LOAD \"[string toupper [file rootname [file tail $rel]]]\",8 and RUN."
+            foreach n $::gk::c64::notes {append text "\n$n"}
+            return $text
         }
         c64,run {
             set r [gk::c64::run]

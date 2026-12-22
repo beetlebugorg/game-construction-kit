@@ -1,1 +1,2 @@
+- **More levels in a C64 game**: a project with several levels, also several first person levels, builds into one C64 game. Each level has its own place in memory, and `level_NAME_show` changes to it. A game with a paste of one sprite or level still gets the others, and Build shows a line for each part that did not fit.
 - **Game tab**: the output pane is read-only, and the help of the keys names the right Shift key for Select.

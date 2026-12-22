@@ -272,10 +272,6 @@ test c64-vice-maze-things {
         gk::test::calibrate
         set dir [gk::test::project maze]
         gk::test::in $dir {
-            # The library of the project would put the Star Maze in the
-            # same addresses ($5000 and $C800) as the room: the test has
-            # the room only.
-            file delete [gk::files::abs levels/maze.level]
             gk::level::save levels/room.level [gk::test::room]
             gk::test::boot "level_room_play\n" 300
             set on [gamekit::machine peek 0xD015]
@@ -311,7 +307,8 @@ test c64-maze-no-things {
 # The parts that are not in the C64 export get a line in plain words: a
 # level of a tile set that is not a character set, a level past the
 # first screen, a first person level past 16 x 16, and the frames past
-# 16. The other levels go in.
+# 16. The star has 14 of the 16 frames here, so the maze has no frame for
+# its coin and is left out, as in the build. The other level goes in.
 test c64-export-notes {
     gk::test::in [gk::test::project maze] {
         set m [gk::level::load levels/maze.level]
@@ -329,7 +326,7 @@ test c64-export-notes {
         set files [gk::c64::export]
         list $files [lsort $gk::c64::notes]
     }
-} {{build/sprites-c64.tcl build/level-maze-c64.tcl build/level-wide-c64.tcl} {{The C64 sprites have room for 16 frames: 6 frames are not in the export.} {The level big is 20 x 15 cells: the C64 first person view takes at most 16 x 16, so it is not in the export.} {The level lost is not in the export: its tile set nothere is not a C64 character set.} {The level wide is 48 x 14 tiles: the export has its first screen, 40 x 25 from the top left.}}}
+} {{build/sprites-c64.tcl build/level-wide-c64.tcl} {{The C64 sprites have room for 16 frames: 6 frames are not in the export.} {The level big is 20 x 15 cells: the C64 first person view takes at most 16 x 16, so it is not in the export.} {The level lost is not in the export: its tile set nothere is not a C64 character set.} {The level maze has no room for the picture of its coin: the C64 has 16 sprite frames in all, so it is not in the export.} {The level wide is 48 x 14 tiles: the export has its first screen, 40 x 25 from the top left.}}}
 
 # The C64 build puts the library of the project before game.tcl: the
 # sprites, the levels, the tunes, and the sound effects, so the game calls
@@ -366,3 +363,113 @@ test c64-sound-proc {
         list [string match "proc sound_beep_play \{\} \{*" $t] [string match "*ztcl::board::sid gate 3 1*" $t]
     }
 } {1 1}
+
+# The ranges of the `ztcl::board::data` lines of TEXT that overlap.
+proc gk::test::overlaps {text} {
+    set ranges {}
+    foreach {all addr bytes} [regexp -all -inline {ztcl::board::data (0x\S+) \{([^\}]*)\}} $text] {
+        lappend ranges [list [expr {$addr + 0}] [expr {$addr + [llength $bytes]}]]
+    }
+    set end 0
+    set out {}
+    foreach r [lsort -integer -index 0 $ranges] {
+        if {[lindex $r 0] < $end} {lappend out $r}
+        set end [expr {max($end, [lindex $r 1])}]
+    }
+    return $out
+}
+
+# A maze project with the room as a second first person level, and two
+# side levels.
+proc gk::test::manyLevels {} {
+    set dir [project maze]
+    in $dir {
+        gk::level::save levels/room.level [gk::test::room]
+        gk::level::save levels/side.level [gk::test::charLevel side]
+        set d [gk::test::charLevel side]
+        gk::level::save levels/side2.level [gk::level::box $d [lindex [gk::level::layerNames $d] 0] 0 3 39 3 A 1]
+    }
+    return $dir
+}
+
+# Levels of one kind in one project share no address (#5): the data lines
+# of the library do not overlap, all the levels are in it, and the
+# tables of the first person levels are in it once. The files of the
+# export have the same text as the library.
+test c64-levels-share-no-address {
+    gk::test::in [gk::test::manyLevels] {
+        set text [lindex [gk::c64::library] 0]
+        set shows [lsort [regexp -all -inline {proc level_\w+_show} $text]]
+        set notes $gk::c64::notes
+        set same 1
+        foreach rel [lsearch -all -inline -not [gk::c64::export] *sprites*] {
+            if {[string first [string trim [gk::files::read $rel]] $text] < 0} {set same 0}
+        }
+        list [gk::test::overlaps $text] $shows $notes $same
+    }
+} {{} {{proc level_maze_show} {proc level_room_show} {proc level_side2_show} {proc level_side_show}} {} 1}
+
+# A level that is alone stays at the addresses of the VIC-II with no copy.
+test c64-level-alone-no-copy {
+    gk::test::in [gk::test::project maze] {
+        set text [lindex [gk::c64::library] 0]
+        list [string match "*ztcl::board::copy*" $text] [string match "*ztcl::board::data 0xC800 *" $text] [gk::test::overlaps $text]
+    }
+} {0 1 {}}
+
+# Two first person levels and two side levels build into one game, and
+# each show draws the same characters and screen as the level alone, also
+# after the other levels: `sum` hashes the screen and the characters.
+test c64-levels-show-in-turn {
+    if {[catch {gk::c64::run 100000 "ztcl::board::data 0xC000 {1 2 3 4}\nputs ok"}]} {
+        set r skipped
+    } else {
+        set sum {
+proc sum {} {
+    set a 0
+    for {set i 0} {$i < 1000} {incr i} {set a [expr {($a * 3 + [ztcl::board::peek [expr {-15360 + $i}]]) & 8191}]}
+    for {set i 0} {$i < 16} {incr i} {set a [expr {($a * 3 + [ztcl::board::peek [expr {-14336 + $i}]]) & 8191}]}
+    puts -nonewline "$a "
+}
+}
+        set r [gk::test::in [gk::test::manyLevels] {
+            set alone {}
+            foreach {name proc} {maze exportMaze room exportMaze side exportLevel side2 exportLevel} {
+                set s "[gk::c64::$proc levels/$name.level]$sum\nlevel_${name}_show\nsum\n"
+                dict set alone $name [string trim [dict get [gk::c64::run 40000000 $s] out]]
+            }
+            set order {maze room side maze side2 room side}
+            set s "$sum\n[join [lmap n $order {string cat level_${n}_show\nsum}] \n]\n"
+            gk::files::write game.tcl $s
+            gk::c64::build
+            set got [string trim [dict get [gk::c64::run 80000000] out]]
+            list [expr {$got eq [lmap n $order {dict get $alone $n}]}] [llength [lsort -unique $got]]
+        }]
+    }
+    set r
+} [expr {[catch {gk::c64::run 100000 "ztcl::board::data 0xC000 {1 2 3 4}\nputs ok"}] ? "skipped" : "1 4"}]
+
+# A game with a paste of one sprite and one level still gets the others,
+# at addresses that are clear of the paste, and a note names the level.
+test c64-library-part-of-paste {
+    gk::test::in [gk::test::manyLevels] {
+        set lib [lindex [gk::c64::library] 0]
+        regexp {# ghost frame 0.*?\nproc sprite_ghost_show.*?\n\}\n} $lib ghost
+        set game "$ghost[gk::c64::exportLevel levels/side.level]\n"
+        lassign [gk::c64::library $game] text
+        list [gk::test::overlaps "$text$game"] [regexp -all {proc sprite_ghost_show} $text] [regexp -all {proc sprite_(key|star)_show} $text] \
+            [lsort [regexp -all -inline {proc level_\w+_show} $text]] [llength $gk::c64::notes] [string match "*copy of the level side,*" $gk::c64::notes]
+    }
+} {{} 0 2 {{proc level_maze_show} {proc level_room_show} {proc level_side2_show}} 1 1}
+
+# A level past the memory of the C64 is left out with a note, and the
+# library still has the others.
+test c64-levels-no-memory {
+    gk::test::in [gk::test::project c64] {
+        set d [gk::test::charLevel side]
+        for {set i 10} {$i < 45} {incr i} {gk::level::save levels/s$i.level $d}
+        set text [lindex [gk::c64::library] 0]
+        set n [regexp -all {proc level_s\d+_show} $text]
+        list [gk::test::overlaps $text] [expr {$n > 20 && $n < 35}] [llength [lsearch -all $gk::c64::notes "The level s* does not fit: the C64 has no memory left for it, so it is not in the export."]] [expr {35 - $n}]
+    }
+} {{} 1 7 7}

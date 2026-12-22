@@ -10,7 +10,8 @@
 # of the screen.
 #
 # The export of a level drawn from a C64 character set writes
-# `build/level-NAME-c64.tcl`: the characters at $C800, the screen codes
+# `build/level-NAME-c64.tcl`, for a level that is alone in the project
+# (memory.tcl has the places of more levels): the characters at $C800, the screen codes
 # of the first screen (40 x 25 cells from the top left) at $C400, and
 # the proc `level_NAME_show`. The proc selects bank 3 ($DD00), the
 # screen and the characters ($D018 = 18: the screen at $0400 of the
@@ -161,32 +162,41 @@ proc gk::c64::run {{max_cycles 2000000} {text ""}} {
 }
 
 # The text of the export of the C64 sprites.
-proc gk::c64::exportText {} {
+# GAME is the text of game.tcl: a sprite whose sprite_NAME_show it defines
+# is left out, and the frames keep clear of its data lines. This starts
+# the memory map of the library (memory.tcl).
+proc gk::c64::exportText {{game ""}} {
     variable notes
-    variable spriteFrames
-    set addr 0xC000
+    variable mem
+    memNew $game
+    set defined [procNames $game]
     set left 0
     set out "# The sprites of the project, from gamekit. Each frame is 64 bytes.\n"
     foreach rel [gk::files::assets sprite] {
         set d [gk::sprite::load $rel]
         if {[gk::sprite::target $d] ne "c64"} continue
+        set name [file rootname [file tail $rel]]
+        if {"sprite_[procId $name]_show" in $defined} continue
         gk::files::exportName seen $rel
-        set i 0
-        set first [expr {($addr & 0x3fff) / 64}]
-        foreach f [gk::sprite::frames $d] {
-            # 16 frames fill $C000 to $C3FF; the screen is at $C400.
-            if {$addr >= 0xC400} {incr left; continue}
-            binary scan [gamekit::sprite encode [dict get $d format] $f] cu* bytes
-            append out "# [file rootname [file tail $rel]] frame $i: pointer [expr {($addr & 0x3fff) / 64}]\n"
-            append out "ztcl::board::data [format 0x%04X $addr] {$bytes}\n"
-            incr addr 64
-            incr i
+        set frames [gk::sprite::frames $d]
+        lassign [memFrames [llength $frames]] first count
+        incr left [expr {[llength $frames] - $count}]
+        if {$count} {dict set mem frames type:$name $first}
+        for {set i 0} {$i < $count} {incr i} {
+            binary scan [gamekit::sprite encode [dict get $d format] [lindex $frames $i]] cu* bytes
+            append out "# $name frame $i: pointer [expr {$first + $i}]\n"
+            append out "ztcl::board::data [format 0x%04X [expr {0xC000 + 64 * ($first + $i)}]] {$bytes}\n"
         }
-        append out [spriteShow $d [file rootname [file tail $rel]] $first]
+        append out [spriteShow $d $name $first]
     }
     if {$left} {lappend notes "The C64 sprites have room for 16 frames: $left frames are not in the export."}
-    set spriteFrames [expr {($addr - 0xC000) / 64}]
     return $out
+}
+
+# NAME of an asset as a part of the name of a proc.
+proc gk::c64::procId {name} {
+    regsub -all {[^A-Za-z0-9_]} $name _ id
+    return $id
 }
 
 # The proc `sprite_ID_show SLOT FRAME X Y` of the sprite D, whose frames
@@ -227,8 +237,11 @@ proc gk::c64::spriteShow {d name first} {
 }
 
 # The text of the export of a level from a character set. Gives an
-# error in plain words when the level has no character set.
-proc gk::c64::exportLevel {rel} {
+# error in plain words when the level has no character set. With STORED,
+# the characters and the screen are in the RAM of the program (memory.tcl),
+# and level_NAME_show copies them to $C800 and $C400, and turns off the
+# sprites of the level before it.
+proc gk::c64::exportLevel {rel {stored 0}} {
     set d [gk::level::load $rel]
     set ts [gk::level::tileset $d]
     if {![gk::sprite::chars $ts]} {error "the level [file rootname [file tail $rel]] has no C64 character set: its tile set needs mode chars"}
@@ -265,10 +278,16 @@ proc gk::c64::exportLevel {rel} {
     }
     while {[llength $colors] < 4} {lappend colors 9}
     lassign [lmap n [dict get $ts palette] {gk::sprite::num $n}] bg mc1 mc2
-    set out "# The level \"[string map {\n { } \r { }} [dict get $d name]]\" from gamekit: [llength [dict get $ts tiles]] characters at \$C800, the screen at \$C400.\n"
+    set screenAt 0xC400
+    set charsAt 0xC800
+    if {$stored} {
+        set charsAt [memTake [llength $charbytes]]
+        set screenAt [memTake 1000]
+    }
+    set out "# The level \"[string map {\n { } \r { }} [dict get $d name]]\" from gamekit: [llength [dict get $ts tiles]] characters at [format {$%04X} $charsAt], the screen at [format {$%04X} $screenAt].\n"
     append out "# Call level_${id}_show to show it.\n"
-    append out "ztcl::board::data 0xC800 {$charbytes}\n"
-    append out "ztcl::board::data 0xC400 {$screen}\n"
+    append out "ztcl::board::data [format 0x%04X $charsAt] {$charbytes}\n"
+    append out "ztcl::board::data [format 0x%04X $screenAt] {$screen}\n"
     append out "set level_${id}_colors {$colors}\n"
     append out "proc level_${id}_show {} {\n"
     append out "    global level_${id}_colors\n"
@@ -276,6 +295,11 @@ proc gk::c64::exportLevel {rel} {
     append out "    ztcl::board::poke 0xD018 18\n"
     append out "    ztcl::board::poke 0xD016 \[expr {\[ztcl::board::peek 0xD016\] | 16}\]\n"
     append out "    ztcl::board::poke 0xD021 $bg\n    ztcl::board::poke 0xD022 $mc1\n    ztcl::board::poke 0xD023 $mc2\n"
+    if {$stored} {
+        foreach reg {0xD015 0xD010 0xD017 0xD01D} {append out "    ztcl::board::poke $reg 0\n"}
+        append out "    ztcl::board::copy 0xC800 [format 0x%04X $charsAt] [llength $charbytes]\n"
+        append out "    ztcl::board::copy 0xC400 [format 0x%04X $screenAt] 1000\n"
+    }
     append out "    for {set i 0} {\$i < 1000} {incr i} {\n"
     append out "        ztcl::board::poke \[expr {-10240 + \$i}\] \[lindex \$level_${id}_colors \[ztcl::board::peek \[expr {-15360 + \$i}\]\]\]\n"
     append out "    }\n}\n"
@@ -338,7 +362,9 @@ proc gk::c64::exportThings {d id} {
 }
 
 # Writes the export files. Gives the files it wrote; `notes` gets a line
-# in plain words for each part that did not go in whole (see levels).
+# in plain words for each part that did not go in whole (see levels). The
+# files have the places of the library of a game.tcl with no data lines
+# and no paste.
 proc gk::c64::export {} {
     variable notes {}
     gk::files::write build/sprites-c64.tcl [exportText]
@@ -364,12 +390,13 @@ proc gk::c64::procNames {text} {
 #
 # A part whose proc is already defined in GAME (the text of game.tcl) is
 # left out, so each proc is defined once. A game written before the
-# library pastes the export lines into game.tcl, and it still builds.
+# library pastes the export lines into game.tcl, and it still builds. Each
+# sprite and each level is a part, so a game with a paste of one of them
+# still gets the others.
 proc gk::c64::library {{game ""}} {
     variable notes {}
-    set parts [list [exportText]]
-    variable spriteFrames
-    foreach part [levels $spriteFrames] {lappend parts [lindex $part 1]}
+    set parts [list [exportText $game]]
+    foreach part [levels $game] {lappend parts [lindex $part 1]}
     gk::tune::export
     lappend parts [gk::files::read build/music-c64.tcl]
     foreach rel [gk::files::assets sound] {
@@ -412,21 +439,36 @@ proc gk::c64::sound {rel} {
     return $out
 }
 
+# 1 when a proc of the export of the level ID is in DEFINED.
+proc gk::c64::levelDefined {id defined} {
+    foreach p {show where color column frame free step play dirty place sprites things} {
+        if {"level_${id}_$p" in $defined} {return 1}
+    }
+    return 0
+}
+
 # The parts of the level exports: a list of {file text}, one for each
-# level that has a C64 character set. The first person levels take the
-# sprite frames from frame BASE, one after another, so no two of them share
-# an address. The files of export are copies that start at frame 0 each:
-# the library (gk::c64::library) gives the frames after the sprites.
-# `notes` gets a line in plain words
-# for each part that did not go in whole: a level with no C64 character
-# set, a first person level that does not fit, the cells of a level past
-# the first screen, and the frames of the sprites past 16.
-proc gk::c64::levels {{base 0}} {
+# level that has a C64 character set and no proc in GAME, the text of
+# game.tcl. The memory map of exportText gives the places. A level that is
+# alone is at the addresses of the VIC-II. With more levels, or with data
+# lines of game.tcl at those addresses, each level is in the RAM of the
+# program and its show copies it (memory.tcl).
+# `notes` gets a line in plain words for each part that did not go in
+# whole: a level with no C64 character set, a level that does not fit, the
+# cells of a level past the first screen, and a level that game.tcl has a
+# paste of, when other levels show in its place.
+proc gk::c64::levels {{game ""}} {
     variable notes
-    variable mazeFrames
-    set out {}
+    variable mem
+    set defined [procNames $game]
+    set found {}
+    set pasted {}
     foreach rel [gk::files::assets level] {
         set lname [file rootname [file tail $rel]]
+        if {[levelDefined [procId $lname] $defined]} {
+            lappend pasted $lname
+            continue
+        }
         if {[catch {gk::level::load $rel} d]} {
             lappend notes "The level $lname did not load: $d"
             continue
@@ -436,21 +478,31 @@ proc gk::c64::levels {{base 0}} {
             lappend notes "The level $lname is not in the export: its tile set $ts is not a C64 character set."
             continue
         }
-        set name build/level-$lname-c64.tcl
-        if {[dict get $d kind] eq "firstperson"} {
-            if {[catch {exportMaze $rel $base} text]} {
-                lappend notes "[string toupper $text 0 0], so it is not in the export."
-                continue
-            }
-            incr base $mazeFrames
-        } else {
-            set text [exportLevel $rel]
-            if {[dict get $d width] > 40 || [dict get $d height] > 25} {
-                lappend notes "The level $lname is [dict get $d width] x [dict get $d height] tiles: the export has its first screen, 40 x 25 from the top left."
-            }
+        lappend found $rel $d
+    }
+    set stored [expr {[llength $found] != 2 || ![memAloneFree [lindex $found 1]]}]
+    set out {}
+    foreach {rel d} $found {
+        set lname [file rootname [file tail $rel]]
+        set maze [expr {[dict get $d kind] eq "firstperson"}]
+        set before $mem
+        if {[catch {[expr {$maze ? "exportMaze" : "exportLevel"}] $rel $stored} text]} {
+            # A level that is left out gives its memory back.
+            set mem $before
+            if {![string match "the level*" $text] && ![string match "the tile set*" $text]} {set text "the level $lname does not fit: $text"}
+            lappend notes "[string toupper $text 0 0], so it is not in the export."
+            continue
+        }
+        if {!$maze && ([dict get $d width] > 40 || [dict get $d height] > 25)} {
+            lappend notes "The level $lname is [dict get $d width] x [dict get $d height] tiles: the export has its first screen, 40 x 25 from the top left."
         }
         gk::files::exportName seen $rel
-        lappend out [list $name $text]
+        lappend out [list build/level-$lname-c64.tcl $text]
+    }
+    if {[llength $out]} {
+        foreach lname $pasted {
+            lappend notes "game.tcl has its own copy of the level $lname, which another level writes over when it shows: take the copy out of game.tcl, and Build puts the level in."
+        }
     }
     return $out
 }

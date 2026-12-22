@@ -12,6 +12,17 @@ The Game tab builds the game of the target and runs it.
 
 The build and the run use the module `ztcl::c64` of the ztcl in gamekit. `ztcl::board::poke` and the other commands of memory need a ztcl from 2026-12-20 or later; the ztcl that ztk pins now rejects them with "not a command of the 6502" until ztk moves its pin.
 
+### The C64 library
+
+The build puts the sprites, the levels, the tunes, and the sound effects of the project before `game.tcl`, so the game calls their procs with no paste. A game shows one level at a time, and `level_NAME_show` changes to another level.
+
+- A level that is alone in the project has the characters at $C800 and the screen at $C400, as above.
+- With more than one level, each level is in the RAM of the program, from $BFFF down to $5000, and `level_NAME_show` copies it to $C800 and $C400 and turns off the sprites of the level before. A second show of a first person level goes on from the place where the player left it. The map of a first person level has its own address, and the levels share one copy of the tables. One first person level has about 11 KB of code and two have about 20 KB: the message of Build says when the code and the levels do not fit.
+- A sprite picture that more than one level shows has one frame. The sprites and the levels have 16 frames in all.
+- When `game.tcl` has a paste of a sprite or a level, the library leaves out that one and still has the others, at addresses that are clear of the `ztcl::board::data` lines of `game.tcl`.
+
+Build shows a line for each part that did not go in. The files of **Export assets** have the same text as the library of a `game.tcl` with no paste and no data lines.
+
 ### The first person view on the C64
 
 The file of a first person level has the map, the tables of the rays, the characters of the tile set, and the objects, with these procs:
@@ -24,7 +35,7 @@ The file of a first person level has the map, the tables of the rays, the charac
 
 The key, the coins, and the enemies are the 8 sprites of the VIC-II, in the order of the level, with the first frame of the sprite of their type, or a shape of their kind when they have no type. The objects after the eighth are left out. A sprite is twice its size when the object is 2 cells away or closer, and it hides behind a closer wall. The map has at most 16 x 16 cells ([research](dev/research/c64-raycast.md)).
 
-The memory of the export:
+The memory of a level that is alone in the project:
 
 | Address | What |
 |---|---|
@@ -47,7 +58,7 @@ The memory of the export:
 - **Build** compiles the game script (`game.tcl`) to `build/NAME.nes` with the board `nes` of ztcl (NROM: 32 KB of PRG ROM and 8 KB of CHR ROM). The build first writes the NES library of the project, `build/nes-lib.tcl`, and puts it before the game script, so the script calls the procs of the levels, the sprites, the tunes, and the sounds. An error names its line in `game.tcl` or in `build/nes-lib.tcl`.
 - **Run** runs the game in the NES simulator of ztcl for 120 frames, and gives the most work of a frame in cycles (a frame has 29,780), the late frames, and the count of the writes to the APU. It keeps the last frame as `build/frame-119.png`.
 - **Export** writes `build/nes-lib.tcl` and `build/chr-map.txt`, the CHR number of each tile and frame.
-- **Play** builds the game and plays the file in the NES machine, Nestopia UE, in the tab: the picture at twice its size, the sound, and the pad on the keys. Click the picture first. The keys are the arrows, X for A, Z for B, Return for Start, and Tab for Select. **Pause** stops the clock of the machine, and a second press (**Go on**) runs it again from the same place. **Reset** presses its reset button.
+- **Play** builds the game and plays the file in the NES machine, Nestopia UE, in the tab: the picture at twice its size, the sound, and the pad on the keys. Click the picture first. The keys are the arrows, X for A, Z for B, Return for Start, and Tab or the right Shift for Select. **Pause** stops the clock of the machine, and a second press (**Go on**) runs it again from the same place. **Reset** presses its reset button.
 
 The demo Lantern Keep has a whole game in its script. The knight walks the keep with the pad, the walls stop it, and its tune plays. The keep has 2 screens of 2 x 2 rooms. A key opens a locked door, and the lantern in the last room ends the game. Start then plays it again. The keys, the locked doors, and the lantern are objects of the level, so a change in the Levels tab changes the game.
 

@@ -82,11 +82,13 @@ proc gk::c64::thingShape {kind} {
 #          the points of a coin
 #   count  the number of objects in list
 #   left   the number of objects past the eighth
-#   frames the number of sprite frames, from frame BASE up
-proc gk::c64::mazeThings {d {base 0}} {
+# A picture that has a frame in the memory map keeps it (memory.tcl).
+# NAME is the name of the level, for the error of a level that has no
+# room for its pictures.
+proc gk::c64::mazeThings {d name} {
+    variable mem
     set doors {}
-    set frames {}
-    set first {}
+    set data ""
     set setup ""
     set list {}
     set n 0
@@ -103,22 +105,22 @@ proc gk::c64::mazeThings {d {base 0}} {
         }
         if {$n == 8} {incr left; continue}
         # The picture: the sprite of the type, else the shape of the kind.
-        set key [expr {[dict exists $o type] ? "type:[dict get $o type]" : "kind:$kind"}]
-        if {![dict exists $first $key]} {
-            set sd ""
-            if {[dict exists $o type] && ![catch {gk::sprite::load sprites/[dict get $o type].sprite} sd0]
-                && [gk::sprite::target $sd0] eq "c64" && ![dict exists $sd0 tiles]} {
-                set sd $sd0
-            }
-            if {$sd eq ""} {
-                set color [dict get {coin 7 key 7 enemy 2} [expr {$kind in {coin key enemy} ? $kind : "enemy"}]]
-                set sd [dict create format c64hires colors [list bg 0 sprite $color] frames [list [thingShape $kind]]]
-            }
-            binary scan [gamekit::sprite encode [dict get $sd format] [lindex [gk::sprite::frames $sd] 0]] cu* bytes
-            dict set first $key [list [expr {$base + [llength $frames]}] $sd]
-            lappend frames $bytes
+        set key kind:$kind
+        if {[dict exists $o type] && ![catch {gk::sprite::load sprites/[dict get $o type].sprite} sd]
+            && [gk::sprite::target $sd] eq "c64" && ![dict exists $sd tiles]} {
+            set key type:[dict get $o type]
+        } else {
+            set color [dict get {coin 7 key 7 enemy 2} [expr {$kind in {coin key enemy} ? $kind : "enemy"}]]
+            set sd [dict create format c64hires colors [list bg 0 sprite $color] frames [list [thingShape $kind]]]
         }
-        lassign [dict get $first $key] frame sd
+        if {![dict exists $mem frames $key]} {
+            lassign [memFrames 1] frame count
+            if {!$count} {error "the level $name has no room for the picture of its $kind: the C64 has 16 sprite frames in all"}
+            dict set mem frames $key $frame
+            binary scan [gamekit::sprite encode [dict get $sd format] [lindex [gk::sprite::frames $sd] 0]] cu* bytes
+            append data [dataLines [expr {0xC000 + 64 * $frame}] $bytes]
+        }
+        set frame [dict get $mem frames $key]
         set c [dict get $sd colors]
         append setup "    ztcl::board::poke [expr {0xC7F8 + $n}] $frame\n"
         append setup "    ztcl::board::poke [expr {0xD027 + $n}] [gk::sprite::num [dict get $c sprite]]\n"
@@ -143,7 +145,12 @@ proc gk::c64::mazeThings {d {base 0}} {
     if {$shared ne ""} {
         append setup "    ztcl::board::poke 0xD025 [lindex $shared 0]\n    ztcl::board::poke 0xD026 [lindex $shared 1]\n"
     }
-    # The tables of the angles.
+    dict create doors $doors data $data setup $setup list $list count $n left $left
+}
+
+# The data lines of the tables of the objects: the angles at ADDR, and the
+# places on the screen 512 bytes after them.
+proc gk::c64::mazeAngles {addr} {
     set atan {}
     for {set b 16} {$b < 32} {incr b} {
         for {set a 0} {$a < 32} {incr a} {
@@ -155,15 +162,7 @@ proc gk::c64::mazeThings {d {base 0}} {
         set x [expr {160 + $rel * 320 / 43.0}]
         lappend xs [expr {$x < -12 || $x > 332 ? 255 : max(0, int(round($x / 2)))}]
     }
-    set data ""
-    set addr [expr {0xC000 + 64 * $base}]
-    foreach f $frames {
-        append data [dataLines $addr $f]
-        incr addr 64
-    }
-    append data [dataLines 0x5400 $atan]
-    append data [dataLines 0x5600 $xs]
-    dict create doors $doors data $data setup $setup list $list count $n left $left frames [llength $frames]
+    return [dataLines $addr $atan][dataLines [expr {$addr + 0x200}] $xs]
 }
 
 # The procs of the objects in the export of maze.tcl, with ID for the
@@ -204,13 +203,13 @@ proc level_ID_place {i} {
             set a [expr {$a << 1}]
             set b [expr {$b << 1}]
         }
-        set th [ztcl::board::peek [expr {21504 + (($b - 16) << 5) + $a}]]
+        set th [ztcl::board::peek [expr {ATAN + (($b - 16) << 5) + $a}]]
     }
     if {$o} {set th [expr {64 - $th}]}
     if {$q & 1} {set th [expr {128 - $th}]}
     if {$q & 2} {set th [expr {256 - $th}]}
     set l_ID_oth($i) [expr {$th & 255}]
-    set l_ID_ot($i) [ztcl::board::peek [expr {24576 + $dist}]]
+    set l_ID_ot($i) [ztcl::board::peek [expr {HEIGHTS + $dist}]]
 }
 # Places the sprites of the objects in the view.
 proc level_ID_sprites {} {
@@ -227,7 +226,7 @@ proc level_ID_sprites {} {
             }
             set rel [expr {($l_ID_oth($i) - $l_ID_pa + 32) & 255}]
             if {$rel < 64} {
-                set x [ztcl::board::peek [expr {22016 + $rel}]]
+                set x [ztcl::board::peek [expr {PLACES + $rel}]]
                 if {$x != 255} {
                     set x [expr {$x << 1}]
                     set c [expr {$x >> 4}]

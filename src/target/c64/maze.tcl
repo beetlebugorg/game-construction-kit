@@ -29,6 +29,12 @@
 #          delta under 128; a larger delta (a ray close to an axis)
 #          multiplies
 #
+# These are the places of a level that is alone in the library. With more
+# than one level, memory.tcl gives each level a map and a copy of its
+# characters in the RAM of the program, and all the levels share one copy
+# of the tables. level_NAME_show then copies the characters to $C800 and
+# the tables of the columns to $CA00.
+#
 # A column keeps the top and the wall of the last frame and writes only
 # the rows between the old top and the new one, the top half and its
 # mirror. The frame calls the column with 2C, so the tables of the
@@ -50,12 +56,15 @@ proc gk::c64::dataLines {addr bytes} {
     return $out
 }
 
-# The text of the export of the first person level REL. Its sprite frames
-# start at frame BASE, after the frames of the other sprites of the
-# library: frame F is at $C000 + 64 * F, and the pointer of the frame is F.
-# `mazeFrames` gets the number of frames of the level.
-proc gk::c64::exportMaze {rel {base 0}} {
-    variable mazeFrames 0
+# The text of the export of the first person level REL. In a library,
+# STORED is 0 for a level that is alone and 1 for one of more levels
+# (memory.tcl). With no STORED the text is for a script with no library:
+# it starts a memory map of its own.
+proc gk::c64::exportMaze {rel {stored ""}} {
+    if {$stored eq ""} {
+        memNew
+        set stored 0
+    }
     set d [gk::level::load $rel]
     set ts [gk::level::tileset $d]
     set name [file rootname [file tail $rel]]
@@ -112,11 +121,18 @@ proc gk::c64::exportMaze {rel {base 0}} {
             lappend map $code
         }
     }
-    set things [mazeThings $d $base]
-    if {$base + [dict get $things frames] > 16} {
-        error "the level $name needs [dict get $things frames] sprite frames after frame $base: the C64 has 16 frames at \$C000 in all"
+    set things [mazeThings $d $name]
+    if {$stored} {
+        set at [memTables]
+        dict set at map [memTake 256]
+        set charsAt [memTake [llength $chars]]
+    } else {
+        set at [dict replace [memAlone] new 1]
+        set charsAt 0xC800
     }
-    set mazeFrames [dict get $things frames]
+    set rays [dict get $at rays]
+    set heights [dict get $at heights]
+    set columns [dict get $at columns]
     foreach {x y code} [dict get $things doors] {
         if {$x < 16 && $y < 16} {lset map [expr {$y * 16 + $x}] $code}
     }
@@ -144,7 +160,7 @@ proc gk::c64::exportMaze {rel {base 0}} {
     set band {}
     for {set c 0} {$c < 20} {incr c} {
         lappend coff [expr {int(round(($c - 9.5) * 43 / 20.0)) & 255}]
-        lappend band [expr {0x60 + min(7, int(abs($c - 9.5) / 1.25))}]
+        lappend band [expr {($heights >> 8) + min(7, int(abs($c - 9.5) / 1.25))}]
     }
     set bands {}
     for {set b 0} {$b < 8} {incr b} {
@@ -176,17 +192,19 @@ proc gk::c64::exportMaze {rel {base 0}} {
     set out "# The first person level \"[string map {\n { } \r { }} [dict get $d name]]\" from gamekit for the C64: a raycaster\n"
     append out "# in character mode, 20 columns of 2 characters. Call level_${id}_play, or\n"
     append out "# level_${id}_show once and then level_${id}_step and level_${id}_frame in a loop.\n"
-    append out "# It uses \$5000 to \$56FF, \$6000 to \$67FF, \$8000 to \$887F, and \$C000 to \$CFFF.\n"
+    if {$stored} {
+        append out "# Its map is at [format {$%04X} [dict get $at map]], and level_${id}_show copies its characters to \$C800.\n"
+    } else {
+        append out "# It uses \$5000 to \$56FF, \$6000 to \$67FF, \$8000 to \$887F, and \$C000 to \$CFFF.\n"
+    }
     append out "# The objects are sprites: level_${id}_key is 1 after the key, and\n"
     append out "# level_${id}_score has the points of the coins.\n"
     if {[dict get $things left]} {
         append out "# [dict get $things left] objects are left out: the VIC-II has 8 sprites.\n"
     }
-    append out [dataLines 0x5000 $map]
-    append out [dataLines 0x5100 $sg]
-    append out [dataLines 0x5200 [concat $mx $my]]
+    append out [dataLines [dict get $at map] $map]
     append out [dict get $things data]
-    append out [dataLines 0xC800 $chars]
+    append out [dataLines $charsAt $chars]
     # The tables of the columns, 2 bytes for each column, so the column
     # 2C reads them at 2C with no shift: the angle, the address of its
     # table of heights, and the rows times 40 for each 8 pixels.
@@ -198,12 +216,23 @@ proc gk::c64::exportMaze {rel {base 0}} {
     }
     set rows40 {}
     for {set r 0} {$r < 13} {incr r} {lappend rows40 [expr {$r * 40 & 255}] [expr {$r * 40 >> 8}]}
-    append out [dataLines 0xCA00 [concat $ctab $htab]]
-    append out [dataLines 0xCAA0 $rows40]
-    append out [dataLines 0xCB00 [concat $dXl $dXh]]
-    append out [dataLines 0xCD00 [concat $dYl $dYh]]
-    append out [dataLines 0x6000 $bands]
-    append out [dataLines 0x8000 $prod]
+    if {[dict get $at new]} {
+        append out [dataLines $rays $sg]
+        append out [dataLines [expr {$rays + 0x100}] [concat $mx $my]]
+        append out [mazeAngles [expr {$rays + 0x300}]]
+        append out [dataLines $columns [concat $ctab $htab]]
+        append out [dataLines [expr {$columns + 0xA0}] $rows40]
+        append out [dataLines [expr {$columns + 0x100}] [concat $dXl $dXh]]
+        append out [dataLines [expr {$columns + 0x300}] [concat $dYl $dYh]]
+        append out [dataLines $heights $bands]
+        append out [dataLines [dict get $at products] $prod]
+    }
+    set copy ""
+    if {$stored} {
+        append copy "    ztcl::board::copy 0xC800 [format 0x%04X $charsAt] [llength $chars]\n"
+        append copy "    ztcl::board::copy 0xCA00 [format 0x%04X $columns] 1280\n"
+        append copy "    ztcl::board::poke 0xD010 0\n    ztcl::board::poke 0xD017 0\n    ztcl::board::poke 0xD01D 0\n"
+    }
     set body {
 set l_ID_px PX
 set l_ID_py PY
@@ -245,7 +274,7 @@ proc level_ID_color {w} {
 proc level_ID_column {c} {
     global l_ID_pa l_ID_fx l_ID_fy l_ID_gx l_ID_gy l_ID_pc l_ID_f l_ID_g
     set a [expr {($l_ID_pa + [ztcl::board::peek [expr {-13824 + $c}]]) & 255}]
-    set s [ztcl::board::peek [expr {20736 + $a}]]
+    set s [ztcl::board::peek [expr {RAYS + $a}]]
     set dx [ztcl::board::peek [expr {-13568 + $a}]]
     set hi [ztcl::board::peek [expr {-13312 + $a}]]
     if {$hi} {set dx [expr {$dx + $hi * 256}]}
@@ -337,11 +366,11 @@ proc level_ID_frame {} {
     set g [expr {$l_ID_py & 15}]
     set l_ID_f $f
     set l_ID_g $g
-    set l_ID_gx [expr {-32767 - 1 + (16 - $f) * 128}]
-    set l_ID_gy [expr {-32767 - 1 + (16 - $g) * 128}]
-    set l_ID_fx [expr {-32767 - 1 + $f * 128}]
-    set l_ID_fy [expr {-32767 - 1 + $g * 128}]
-    set l_ID_pc [expr {20480 + ($l_ID_py >> 4) * 16 + ($l_ID_px >> 4)}]
+    set l_ID_gx [expr {PRODUCTS + (16 - $f) * 128}]
+    set l_ID_gy [expr {PRODUCTS + (16 - $g) * 128}]
+    set l_ID_fx [expr {PRODUCTS + $f * 128}]
+    set l_ID_fy [expr {PRODUCTS + $g * 128}]
+    set l_ID_pc [expr {MAP + ($l_ID_py >> 4) * 16 + ($l_ID_px >> 4)}]
     for {set c 0} {$c < 40} {incr c 2} {level_ID_column $c}
     level_ID_sprites
 }
@@ -355,7 +384,7 @@ proc level_ID_show {} {
     ztcl::board::poke 0xD021 BG
     ztcl::board::poke 0xD022 MC1
     ztcl::board::poke 0xD023 MC2
-    ztcl::board::fill 0xCA50 80 0
+COPY    ztcl::board::fill 0xCA50 80 0
     ztcl::board::poke 0xD015 0
 SETUP    for {set i 0} {$i < $l_ID_n} {incr i} {
         set b [expr {$i * 7}]
@@ -380,7 +409,7 @@ SETUP    for {set i 0} {$i < $l_ID_n} {incr i} {
 proc level_ID_free {x y} {
     global l_ID_key
     if {$x < 0 || $y < 0 || $x > 255 || $y > 255} {return 0}
-    set a [expr {20480 + ($y >> 4) * 16 + ($x >> 4)}]
+    set a [expr {MAP + ($y >> 4) * 16 + ($x >> 4)}]
     set w [ztcl::board::peek $a]
     if {$w == 0} {return 1}
     if {$w == 30 || ($w == 31 && $l_ID_key)} {
@@ -401,8 +430,8 @@ proc level_ID_step {} {
     if {!($j & 1)} {set dir 1}
     if {!($j & 2)} {set dir -1}
     if {$dir != 0} {
-        set ddx [expr {([ztcl::board::peek [expr {20992 + $l_ID_pa}]] - 8) * $dir}]
-        set ddy [expr {([ztcl::board::peek [expr {21248 + $l_ID_pa}]] - 8) * $dir}]
+        set ddx [expr {([ztcl::board::peek [expr {STEPX + $l_ID_pa}]] - 8) * $dir}]
+        set ddy [expr {([ztcl::board::peek [expr {STEPY + $l_ID_pa}]] - 8) * $dir}]
         set walked 0
         if {[level_ID_free [expr {$l_ID_px + $ddx * 3}] $l_ID_py]} {incr l_ID_px $ddx; set walked 1}
         if {[level_ID_free $l_ID_px [expr {$l_ID_py + $ddy * 3}]]} {incr l_ID_py $ddy; set walked 1}
@@ -430,7 +459,9 @@ proc level_ID_play {} {
 }
     append body [mazeThingsProcs]
     set n [dict get $things count]
-    append out [string map [list ID $id PX [expr {$sx * 16 + 8}] PY [expr {$sy * 16 + 8}] \
+    append out [string map [list MAP [memInt [dict get $at map]] RAYS [memInt $rays] PRODUCTS [memInt [dict get $at products]] \
+        STEPX [memInt [expr {$rays + 0x100}]] STEPY [memInt [expr {$rays + 0x200}]] ATAN [memInt [expr {$rays + 0x300}]] \
+        PLACES [memInt [expr {$rays + 0x500}]] HEIGHTS [memInt $heights] COPY $copy ID $id PX [expr {$sx * 16 + 8}] PY [expr {$sy * 16 + 8}] \
         SX [expr {$sx * 16 + 8}] SY [expr {$sy * 16 + 8}] PA $pa \
         BG $bg MC1 $mc1 MC2 $mc2 WALLCOLORS $wallColors COUNT $n SIZE [expr {max(1, $n)}] \
         OBJS [expr {$n ? [dict get $things list] : {0 0 0 0 0 0 0}}] SETUP [dict get $things setup]] $body]
