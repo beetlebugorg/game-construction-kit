@@ -1,0 +1,1 @@
+- **Sound plots.** A click on a plot shows the level or the frequency at that point in the line below the plots.

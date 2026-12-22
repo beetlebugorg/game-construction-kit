@@ -165,6 +165,8 @@ proc gk::sound::describe {sel} {
     set text "[dict get $sel plot] plot"
     if {[dict exists $sel phase]} {append text ", [dict get $sel phase] phase"}
     if {[dict exists $sel time_ms]} {append text " at [dict get $sel time_ms] ms"}
+    if {[dict exists $sel level]} {append text ", level [format %.0f [expr {100.0 * [dict get $sel level]}]]%"}
+    if {[dict exists $sel hz]} {append text "[expr {[dict exists $sel time_ms] ? {, } : { at }}][dict get $sel hz] Hz"}
     if {[dict exists $sel param]} {append text ", parameter [dict get $sel param] = [dict get $sel value]"}
     if {[dict exists $sel meaning]} {append text " ([dict get $sel meaning], range [join [dict get $sel range] { to }])"}
     return $text

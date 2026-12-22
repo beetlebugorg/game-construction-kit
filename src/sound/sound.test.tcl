@@ -167,3 +167,11 @@ test sounded-range-plot-problem {
     gk::sounded::setParam gate_ms
     list $shown $gk::sounded::problems
 } {1 {}}
+
+# The info line of a plot click gives the level and the frequency at the
+# point.
+test sound-describe-level-hz {
+    list [gk::sound::describe {plot envelope phase attack time_ms 1 level 0.75 param attack value 0}] \
+        [gk::sound::describe {plot pitch time_ms 41 hz 435.3 param freq value 300}] \
+        [gk::sound::describe {plot filter hz 632 param cutoff value 1024}]
+} {{envelope plot, attack phase at 1 ms, level 75%, parameter attack = 0} {pitch plot at 41 ms, 435.3 Hz, parameter freq = 300} {filter plot at 632 Hz, parameter cutoff = 1024}}
