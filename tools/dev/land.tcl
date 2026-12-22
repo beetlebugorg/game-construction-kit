@@ -101,7 +101,7 @@ proc dev::land::locked {ref} {
             return 1
         }
         if {$has_main} {
-            if {[catch {dev::git rebase -q origin/main} msg]} {
+            if {[catch {dev::git rebase -q --force-rebase origin/main} msg]} {
                 catch {dev::git rebase --abort}
                 dev::say "land $ref: the rebase on origin/main failed:\n$msg"
                 return 1
