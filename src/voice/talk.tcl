@@ -2,17 +2,30 @@
 #
 # A press of the space bar or of Bit starts a listen at once, and Bit
 # shows it in the same event (the bar: under 100 ms). A tap listens
-# until the child stops talking (the endpoint of the STT backend), and a
-# hold listens until the release. With no STT backend, a press opens the
-# box to type a line instead; Return in the window opens it too.
+# until the child is done (the endpoint of the STT backend, by the words
+# so far), or until a second tap. A hold listens until the release. The
+# words show in the bubble while the child talks. With no STT backend, a
+# press opens the box to type a line instead; Return in the window opens
+# it too.
 #
-# The final text goes to `request`: the words "undo" and "oops" undo at
-# once, "stop" stops the agent, "be quiet" stops the voice, and the rest
-# goes to the agent with the selection. Bit says a short "OK, making it
-# longer!" (gk::ack) at once while the agent works, then the answer of
-# the agent. Bit says no error code: a turn that fails says "Oops, that
-# did not work. Try again?", and the error goes to the log. An auth
-# failure says that a grown-up needs to log in.
+# A press while Bit talks stops the voice of Bit at once, with the words
+# that wait, and the game is silent while the child talks. An answer of
+# the agent that comes in a listen waits: Bit says it after a listen
+# with no request, and a new request drops its sound (the drawer keeps
+# its text).
+#
+# The final text goes to `request`. A short command (gk::command: undo,
+# stop, be quiet, play, pause, a tab) runs here with no agent, and the
+# rest goes to the agent with the selection. Bit says a short "OK,
+# making it longer!" (gk::ack) at once while the agent works. The sound
+# of these words is made while the child still talks (`foresee`). The
+# answer of the agent starts at its first whole sentence, while the rest
+# comes. Bit says no error code: a turn that fails says "Oops, that did
+# not work. Try again?", and the error goes to the log. An auth failure
+# says that a grown-up needs to log in.
+#
+# A listen with no words does nothing: Bit says that it did not hear,
+# and how to try again.
 #
 # A listen keeps its pose: the events of the agent and the speech do not
 # change the mood while the child talks (gk::talk::mood).
@@ -30,11 +43,18 @@ namespace eval gk::talk {
     variable timeout ""
     variable marks {}
     variable typing ""
-    variable words {
-        undo {undo oops {oops undo} {undo that} {undo it} {go back}}
-        halt {stop {stop it} {stop that}}
-        quiet {{be quiet} quiet shh hush {stop talking}}
-    }
+    # 1 while the space bar or the button is down.
+    variable down 0
+    # The words of Bit that wait for the end of a listen, and the count
+    # of the listens with no words, one after the other.
+    variable later ""
+    variable missed 0
+    # The sentences of the answer in progress that Bit said already.
+    variable said {}
+    # 1 when the last press stopped the voice of Bit.
+    variable hushed 0
+    # The game was silent for a listen.
+    variable ducked 0
 }
 
 proc gk::talk::mark {name} {
@@ -42,14 +62,22 @@ proc gk::talk::mark {name} {
     dict set marks $name [clock milliseconds]
 }
 
-# The start of a press: the space bar or a click on Bit.
+# The start of a press: the space bar or a click on Bit. The repeats of
+# a key that is down do nothing. A second tap ends the listen; a double
+# click is one tap.
 proc gk::talk::press {} {
     variable listening
     variable pressed
     variable timeout
-    if {$listening} return
+    variable down
+    if {$listening} {
+        if {!$down && [clock milliseconds] - $pressed > 600} finish
+        return
+    }
+    set down 1
     mark press
     set pressed [clock milliseconds]
+    variable hushed [expr {[gk::bit::state] eq "speaking"}]
     catch {gk::voice::call tts stop}
     if {[gk::voice::pick stt] eq ""} {
         gk::bit::mood idle
@@ -61,15 +89,20 @@ proc gk::talk::press {} {
     gk::bit::mood listening
     mark listening
     gk::bit::say "I'm listening..." heard
+    duck 1
     if {[catch {gk::voice::call stt start gk::talk::heard} m]} {
         set listening 0
+        duck 0
         gk::log "voice: $m"
         gk::bit::mood sorry
         gk::bit::say "I can't hear right now. You can type instead: press Return."
         return
     }
+    # While the press lasts, a silence does not end the listen.
+    catch {gk::voice::call stt keep 1}
+    # The backend ends a listen itself. This is for one that does not.
     after cancel $timeout
-    set timeout [after 10000 gk::talk::release force]
+    set timeout [after 32000 gk::talk::release force]
 }
 
 # The end of a press. A short press (a tap) keeps the listen until the
@@ -78,13 +111,41 @@ proc gk::talk::release {{how ""}} {
     variable listening
     variable pressed
     variable hold
-    variable timeout
+    variable down 0
     if {!$listening} return
-    if {$how ne "force" && [clock milliseconds] - $pressed < $hold} return
-    after cancel $timeout
-    catch {gk::voice::call stt stop}
+    if {$how ne "force" && [clock milliseconds] - $pressed < $hold} {
+        catch {gk::voice::call stt keep 0}
+        return
+    }
+    finish
     # A forced release ends the listen even when the backend sends no final text.
-    if {$how eq "force"} {set listening 0}
+    if {$how eq "force"} {
+        set listening 0
+        duck 0
+    }
+}
+
+# Asks the backend for its final text now.
+proc gk::talk::finish {} {
+    variable timeout
+    after cancel $timeout
+    # A backend that gives no final text in 15 s ends the listen too.
+    set timeout [after 15000 {if {$::gk::talk::listening} {gk::talk::heard final ""}}]
+    catch {gk::voice::call stt stop}
+}
+
+# The sound of the game is off while the child talks, so the microphone
+# hears the child.
+proc gk::talk::duck {on} {
+    variable ducked
+    if {$on} {
+        if {!$::gk::play::running || !$::gk::play::sound || $::gk::headless} return
+        set ducked 1
+        catch {gamekit::machine sound off}
+    } elseif {$ducked} {
+        set ducked 0
+        if {$::gk::play::running && $::gk::play::sound} {catch {gamekit::machine sound on}}
+    }
 }
 
 # Bit's mood, unless a listen has the pose: the agent and the speech do
@@ -98,23 +159,43 @@ proc gk::talk::mood {m} {
 proc gk::talk::heard {kind text} {
     variable listening
     variable timeout
+    variable missed
+    variable later
+    # A text that comes after the end of its listen is dropped.
+    if {!$listening} return
     switch $kind {
         partial {
-            if {$text ne ""} {gk::bit::say $text heard}
+            if {$text ne ""} {
+                gk::bit::say $text heard
+                foresee $text
+            }
         }
         final {
             set listening 0
+            duck 0
             after cancel $timeout
             mark final
             if {$text eq ""} {
                 gk::bit::mood idle
-                gk::bit::say "I didn't hear anything. Hold the space bar and talk to me!"
+                if {$later ne ""} {
+                    set t $later
+                    set later ""
+                    speak $t
+                    return
+                }
+                incr missed
+                speak [missed $missed]
                 return
             }
+            set missed 0
+            set later ""
+            catch {set text [gk::names::fix $text]}
             request $text
         }
         error {
             set listening 0
+            duck 0
+            after cancel $timeout
             gk::log "voice: $text"
             gk::bit::mood sorry
             gk::bit::say "I can't hear right now. You can type instead: press Return."
@@ -122,36 +203,34 @@ proc gk::talk::heard {kind text} {
     }
 }
 
-# Which list of `words` TEXT is: undo, quiet, or "".
+# What Bit says when no words came: the first time to say it again, then
+# what helps.
+proc gk::talk::missed {n} {
+    if {$n <= 1} {return "I didn't hear that. Tell me again?"}
+    if {$n == 2} {return "I still can't hear you. Hold the space bar, and talk close to me."}
+    return "I can't hear you. Is the microphone on? You can type too: press Return."
+}
+
+# Makes the sound of the first words of Bit before the child is done, so
+# they start at once after the final text. A text that cannot be the end
+# of a request, and a command, need no sound yet.
+proc gk::talk::foresee {text} {
+    if {[command $text] ne "" || [gk::voice::setting mute]} return
+    if {[gk::endpoint::kind $text] in {open short}} return
+    catch {gk::voice::call tts prepare [gk::ack::phrase $text]}
+}
+
+# The short command of TEXT, or "" (gk::command).
 proc gk::talk::command {text} {
-    variable words
-    set t [string trim [regsub -all {[^a-z ]} [string tolower $text] ""]]
-    dict for {name list} $words {
-        if {$t in $list} {return $name}
-    }
-    return ""
+    return [gk::command::of $text]
 }
 
 proc gk::talk::request {text} {
+    variable said {}
     gk::log "you: $text"
     gk::drawer::add you $text
     if {[gk::firstrun::heard $text]} return
-    switch [command $text] {
-        undo {
-            oops
-            return
-        }
-        halt {
-            halt
-            return
-        }
-        quiet {
-            catch {gk::voice::call tts stop}
-            gk::bit::mood idle
-            gk::bit::say "OK, I'm quiet."
-            return
-        }
-    }
+    if {[local [command $text]]} return
     if {![gk::agent::available]} {
         gk::log "agent: claude not found. Searched: $::gk::agent_searched"
         gk::drawer::add error "Bit needs Claude Code, and it was not found. Install Claude Code, run claude once in a terminal to log in, then open gamekit again."
@@ -179,9 +258,60 @@ proc gk::talk::request {text} {
     gk::firstrun::event request
 }
 
+# Runs a short command. Gives 0 when CMD is none, or cannot run now: then
+# the words go to the agent.
+proc gk::talk::local {cmd} {
+    switch [lindex $cmd 0] {
+        undo {oops}
+        halt {halt}
+        quiet {
+            catch {gk::voice::call tts stop}
+            gk::bit::mood idle
+            gk::bit::say "OK, I'm quiet."
+        }
+        play {
+            # In the Sound tab and the Music tab, "play" can be the sound:
+            # the agent asks or finds out.
+            if {[gk::app::currentTab] in {sound music}} {return 0}
+            speak "OK, let's play!"
+            gk::app::show game
+            after 1 gk::talk::play
+        }
+        pause {
+            if {!$::gk::play::running} {return 0}
+            gk::game::pause
+            speak "OK, the game waits."
+        }
+        tab {
+            set tab [lindex $cmd 1]
+            gk::app::show $tab
+            speak "Here [dict get {sprites {are the sprites} levels {are the levels} sound {are the sounds} music {is the music} game {is the game}} $tab]!"
+        }
+        default {return 0}
+    }
+    return 1
+}
+
+# Plays the game. The Game tab has the reason of a failure, such as
+# missing ROMs, and Bit says where to look.
+proc gk::talk::play {} {
+    set text [gk::game::action play]
+    if {[string match Error:* $text]} {speak "I can't play it yet. Ask a grown-up to read the Game tab."}
+}
+
 # The events of the agent (gk::agent listener).
 proc gk::talk::agent {kind text} {
+    variable said
     switch $kind {
+        sentence {
+            # One whole sentence of an answer that still comes. Bit says
+            # at most two, as `short` does.
+            if {[gk::agent::pending] || [llength $said] >= 2} return
+            set t [short $text]
+            if {$t eq ""} return
+            lappend said $t
+            speak $t [expr {[llength $said] > 1}]
+        }
         tool {
             gk::drawer::add tool $text
             if {[gk::bit::state] ni {speaking}} {mood thinking}
@@ -193,11 +323,25 @@ proc gk::talk::agent {kind text} {
             # The answer to a turn that the person went past is not said.
             if {[gk::agent::pending]} return
             if {[string trim $text] eq ""} {set text "Done!"}
-            speak [short $text]
+            set all [short $text]
+            # The sentences that Bit said while they came are not said
+            # again. A text that differs from them is said whole.
+            set before [join $said " "]
+            set said {}
+            if {$before eq ""} {
+                speak $all
+            } elseif {$before ne $all} {
+                if {[string first $before $all] == 0} {
+                    speak [string trim [string range $all [string length $before] end]] 1
+                } else {
+                    speak $all
+                }
+            }
         }
         error {
             gk::log "agent: $text"
             gk::drawer::add error $text
+            set said {}
             speak [failure $text]
             mood sorry
         }
@@ -219,6 +363,15 @@ proc gk::talk::halt {} {
     if {[gk::agent::busy]} {
         gk::agent::stop
         speak "OK, I stopped."
+        # The program starts again now, not at the next request.
+        # (No program in a test: AGENTS.md, rule 7.)
+        if {!$::gk::headless} {after 500 {catch gk::agent::warm}}
+    } elseif {$::gk::play::running} {
+        gk::game::pause
+        speak "OK, I stopped the game."
+    } elseif {$::gk::talk::hushed} {
+        # The press stopped the voice of Bit already.
+        speak "OK."
     } else {
         speak "I'm not doing anything."
     }
@@ -233,8 +386,17 @@ proc gk::talk::short {text} {
 }
 
 # Bit says TEXT: in the bubble and with the TTS backend, if one works.
-proc gk::talk::speak {text} {
-    gk::bit::say $text
+# While the child talks, the text waits (the last one only). MORE adds
+# the text to the words in the bubble: the next sentence of an answer.
+proc gk::talk::speak {text {more 0}} {
+    variable listening
+    variable later
+    if {$text eq ""} return
+    if {$listening} {
+        set later [string trim [expr {$more ? "$later $text" : $text}]]
+        return
+    }
+    gk::bit::say [expr {$more ? "[gk::bit::text] $text" : $text}]
     if {[gk::voice::setting mute] || [gk::voice::pick tts] eq ""} {
         if {![gk::agent::busy]} {mood idle}
         return
@@ -286,6 +448,7 @@ proc gk::talk::type {} {
 
 proc gk::talk::typed {} {
     variable typing
+    variable hushed 0
     if {$typing eq "" || ![winfo exists $typing]} return
     set text [string trim [$typing get]]
     untype

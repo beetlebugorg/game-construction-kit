@@ -30,6 +30,9 @@ pub const models =
     @embedFile("agent/ack.tcl") ++
     @embedFile("agent/agent.tcl") ++
     @embedFile("voice/voice.tcl") ++
+    @embedFile("voice/command.tcl") ++
+    @embedFile("voice/endpoint.tcl") ++
+    @embedFile("voice/names.tcl") ++
     @embedFile("voice/stt_speech.tcl") ++
     @embedFile("voice/stt_system.tcl") ++
     @embedFile("voice/stt_cloud.tcl") ++

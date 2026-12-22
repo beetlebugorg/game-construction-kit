@@ -58,6 +58,32 @@ proc gk::test::until {cond {ms 5000}} {
     return 1
 }
 
+# A fake STT backend in place of ztcl::speech for one body.
+proc gk::test::fakeStt {body} {
+    rename ::gk::voice::stt::speech::available ::gk::test::sttAvail
+    rename ::gk::voice::stt::speech::start ::gk::test::sttStart
+    rename ::gk::voice::stt::speech::stop ::gk::test::sttStop
+    proc ::gk::voice::stt::speech::available {} {return ""}
+    proc ::gk::voice::stt::speech::start {cmd} {set ::gk::test::sttCmd $cmd}
+    proc ::gk::voice::stt::speech::stop {} {
+        if {$::gk::test::sttCmd ne ""} {
+            set c $::gk::test::sttCmd
+            set ::gk::test::sttCmd ""
+            {*}$c final $::gk::test::sttText
+        }
+    }
+    try {uplevel 1 $body} finally {
+        foreach p {available start stop} {
+            rename ::gk::voice::stt::speech::$p {}
+        }
+        rename ::gk::test::sttAvail ::gk::voice::stt::speech::available
+        rename ::gk::test::sttStart ::gk::voice::stt::speech::start
+        rename ::gk::test::sttStop ::gk::voice::stt::speech::stop
+    }
+}
+set ::gk::test::sttCmd ""
+set ::gk::test::sttText ""
+
 proc test {name body expected} {
     if {[catch {uplevel 1 $body} result opts]} {
         set result "ERROR: $result\n$::errorInfo"

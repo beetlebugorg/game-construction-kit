@@ -1,0 +1,5 @@
+- **Talking to Bit is faster**: your words show while you talk. Bit waits for the rest when you say "um" or "make the...", and starts at once after "undo" or "stop". Bit says its first words when you are done, and the first sentence of an answer while the rest is on its way. The agent starts with the window, not at the first request.
+- **Words that work at once**: "undo", "stop", "be quiet", "play", "pause the game", and "go to the sprites" (or the levels, sounds, music, or game) need no agent. "Stop" also pauses the game.
+- **Press while Bit talks**: Bit stops and listens. A second tap says that you are done.
+- **Better ears**: Bit listens for English (the setting `language` has the other languages), hears a name that you made up for a sprite, and works in a room with a steady noise. When Bit hears no words, it says so and does nothing.
+- **The microphone turns off** at the end of each request. It stayed on after the first one before.

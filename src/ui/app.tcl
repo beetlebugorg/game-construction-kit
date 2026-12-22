@@ -101,6 +101,10 @@ proc gk::app::start {{demo c64}} {
         after 1000 {
             if {![gk::voice::stt::speech::fetch]} {catch gk::voice::stt::speech::warmup}
         }
+        # The agent program and the words that Bit says often are ready
+        # before the first press.
+        after 1500 {catch gk::agent::warm}
+        after 2500 {if {![gk::voice::setting mute]} {catch {gk::voice::call tts warm}}}
     }
     if {!$::gk::headless && [gk::firstrun::due]} {after 800 gk::firstrun::start}
     focus .

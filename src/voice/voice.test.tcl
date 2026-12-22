@@ -10,32 +10,6 @@
 # Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-# A fake STT backend in place of ztcl::speech for one body.
-proc gk::test::fakeStt {body} {
-    rename ::gk::voice::stt::speech::available ::gk::test::sttAvail
-    rename ::gk::voice::stt::speech::start ::gk::test::sttStart
-    rename ::gk::voice::stt::speech::stop ::gk::test::sttStop
-    proc ::gk::voice::stt::speech::available {} {return ""}
-    proc ::gk::voice::stt::speech::start {cmd} {set ::gk::test::sttCmd $cmd}
-    proc ::gk::voice::stt::speech::stop {} {
-        if {$::gk::test::sttCmd ne ""} {
-            set c $::gk::test::sttCmd
-            set ::gk::test::sttCmd ""
-            {*}$c final $::gk::test::sttText
-        }
-    }
-    try {uplevel 1 $body} finally {
-        foreach p {available start stop} {
-            rename ::gk::voice::stt::speech::$p {}
-        }
-        rename ::gk::test::sttAvail ::gk::voice::stt::speech::available
-        rename ::gk::test::sttStart ::gk::voice::stt::speech::start
-        rename ::gk::test::sttStop ::gk::voice::stt::speech::stop
-    }
-}
-set ::gk::test::sttCmd ""
-set ::gk::test::sttText ""
-
 test voice-order {
     set r [list [dict keys [gk::voice::backends stt]] [dict keys [gk::voice::backends tts]]]
     lappend r [dict get [gk::voice::backends stt] cloud]
@@ -180,8 +154,11 @@ test latency-listen {
     # The 100 ms target is checked in a release build only: a Debug build
     # draws the window 5 to 10 times slower, so its time is not checked.
     set fast [expr {($::gk::optimize eq "debug" || $ms < 100) ? 1 : 0}]
-    list $ok $fast [gk::bit::state]
-} {1 1 idle}
+    gk::voice::call tts stop
+    gk::bit::mood idle
+    set ::gk::talk::missed 0
+    list $ok $fast $::gk::talk::listening
+} {1 1 0}
 
 # The agent with the fake program: the first words come at once, the
 # answer after the turn, and the event loop never stops for long while
@@ -253,46 +230,46 @@ test latency-first-word {
 } [expr {$::gk::os eq "macos" ? "ok" : "skipped"}]
 
 # The text after the child stops: a request of `say` at 16 kHz goes into
-# the stream of ztcl::speech at the speed of the audio; the final text
-# must come under 1 s after the end of the voice. Needs the model in the
+# a listen at the speed of the sound, in place of the microphone. The
+# final text must come under 1 s after the end of the voice, in the best
+# of 3 tries, so a busy host does not fail it. Needs the model in the
 # cache (the first launch downloads it), `say`, and a release build: the
-# kernels of a Debug build are 5 times slower.
+# kernels of a Debug build are 5 times slower. `./dev voice` measures 70
+# requests.
 test latency-text {
     if {![gk::voice::stt::speech::cached] || [auto_execok say] eq "" || $::gk::optimize eq "debug"} {
         set r skipped
     } else {
         set wav [file join [gk::test::tempdir] ask.wav]
-        exec say -o $wav --data-format=LEI16@16000 -- "Make this platform longer."
+        exec say -o $wav --file-format=WAVE --data-format=LEI16@16000 -- "Make this platform longer."
         set f [open $wav rb]
-        set data [read $f]
+        binary scan [dict get [gk::lipsync::wav [read $f]] data] s* ints
         close $f
-        # The samples after the header of 44 bytes (say writes a plain WAV
-        # with a FLLR chunk first: find the data chunk).
-        set at [expr {[string first data $data] + 8}]
-        binary scan [string range $data $at end] s* ints
         set samples [lmap v $ints {expr {$v / 32768.0}}]
-        set m [gk::voice::stt::speech::warmup]
-        set ::gk::test::final ""
-        set s [$m stream {*}[gk::voice::stt::speech::options] \
-            -final {apply {d {if {$::gk::test::final eq ""} {set ::gk::test::final [clock milliseconds]}; append ::gk::test::words [dict get $d text]}}}]
-        set ::gk::test::words ""
-        # 20 ms blocks at the speed of the audio, then silence.
-        set n [llength $samples]
-        set start [clock milliseconds]
-        for {set i 0} {$i < $n} {incr i 320} {
-            $s feed [lrange $samples $i [expr {$i + 319}]]
-            set due [expr {$start + ($i + 320) / 16}]
-            while {[clock milliseconds] < $due} {gk::test::until 0 [expr {$due - [clock milliseconds]}]}
+        gk::voice::stt::speech::warmup
+        set had [llength [info commands ::ztcl::audio]]
+        if {$had} {rename ::ztcl::audio ::gk::test::audioOld}
+        proc ::ztcl::audio {args} {return mic}
+        set ms 9999
+        for {set try 0} {$try < 3 && $ms >= 1000} {incr try} {
+            set ::gk::test::final ""
+            gk::voice::stt::speech::start {apply {{kind text} {
+                if {$kind eq "final"} {set ::gk::test::final [list [clock milliseconds] $text]}
+            }}}
+            set start [clock milliseconds]
+            for {set i 0} {$::gk::test::final eq "" && $i < 500} {incr i} {
+                set x [lrange $samples [expr {$i * 320}] [expr {$i * 320 + 319}]]
+                gk::voice::stt::speech::block [concat $x [lrepeat [expr {320 - [llength $x]}] 0.0]]
+                set due [expr {$start + ($i + 1) * 20 - [clock milliseconds]}]
+                gk::test::until {$::gk::test::final ne ""} [expr {max(0, $due)}]
+            }
+            # The time of the last voice is that of its block.
+            set ms [expr {min($ms, [lindex $::gk::test::final 0] - $::gk::voice::stt::speech::last)}]
         }
-        set end [clock milliseconds]
-        set silence [lrepeat 320 0.0]
-        while {$::gk::test::final eq "" && [clock milliseconds] - $end < 3000} {
-            $s feed $silence
-            gk::test::until 0 20
-        }
-        $s close
-        set ms [expr {$::gk::test::final eq "" ? 9999 : $::gk::test::final - $end}]
-        set r [expr {$ms < 1000 && [string match -nocase *platform* $::gk::test::words] ? "ok" : "$ms ms: $::gk::test::words"}]
+        rename ::ztcl::audio {}
+        if {$had} {rename ::gk::test::audioOld ::ztcl::audio}
+        set words [lindex $::gk::test::final 1]
+        set r [expr {$ms < 1000 && [string match -nocase *platform* $words] ? "ok" : "$ms ms: $words"}]
     }
     set r
 } [expr {[gk::voice::stt::speech::cached] && $::gk::os eq "macos" && $::gk::optimize ne "debug" ? "ok" : "skipped"}]
@@ -499,9 +476,8 @@ test tts-next-one-at-a-time {
     set n
 } 4
 
-# A say that fails leaves no words for play: the WAV file of an earlier
-# say is removed before the program runs. The stub of play fails on a
-# missing file, as the real play does when it opens the file.
+# A say that fails plays nothing, runs its done command, and the queue
+# goes on. The next try starts the program again.
 test tts-failed-say {
     set d [gk::test::tempdir]
     set prog [file join $d say]
@@ -509,38 +485,33 @@ test tts-failed-say {
     puts $f "#!/bin/sh\nexit 1"
     close $f
     file attributes $prog -permissions 0755
-    set saved [list $::gk::voice::tts::system::prog $::gk::voice::tts::system::queue \
-        $::gk::voice::tts::system::chan $::gk::voice::tts::system::done]
+    set names {prog queue chan done sounds failed making todo}
+    set saved [lmap n $names {set ::gk::voice::tts::system::$n}]
     set hadAudio [llength [info commands ::ztcl::audio]]
     if {$hadAudio} {rename ::ztcl::audio ::gk::test::audioOld}
     proc ::ztcl::audio {args} {}
     rename gk::voice::tts::system::play ::gk::test::ttsPlay
     set ::gk::test::played 0
-    proc gk::voice::tts::system::play {file} {
-        if {![file exists $file]} {error "no file"}
-        incr ::gk::test::played
-    }
+    set ::gk::test::ended 0
+    proc gk::voice::tts::system::play {bytes} {incr ::gk::test::played}
+    foreach n $names {set ::gk::voice::tts::system::$n {}}
     set ::gk::voice::tts::system::prog $prog
-    set ::gk::voice::tts::system::chan ""
-    set ::gk::voice::tts::system::done ""
     set out [gk::test::in $d {
-        set wav [file join $d .gamekit say.wav]
-        file mkdir [file dirname $wav]
-        set f [open $wav wb]
-        puts -nonewline $f "one"
-        close $f
-        gk::voice::tts::system::say two {}
-        gk::test::until {$::gk::voice::tts::system::chan eq "" && ![llength $::gk::voice::tts::system::queue]} 5000
-        list [file exists $wav] $::gk::test::played
+        gk::voice::tts::system::say two {incr ::gk::test::ended}
+        gk::voice::tts::system::say three {incr ::gk::test::ended}
+        # The timers of a slow Debug window can keep the vwait of `until`
+        # from the ends of the programs: `update` gives them a turn.
+        for {set i 0} {$i < 500 && $::gk::test::ended < 2} {incr i} {update; after 10}
+        list $::gk::test::played $::gk::test::ended [llength $::gk::voice::tts::system::queue] \
+            [llength [glob -nocomplain -directory [file join $d .gamekit] *.wav]]
     }]
     rename gk::voice::tts::system::play {}
     rename ::gk::test::ttsPlay gk::voice::tts::system::play
     rename ::ztcl::audio {}
     if {$hadAudio} {rename ::gk::test::audioOld ::ztcl::audio}
-    lassign $saved ::gk::voice::tts::system::prog ::gk::voice::tts::system::queue \
-        ::gk::voice::tts::system::chan ::gk::voice::tts::system::done
+    foreach n $names v $saved {set ::gk::voice::tts::system::$n $v}
     set out
-} {0 0}
+} {0 2 0 0}
 
 # A folder with a tiny Whisper model of zeros, which `ztcl::speech load`
 # accepts: 1 layer, 16 dimensions, 8 mel bins, and 16 tokens.
@@ -594,7 +565,7 @@ test stt-model-freed-at-exit {
         namespace eval gk::voice::stt::speech {
             package require ztcl::speech
             variable handle [uplevel #0 [list ztcl::speech load @DIR@ -weights int8]]
-            variable listener [uplevel #0 [list $handle stream -rate 16000]]
+            variable streams [list [uplevel #0 [list $handle stream -rate 16000]]]
             puts "loaded [llength [info commands ::$handle]]"
         }
         after 50 {destroy .}

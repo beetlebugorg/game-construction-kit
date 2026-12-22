@@ -30,6 +30,7 @@ test agent-sentence-early {
     gk::test::until {"done" in $::gk::test::seen} 8000
     set ms [expr {[dict get $::gk::test::seen done] - [dict get $::gk::test::seen sentence]}]
     gk::agent::stop
+    set ::gk::agent::turns {}
     set ::gk::agent::listener $keep
     set ::gk::agent $old
     list $warm [expr {$ms >= 200 ? 1 : $ms}]
