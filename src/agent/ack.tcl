@@ -32,6 +32,7 @@ proc gk::ack::phrase {text} {
     set words [regexp -all -inline {\S+} $t]
     # Each pass strips the leads that match the first words. A pass
     # repeats until no lead matches, so "Bit, can you" strips both.
+    set polite 0
     set again 1
     while {$again} {
         set again 0
@@ -39,10 +40,18 @@ proc gk::ack::phrase {text} {
             set n [llength $lead]
             if {[lrange $words 0 [expr {$n - 1}]] eq $lead} {
                 set words [lrange $words $n end]
-                set q 0
                 set again 1
+                set polite 1
             }
         }
+    }
+    # "Can you jump?" is a request. With a question word after the lead,
+    # as in "could you tell me why?", it stays a question. "When" is not in
+    # the list: "can you jump when I press up?" is a request.
+    if {$polite} {
+        set asks 0
+        foreach w $words {if {$w in {what why how where who which}} {set asks 1}}
+        set q [expr {$q && $asks}]
     }
     if {[lindex $words end] eq "please"} {set words [lrange $words 0 end-1]}
     if {![llength $words]} {return "OK!"}

@@ -75,6 +75,13 @@ test ack-lead-words {
     }
 } {{OK, adding a door!} {OK, adding a door!} {OK, making the sky blue!}}
 
+test ack-polite-question {
+    lmap t {"Could you tell me why?" "Can you jump?" "hey bit, what is this?" "would you please move the box"
+        "Can you jump when I press up?"} {
+        gk::ack::phrase $t
+    }
+} {{Let me look!} {OK, let me try!} {Let me look!} {OK, moving the box!} {OK, let me try!}}
+
 test talk-words {
     lmap t {Undo "Oops!" "undo that" "stop" "make it blue"} {gk::talk::command $t}
 } {undo undo undo halt {}}

@@ -146,6 +146,22 @@ test agent-turns-trim {
     set out
 } {8 {answer 19}}
 
+# The text blocks of the turns do not push requests out of the recap,
+# and the recap starts with a request.
+test agent-recap-four {
+    set ::gk::agent::turns {}
+    foreach i {1 2 3 4 5} {
+        gk::agent::remember you "ask $i"
+        gk::agent::emit text "block $i"
+        gk::agent::emit done "answer $i"
+    }
+    set four [gk::agent::recap]
+    gk::agent::emit error "stopped"
+    set cut [string range [gk::agent::recap] 0 22]
+    set ::gk::agent::turns {}
+    list [regexp -all {the person said} $four] [string range $four 0 22] $cut
+} {4 {the person said "ask 2"} {the person said "ask 3"}}
+
 test agent-eof-queue {
     set ::gk::agent::turns {}
     set ::gk::agent::queue [list "later" ""]

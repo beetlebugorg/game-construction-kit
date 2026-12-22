@@ -151,11 +151,15 @@ proc gk::agent::message {text selection {recap ""}} {
 }
 
 # The last turns of the session as a short recap: at most 4 requests
-# and answers, each cut at 120 characters.
+# and answers, each cut at 120 characters. An answer whose request is no
+# longer kept is left out.
 proc gk::agent::recap {} {
     variable turns
     set out {}
-    foreach t [lrange $turns end-7 end] {
+    set kept [lrange $turns end-7 end]
+    set first [lsearch -exact -index 0 $kept you]
+    if {$first < 0} {return ""}
+    foreach t [lrange $kept $first end] {
         lassign $t kind text
         set text [string range [string map {\n " " \[ ( \] )} $text] 0 119]
         switch $kind {
@@ -281,7 +285,9 @@ proc gk::agent::remember {kind text} {
 
 proc gk::agent::emit {kind text} {
     variable listener
-    if {$kind ne "tool"} {remember $kind $text}
+    # The text blocks of a turn are not kept: "done" has the answer, and
+    # they would push the earlier requests out of the recap.
+    if {$kind ni {tool text}} {remember $kind $text}
     if {$listener ne ""} {uplevel #0 [::list {*}$listener $kind $text]}
 }
 
