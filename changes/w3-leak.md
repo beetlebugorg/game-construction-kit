@@ -1,0 +1,1 @@
+- **Speech model memory.** The window frees the speech model of Bit when it closes. A Debug build listed its memory, more than 200 MB, as leaks at the exit.

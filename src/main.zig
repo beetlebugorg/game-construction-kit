@@ -229,6 +229,9 @@ pub fn main(init: std.process.Init) !void {
         .start_us = start_us,
     });
     defer app.deinit();
+    // Interp.deinit runs no delete callback of a command, so the speech
+    // model needs its own close.
+    defer _ = it.eval("::gk::voice::stt::speech::unload") catch {};
 
     var main_script: []const u8 = undefined;
     if (script_file) |f| {

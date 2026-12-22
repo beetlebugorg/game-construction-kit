@@ -534,3 +534,64 @@ test tts-failed-say {
         ::gk::voice::tts::system::chan ::gk::voice::tts::system::done
     set out
 } {0 0}
+
+# A folder with a tiny Whisper model of zeros, which `ztcl::speech load`
+# accepts: 1 layer, 16 dimensions, 8 mel bins, and 16 tokens.
+proc gk::test::tinyModel {} {
+    set dir [gk::test::tempdir]
+    set tensors {}
+    foreach side {encoder decoder} rows {1500 8} {
+        lappend tensors $side.embed_positions.weight [list $rows 16]
+        set l $side.layers.0
+        set atts [expr {$side eq "encoder" ? "self_attn" : "self_attn encoder_attn"}]
+        foreach att $atts {
+            foreach p {q k v out} {lappend tensors $l.$att.${p}_proj.weight {16 16}}
+            foreach p {q v out} {lappend tensors $l.$att.${p}_proj.bias 16}
+            foreach p {weight bias} {lappend tensors $l.${att}_layer_norm.$p 16}
+        }
+        foreach fc {fc1 fc2} {lappend tensors $l.$fc.weight {16 16} $l.$fc.bias 16}
+        foreach p {weight bias} {
+            lappend tensors $l.final_layer_norm.$p 16 $side.layer_norm.$p 16
+        }
+    }
+    lappend tensors encoder.conv1.weight {16 8 3} encoder.conv1.bias 16 \
+        encoder.conv2.weight {16 16 3} encoder.conv2.bias 16 \
+        decoder.embed_tokens.weight {16 16}
+    set at 0
+    set head {}
+    foreach {name shape} $tensors {
+        set end [expr {$at + 4 * [tcl::mathop::* {*}$shape]}]
+        lappend head "\"model.$name\":{\"dtype\":\"F32\",\"shape\":\[[join $shape ,]\],\"data_offsets\":\[$at,$end\]}"
+        set at $end
+    }
+    set head "{[join $head ,]}"
+    set f [open [file join $dir model.safetensors] wb]
+    puts -nonewline $f [binary format w [string length $head]]$head[string repeat \0 $at]
+    close $f
+    set f [open [file join $dir config.json] w]
+    puts $f {{"model_type":"whisper","d_model":16,"encoder_layers":1,"decoder_layers":1,"encoder_attention_heads":1,"decoder_attention_heads":1,"encoder_ffn_dim":16,"decoder_ffn_dim":16,"num_mel_bins":8,"vocab_size":16,"max_source_positions":1500,"max_target_positions":8,"eos_token_id":1}}
+    close $f
+    set f [open [file join $dir tokenizer.json] w]
+    puts $f {{"model":{"vocab":{"a":0,"b":2,"ab":3},"merges":["a b"]},"added_tokens":[{"id":1,"content":"<|endoftext|>","special":true},{"id":4,"content":"<|startoftranscript|>","special":true},{"id":5,"content":"<|en|>","special":true},{"id":6,"content":"<|translate|>","special":true},{"id":7,"content":"<|transcribe|>","special":true}]}}
+    close $f
+    return $dir
+}
+
+# The window frees the speech model and its open stream when it closes.
+# A Debug build writes each leak on stderr at the exit.
+test stt-model-freed-at-exit {
+    set dir [gk::test::tinyModel]
+    set script [file join $dir close.tcl]
+    set f [open $script w]
+    puts $f [string map [list @DIR@ [list $dir]] {
+        namespace eval gk::voice::stt::speech {
+            package require ztcl::speech
+            variable handle [uplevel #0 [list ztcl::speech load @DIR@ -weights int8]]
+            variable listener [uplevel #0 [list $handle stream -rate 16000]]
+            puts "loaded [llength [info commands ::$handle]]"
+        }
+        after 50 {destroy .}
+    }]
+    close $f
+    exec $::gk::exe --script $script 2>@1
+} {loaded 1}

@@ -122,6 +122,23 @@ proc gk::voice::stt::speech::warmup {} {
     return $handle
 }
 
+# Frees the model and the stream at the end of the program (main.zig):
+# the end of the interpreter closes the streams, and it does not delete
+# the command of a model, which owns the weights and the tokenizer. The
+# stream closes with no flush, because no window is left for its text.
+proc gk::voice::stt::speech::unload {} {
+    variable handle
+    variable listener
+    variable mic
+    variable cmd ""
+    if {$mic ne ""} {catch {ztcl::audio stop $mic}}
+    if {$listener ne ""} {catch {uplevel #0 [::list $listener close]}}
+    if {$handle ne ""} {catch {uplevel #0 [::list $handle close]}}
+    set mic ""
+    set listener ""
+    set handle ""
+}
+
 # The options of the stream of a listen and of the test of the latency.
 proc gk::voice::stt::speech::options {} {
     variable silence
