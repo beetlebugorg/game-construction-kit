@@ -753,3 +753,65 @@ test level-3d-camera-off-wall {
     }
     set r
 } {1.5 1.5 90}
+
+# Each press of the row works on the file, also right after an undo and
+# before the poll of the watcher, and has an undo step of its own.
+test level-things-after-undo {
+    gk::app::show levels
+    set d0 [gk::level::load levels/garden-1.level]
+    gk::leveled::open levels/garden-1.level
+    set acts $gk::leveled::w.main.things.acts
+    proc ::gk::test::objs {} {
+        lmap o [dict get [gk::level::load levels/garden-1.level] objects] {list [dict get $o id] [dict get $o x]}
+    }
+    set r {}
+    try {
+        set start [gk::test::objs]
+        gk::leveled::pick 5
+        $acts.left invoke
+        gk::undo::oops
+        lappend r [expr {[gk::test::objs] eq $start}]
+        $acts.right invoke
+        lappend r [lindex [gk::test::objs] 4]
+        gk::undo::oops
+        lappend r [expr {[gk::test::objs] eq $start}]
+        # A deleted object that an undo gives back stays there.
+        gk::leveled::pick 5
+        $acts.delete invoke
+        gk::undo::oops
+        gk::leveled::pick 2
+        $acts.delete invoke
+        lappend r [lmap o [gk::test::objs] {lindex $o 0}]
+        gk::undo::oops
+        lappend r [expr {[gk::test::objs] eq $start}]
+    } finally {
+        gk::level::save levels/garden-1.level $d0
+        gk::leveled::reload levels/garden-1.level
+        gk::sel::clear
+    }
+    set r
+} {1 {5 32} 1 {1 3 4 5 6} 1}
+
+# A stroke of the pen right after an undo keeps what the undo restored.
+test level-paint-after-undo {
+    gk::app::show levels
+    set d0 [gk::level::load levels/garden-1.level]
+    gk::leveled::open levels/garden-1.level
+    try {
+        gk::leveled::pick 5
+        $gk::leveled::w.main.things.acts.delete invoke
+        gk::undo::oops
+        set ::gk::leveled::tool paint
+        set at [gk::test::cellPixel 3 3]
+        gk::leveled::press {*}$at
+        gk::leveled::release {*}$at
+        set d [gk::level::load levels/garden-1.level]
+        set r [list [expr {[dict get $d objects] eq [dict get $d0 objects]}] [expr {[dict get $d layers] ne [dict get $d0 layers]}]]
+    } finally {
+        set ::gk::leveled::tool select
+        gk::level::save levels/garden-1.level $d0
+        gk::leveled::reload levels/garden-1.level
+        gk::sel::clear
+    }
+    set r
+} {1 1}

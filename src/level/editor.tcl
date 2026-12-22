@@ -198,6 +198,18 @@ proc gk::leveled::open {rel} {
     draw
 }
 
+# Loads the open level again when its file differs from the last read or
+# write of the window, as after an undo. The watcher does the same on its
+# next poll, and an edit before that poll starts from the file too.
+proc gk::leveled::sync {} {
+    variable path
+    variable dirty
+    if {$path eq "" || $dirty} return
+    set s [gk::files::stamp $path]
+    if {[dict exists $::gk::files::stamps $path] && [dict get $::gk::files::stamps $path] eq $s} return
+    reload $path
+}
+
 proc gk::leveled::reload {rel} {
     variable w
     variable path
@@ -573,6 +585,9 @@ proc gk::leveled::press {x y} {
     variable start
     variable resizing
     variable note
+    variable path
+    sync
+    if {$path eq ""} return
     set resizing [gripAt $x $y]
     if {$resizing ne ""} return
     set note ""
@@ -992,6 +1007,8 @@ proc gk::leveled::pick {ids} {
 proc gk::leveled::shiftClick {x y} {
     variable d
     variable path
+    sync
+    if {$path eq ""} return
     lassign [cellAt $x $y] cx cy
     set here [gk::level::objectsAt $d $cx $cy]
     if {![llength $here]} return

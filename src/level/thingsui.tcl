@@ -80,8 +80,10 @@ proc gk::thingsui::show {f} {
 }
 
 # Saves the new level D, with one undo step, and keeps the objects IDS
-# selected.
+# selected. The checkpoint before the save makes each press a step of
+# its own, also right after an undo.
 proc gk::thingsui::commit {d ids} {
+    gk::undo::checkpoint
     set ::gk::leveled::d $d
     gk::level::save $::gk::leveled::path $d
     gk::undo::checkpoint
@@ -97,6 +99,7 @@ proc gk::thingsui::commit {d ids} {
 
 # Sets KEY of the selected objects to VALUE (a value, more, or less).
 proc gk::thingsui::change {key value} {
+    gk::leveled::sync
     set objs [selected]
     if {![llength $objs]} return
     set ids [lmap o $objs {dict get $o id}]
@@ -112,12 +115,14 @@ proc gk::thingsui::change {key value} {
 }
 
 proc gk::thingsui::move {dx dy} {
+    gk::leveled::sync
     set ids [lmap o [selected] {dict get $o id}]
     if {![llength $ids]} return
     commit [gk::group::move $::gk::leveled::d $ids $dx $dy] $ids
 }
 
 proc gk::thingsui::delete {} {
+    gk::leveled::sync
     set ids [lmap o [selected] {dict get $o id}]
     if {![llength $ids]} return
     commit [gk::group::delete $::gk::leveled::d $ids] {}
