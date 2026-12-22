@@ -211,3 +211,13 @@ test grownups-docs-list-each-entry {
     }
     set missing
 } {}
+
+# The box to type: a second open keeps it open, and a close empties it.
+test talk-type-twice {
+    gk::talk::type
+    .bar.type insert end "a red ball"
+    set r [catch gk::talk::type m]
+    lappend r [.bar.type get] [winfo manager .bar.type]
+    gk::talk::untype
+    lappend r [.bar.type get] [winfo manager .bar.type] [winfo manager .bar.bubble]
+} {0 {a red ball} pack {} {} pack}

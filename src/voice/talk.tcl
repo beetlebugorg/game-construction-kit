@@ -273,6 +273,11 @@ proc gk::talk::oops {} {
 proc gk::talk::type {} {
     variable typing
     if {$typing eq "" || ![winfo exists $typing]} return
+    # The box is open already: a second click on Bit keeps its text.
+    if {[winfo manager $typing] ne ""} {
+        focus $typing
+        return
+    }
     $typing delete 0 end
     pack $typing -in [winfo parent $typing] -side left -fill x -expand 1 -padx 8 -before [winfo parent $typing].bubble
     pack forget [winfo parent $typing].bubble
@@ -294,6 +299,7 @@ proc gk::talk::untype {} {
     variable typing
     if {$typing eq "" || ![winfo exists $typing]} return
     set p [winfo parent $typing]
+    $typing delete 0 end
     pack forget $typing
     pack $p.bubble -side left -fill x -expand 1 -padx 8 -after $p.bit
     focus .
