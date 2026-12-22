@@ -63,8 +63,8 @@ Each source file stays under 2,000 lines (the check `size`). A file that grows s
 
 ## The selection
 
-A click in an editor makes a dict: the editor, the file, and the facts of the part (the cell, the layer, the tile, the object, the frame, the pixels, the plot, or the parameter). `gk::sel::put` adds a count, keeps the dict, shows its text in the status bar, writes `.gamekit/selection.txt`, and calls the listeners. The tool `selection` returns the text and the dict. The text comes from the model of the asset (`gk::level::describe`, `gk::sprite::describeSel`, `gk::sound::describe`), so the agent and the person read the same words.
+A click in an editor makes a dict: the editor, the file, and the facts of the part (the cell, the layer, the tile, the object, the frame, the pixels, the plot, or the parameter). `gk::sel::put` adds a count, keeps the dict, shows its text in the status bar, writes `.gamekit/selection.txt`, and calls the listeners. `gk::sel::clear` writes the line "nothing is selected" to the file. The tool `selection` returns the text and the dict. The text comes from the model of the asset (`gk::level::describe`, `gk::sprite::describeSel`, `gk::sound::describe`), so the agent and the person read the same words.
 
 ## The file watcher
 
-`gk::files::watch` reads the modification time and size of each asset file every 400 ms. A file that the window wrote itself has a known stamp and gives no event. For another change, each editor that shows the file loads it again, and keeps its frame, its zoom, and its view.
+`gk::files::watch` reads the modification time and size of each asset file every 400 ms. A stamp made in the second of the change also has the CRC-32 of the file, because the modification time has whole seconds. A file that the window wrote itself has a known stamp and gives no event. For another change, each editor that shows the file loads it again, and keeps its frame, its zoom, and its view.

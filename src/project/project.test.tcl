@@ -329,6 +329,57 @@ test selection-write-error-logged {
     }
 } 1
 
+# A change from outside in the second of the last write, with the same
+# size, is a change. A write of the app is not.
+test files-poll-same-second {
+    gk::test::in [gk::test::project c64] {
+        gk::files::snapshot
+        set r {}
+        foreach n {1 2 3} {
+            gk::files::write game.tcl "cccc$n"
+            lappend r [gk::files::poll]
+            set f [open [gk::files::abs game.tcl] w]
+            puts -nonewline $f "dddd$n"
+            close $f
+            lappend r [gk::files::poll] [gk::files::poll]
+        }
+        set r
+    }
+} {{} game.tcl {} {} game.tcl {} {} game.tcl {}}
+
+# A message is one line of the log, and a log past the cap keeps 80,000
+# characters.
+test log-lines-cap {
+    set keep $::gk::logtext
+    set ::gk::logtext ""
+    gk::log "two\nlines\n"
+    set r [list $::gk::logtext]
+    set ::gk::logtext [string repeat x 99999]
+    gk::log end
+    lappend r [string length $::gk::logtext] [string range $::gk::logtext end-4 end]
+    set ::gk::logtext $keep
+    set r
+} [list "two lines\n" 80000 "xend\n"]
+
+# The file of the selection says when nothing is selected: after a clear,
+# and in a project that opens.
+test selection-file-cleared {
+    gk::test::in [gk::test::project c64] {
+        set keep [gk::sel::get]
+        try {
+            gk::sel::put {editor test file game.tcl}
+            set a [lindex [split [gk::files::read .gamekit/selection.txt] \n] 0]
+            gk::sel::clear
+            set b [string trim [gk::files::read .gamekit/selection.txt]]
+            gk::files::write .gamekit/selection.txt "game.tcl: old\n"
+            gk::template::setup
+            list $a $b [string trim [gk::files::read .gamekit/selection.txt]]
+        } finally {
+            set ::gk::sel::current $keep
+        }
+    }
+} {{game.tcl: test} {nothing is selected} {nothing is selected}}
+
 # Two files of a kind whose names differ only in - and _ have the same
 # proc in the game: the export names the two files. Files of another kind,
 # and files that are not in the game of the target, do not clash.

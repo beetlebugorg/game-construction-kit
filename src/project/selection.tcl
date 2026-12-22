@@ -6,7 +6,8 @@
 # plot, the phase, and the parameter. `put` adds a number that counts
 # up, a line of text from the model of the editor, and writes both to
 # `.gamekit/selection.txt`, so the agent program can read it as a file
-# too. The MCP tool `selection` gives the same text and dict.
+# too. `clear` writes "nothing is selected" there, and so does the start
+# of the window. The MCP tool `selection` gives the same text and dict.
 #
 # Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: GPL-3.0-or-later
@@ -38,16 +39,23 @@ proc gk::sel::put {d} {
     dict set d n $count
     ::set current $d
     ::set text [describe $d]
-    if {[catch {gk::files::write .gamekit/selection.txt "$text\n\n[gk::sel::dictText $d]"} err]} {
-        gk::log "cannot write .gamekit/selection.txt: $err"
-    }
+    save
     foreach cmd $listeners {catch {{*}$cmd $d $text}}
     return $text
+}
+
+# Writes the selection to .gamekit/selection.txt.
+proc gk::sel::save {} {
+    variable current
+    if {[catch {gk::files::write .gamekit/selection.txt "[describe $current]\n\n[dictText $current]"} err]} {
+        gk::log "cannot write .gamekit/selection.txt: $err"
+    }
 }
 
 proc gk::sel::clear {} {
     variable current
     ::set current {}
+    save
     variable listeners
     foreach cmd $listeners {catch {{*}$cmd {} [describe {}]}}
 }

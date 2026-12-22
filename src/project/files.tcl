@@ -12,7 +12,9 @@
 # The poll compares the modification time and the size of each asset
 # every 400 ms, and calls the procs of `gk::files::onchange` with the
 # relative path. A write of the app records the new time, so the app
-# does not reload its own write.
+# does not reload its own write. The time has whole seconds, so a stamp
+# made in the second of the change also has the CRC-32 of the file: a
+# later change in that second with the same size gives another CRC.
 #
 # Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: GPL-3.0-or-later
@@ -162,10 +164,27 @@ proc gk::files::assets {kind} {
     error "unknown asset kind \"$kind\""
 }
 
+# The stamp of a file: {time size crc}. The crc is "" when the file is
+# older than a second, because a new change gives a new time then.
 proc gk::files::stamp {rel} {
     set path [abs $rel]
+    set now [clock seconds]
     if {![file exists $path]} {return ""}
-    return [list [file mtime $path] [file size $path]]
+    set time [file mtime $path]
+    return [list $time [file size $path] [expr {$now - $time <= 1 ? [sum $rel] : ""}]]
+}
+
+# The CRC-32 of the bytes of a file, or "" when it cannot be read.
+proc gk::files::sum {rel} {
+    if {[catch {zlib crc32 [readBytes $rel]} crc]} {return ""}
+    return $crc
+}
+
+# 1 when the file REL with the stamp NEW is not the file of the stamp OLD.
+proc gk::files::differs {rel old new} {
+    if {[lrange $old 0 1] ne [lrange $new 0 1]} {return 1}
+    set crc [lindex $old 2]
+    return [expr {$crc ne "" && $crc ne [sum $rel]}]
 }
 
 proc gk::files::all {} {
@@ -194,10 +213,10 @@ proc gk::files::poll {} {
     foreach rel [all] {
         dict set seen $rel 1
         set s [stamp $rel]
-        if {![dict exists $stamps $rel] || [dict get $stamps $rel] ne $s} {
-            dict set stamps $rel $s
+        if {![dict exists $stamps $rel] || [differs $rel [dict get $stamps $rel] $s]} {
             lappend changed $rel
         }
+        dict set stamps $rel $s
     }
     foreach rel [dict keys $stamps] {
         if {![dict exists $seen $rel]} {
@@ -252,11 +271,12 @@ namespace eval gk {
     variable logtext {}
 }
 
-# A line in the log of the app, for the `log` tool.
+# A line in the log of the app, for the `log` tool. The line breaks of
+# TEXT become spaces. A log past 100,000 characters keeps its last 80,000.
 proc gk::log {text} {
     variable logtext
-    append logtext "$text\n"
-    if {[string length $logtext] > 100000} {set logtext [string range $logtext end-80000 end]}
+    append logtext "[string map {\r\n { } \n { } \r { }} [string trimright $text]]\n"
+    if {[string length $logtext] > 100000} {set logtext [string range $logtext end-79999 end]}
 }
 
 # The path of REL in the assets of gamekit (the folder assets/ of the

@@ -114,6 +114,8 @@ proc gk::template::setup {{demo c64}} {
             gk::files::write CLAUDE.md $text
         }
     }
+    # The file has the selection of the last session until now.
+    gk::sel::save
     if {$::gk::exe ne ""} {
         set want [mcpJson]
         if {![file exists [gk::files::abs .mcp.json]]} {
