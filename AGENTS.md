@@ -30,6 +30,7 @@ Use Zig 0.17.0. On Linux, run each build and test under a memory cap: `systemd-r
 | `./dev land -dry` | The checks of the lander on the current branch, with no push. |
 | `./dev land BRANCH` | The only way to main: rebase, checks, fast-forward push. |
 | `GAMEKIT_ZTCL=PATH ./dev raycast ?way1 way2 way3?` | Measures the cycles of a frame of the 3 ways of [c64-raycast.md](docs/dev/research/c64-raycast.md) in the 6502 simulator (`tools/research/`). |
+| `./dev voice [-noise] [-hold] [NAME ...]` | Measures the speed and the accuracy of the voice with the requests of `tests/voice/`, made by `say` of macOS. It plays and records no sound. |
 | `./dev shots` | Makes the screenshots of the docs in the theme `pixel`, light and dark. |
 | `./dev release VERSION [-build TARGETS]` | The changelog, the version, a local tag, and the programs ([docs/dev/release.md](docs/dev/release.md)). |
 

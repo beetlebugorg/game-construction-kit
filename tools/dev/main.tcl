@@ -16,13 +16,14 @@ namespace eval dev {
         release "release VERSION ?-build TARGETS?: the changelog, the version, the tag, and the programs"
         stall   "stall ?-budget MS? ?-minutes N? ?-log FILE? ?-close 1?: drive the window and list each stall of its event loop (tests/stall.tcl)"
         shots   "shots ?FOLDER?: the screenshots of the docs, light and dark, in docs/images/"
+        voice   "voice ?-noise? ?-hold? ?-set held-out? ?-out FILE? ?NAME ...?: the speed and the accuracy of the voice of Bit on the made-up voices of tests/voice/ (macOS)"
         help    "help: this list"
     }
 }
 
 cd $::dev::root
 set ::gk::project $::dev::root
-foreach f {check.tcl eval.tcl land.tcl release.tcl} {source [file join $::dev::root tools/dev $f]}
+foreach f {check.tcl eval.tcl land.tcl release.tcl voice.tcl} {source [file join $::dev::root tools/dev $f]}
 
 proc dev::sh {args} {
     exec {*}$args 2>@1

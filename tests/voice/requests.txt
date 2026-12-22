@@ -1,0 +1,91 @@
+# The requests of `./dev voice`: the words of children to Bit, for the
+# speed and the accuracy of the voice (tools/dev/voice.tcl makes the
+# sound with the voices of macOS; no recording of a person is here).
+#
+# A line: NAME | VOICE RATE SIZE | WANT | KEYS | WORDS
+#   RATE   words a minute, SIZE the scale of the pitch and of the mouth
+#          (1.2: 20% higher, as a smaller speaker)
+#   WANT   ask (a request for the agent), undo, stop, quiet, play, a tab
+#          (tab:sprites), or none (no words: Bit must do nothing)
+#   KEYS   the words that must arrive, a/b for either of two
+#   WORDS  the words; (700) is a pause of 700 ms
+
+# Plain requests.
+longer1   | Samantha 170 1.2  | ask | make this longer | Make this longer.
+longer2   | Junior 170 1.0    | ask | platform longer | Make the platform longer.
+coins     | Flo 180 1.2       | ask | three/3 coins | Put three coins here.
+jump      | Sandy 175 1.15    | ask | knight/night jump higher | Make my knight jump higher.
+red       | Karen 180 1.2     | ask | beetle red | Make the beetle red.
+door      | Kathy 175 1.1     | ask | add door | Can you add a door?
+faster    | Shelley 185 1.2   | ask | enemy faster | Make the enemy go faster.
+ghost     | Samantha 200 1.25 | ask | draw ghost | Draw a ghost.
+laser     | Moira 175 1.2     | ask | laser sound | Make a laser sound.
+song      | Flo 165 1.25      | ask | happy song | Play a happy song.
+maze      | Sandy 190 1.2     | ask | make maze | Make a maze.
+bricks    | Tessa 180 1.2     | ask | walls red bricks | Make the walls red bricks.
+blue      | Junior 185 1.05   | ask | sky blue | Turn the sky blue.
+whatis    | Samantha 175 1.2  | ask | what this | What is this?
+howdo     | Karen 180 1.2     | ask | how win | How do I win the game?
+delete    | Shelley 170 1.2   | ask | delete this/that | Delete this one.
+dragon    | Daniel 185 1.25   | ask | big green dragon fire | I want a big green dragon that shoots fire.
+gems      | Flo 200 1.2       | ask | five/5 gems castle | Put five gems in the castle.
+night     | Sandy 170 1.25    | ask | night/nighttime stars | Make it night time with lots of stars.
+slower    | Moira 185 1.2     | ask | monster slower | Make that monster slower please.
+please    | Kathy 165 1.1     | ask | please bigger | Please can you make him bigger?
+cat       | Samantha 185 1.25 | ask | cat hat | Give the cat a funny hat.
+lives     | Tessa 175 1.2     | ask | ten/10 lives | I want to have ten lives.
+
+# The names of the kit and of the demo project.
+moth      | Samantha 175 1.2  | ask | moth yellow | Make the moth yellow.
+beetles   | Flo 180 1.2       | ask | beetle garden | Put another beetle in the garden.
+zap       | Karen 175 1.2     | ask | zap louder | Make the zap sound louder.
+boom      | Junior 180 1.0    | ask | boom deeper | Make the boom sound deeper.
+comet     | Sandy 180 1.2     | ask | comet garden | What do I do in Comet Garden?
+sprite    | Shelley 180 1.2   | ask | sprite | Draw me a new sprite.
+tiles     | Moira 175 1.2     | ask | tiles grass | Make the tiles look like grass.
+nes       | Samantha 170 1.2  | ask | NES | Make it for the N E S.
+c64       | Daniel 175 1.2    | ask | C64 | I want it on the C 64.
+heybit    | Flo 185 1.25      | ask | bit robot | Hey Bit, talk like a robot.
+platform  | Tessa 180 1.2     | ask | platform coin | Move the platform up to the coin.
+
+# Fillers, restarts, and pauses in the middle of a sentence.
+um1       | Samantha 170 1.2  | ask | platform longer | Um, (500) make the platform longer.
+um2       | Flo 170 1.25      | ask | make dragon blue | Make the um (900) dragon blue.
+um3       | Sandy 175 1.2     | ask | put coin tree | Put a coin um (1100) on the tree.
+and1      | Karen 175 1.2     | ask | red jump | Make him red and (900) make him jump.
+and2      | Junior 170 1.05   | ask | ghost key | I want a ghost and (1200) a key.
+the1      | Shelley 165 1.2   | ask | door castle | Put a door in the (800) castle.
+make1     | Kathy 170 1.1     | ask | make bigger | Make (700) make the monster bigger.
+make2     | Moira 170 1.2     | ask | enemy sleepy | Can you make the enemy (800) sleepy?
+restart1  | Samantha 180 1.25 | ask | cat dog | Make a cat, (500) no wait, (400) a dog.
+restart2  | Tessa 175 1.2     | ask | three/3 five/5 coins | Put three, (500) no, five coins here.
+because   | Flo 175 1.2       | ask | slower hard | Make it slower because (1000) it's too hard.
+so        | Sandy 170 1.2     | ask | water swim | I want water so (900) the knight can swim.
+like      | Karen 185 1.2     | ask | jump high moon | Make him jump really high like (800) on the moon.
+uh        | Daniel 170 1.25   | ask | sound spooky | Make the sound uh (700) more spooky.
+long      | Samantha 165 1.2  | ask | castle dragon princess | I want a castle (600) with a dragon (600) and a princess (500) on the top.
+with      | Junior 175 1.0    | ask | hat stars | Draw a hat with (1000) stars on it.
+play2     | Shelley 175 1.2   | ask | play spooky song | Play (450) a spooky song.
+
+# Short commands.
+undo1     | Samantha 175 1.2  | undo | | Undo.
+undo2     | Flo 180 1.25      | undo | | Oops!
+undo3     | Karen 175 1.2     | undo | | Undo that.
+undo4     | Junior 170 1.0    | undo | | Put it back.
+stop1     | Sandy 175 1.2     | stop | | Stop.
+stop2     | Moira 180 1.2     | stop | | Stop it!
+stop3     | Tessa 175 1.2     | stop | | Bit, stop.
+play1     | Samantha 175 1.2  | play | | Play.
+playgame  | Flo 185 1.2       | play | | Play the game.
+playnow   | Kathy 175 1.1     | play | | Let's play!
+quiet     | Shelley 170 1.2   | quiet | | Be quiet.
+sprites1  | Karen 175 1.2     | tab:sprites | | Go to sprites.
+sound1    | Samantha 180 1.2  | tab:sound | | Show me the sounds.
+levels1   | Sandy 175 1.2     | tab:levels | | Open the levels.
+music1    | Daniel 175 1.25   | tab:music | | Go to the music.
+game1     | Flo 175 1.2       | tab:game | | Show the game.
+
+# No words: a silence, a noise, and a filler.
+silence   | Samantha 170 1.0  | none | | (2500)
+hmm       | Flo 150 1.2       | none | | Hmm.
+umm       | Samantha 150 1.2  | none | | Um.

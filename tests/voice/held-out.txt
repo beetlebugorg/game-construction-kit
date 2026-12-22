@@ -1,0 +1,34 @@
+# More requests of `./dev voice -set held-out`, in the format of
+# requests.txt. The rules of the voice (src/voice/endpoint.tcl,
+# command.tcl) were made with requests.txt, so this file is the check:
+# do not tune a rule to one of these lines. Change a line only when it is
+# wrong.
+
+lava      | Samantha 180 1.2  | ask | floor lava | Turn the floor into lava.
+robot     | Flo 175 1.25      | ask | blue robot | Draw a blue robot.
+frog      | Sandy 180 1.2     | ask | frog jump far | Make the frog jump really far.
+bats      | Karen 175 1.2     | ask | two/2 bats cave | Put two bats in the cave.
+music     | Shelley 180 1.2   | ask | music scary | Make the music more scary.
+bridge    | Moira 175 1.2     | ask | bridge water | Add a bridge over the water.
+who       | Tessa 180 1.2     | ask | who beetle | Who is the beetle?
+smaller   | Samantha 190 1.25 | ask | smaller | Make this one smaller.
+sad       | Daniel 180 1.25   | ask | dragon sad | The dragon is too sad.
+secret    | Sandy 175 1.2     | ask | secret door wall | Put a secret door behind the wall.
+fly       | Karen 185 1.2     | ask | moth fly faster | Make the moth fly faster.
+umlong    | Samantha 175 1.2  | ask | snake green | Um, (700) make the snake green.
+withlong  | Flo 175 1.2       | ask | cake candles | Draw a cake with (1100) candles.
+andlong   | Sandy 170 1.2     | ask | hill tree | Put a hill here and (1000) a tree.
+wantlong  | Karen 175 1.2     | ask | boat fish | I want a boat (900) and a fish.
+thelong   | Tessa 170 1.2     | ask | door gold | Make the door (800) gold.
+uhlong    | Shelley 175 1.2   | ask | lizard tail | Give the lizard a uh (900) long tail.
+restart   | Moira 180 1.2     | ask | purple | Make it pink, (600) no, purple.
+butlong   | Daniel 175 1.25   | ask | bigger slower | Make him bigger but (900) slower.
+undo      | Tessa 175 1.2     | undo | | Undo.
+back      | Daniel 175 1.25   | undo | | Put that back.
+stop      | Karen 180 1.2     | stop | | Stop!
+stopthat  | Flo 175 1.2       | stop | | Stop that.
+play      | Moira 175 1.2     | play | | Play my game.
+hush      | Sandy 175 1.2     | quiet | | Stop talking.
+levels    | Shelley 175 1.2   | tab:levels | | Go to the levels.
+sounds    | Moira 175 1.2     | tab:sound | | Open the sounds.
+uhm       | Flo 150 1.2       | none | | Uh.
