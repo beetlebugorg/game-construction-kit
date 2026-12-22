@@ -8,8 +8,8 @@
 # Select (the default tool): a click gives the selection of
 # `gk::level::hit` for the cell, marks it, and shows its text under the
 # canvas, so the person can click a part and name it to the agent with
-# "this". The layer buttons limit the click to one layer, and "Tiles
-# only" skips the objects. Paint: a click or a drag sets the cell of
+# "this". The layer buttons limit the click to one layer. With "Objects"
+# off, a click, a drag, and a shift-click skip the objects. Paint: a click or a drag sets the cell of
 # the layer to the tile of the strip. Fill: a click fills the area of
 # the same tile. Line and Box: a drag from one cell to another. Copy: a
 # drag copies the tiles of a box; Paste: a click puts them with their
@@ -50,6 +50,7 @@ namespace eval gk::leveled {
     variable clip {}
     variable resizing ""
     variable note ""
+    variable noColors "Only NES levels have color sets. A C64 level takes its colors from the tile set."
     variable colorset 0
     variable cursor {0 0}
 }
@@ -86,7 +87,7 @@ proc gk::leveled::build {w} {
     # window is narrow.
     pack $w.main.bar2.layers -side left
     pack $w.main.bar2.zin $w.main.bar2.zout -side right -padx 1
-    $w.main.bar2.colors configure -command gk::leveled::draw
+    $w.main.bar2.colors configure -command gk::leveled::pickColors
     pack $w.main.bar2.colors $w.main.bar2.paste $w.main.bar2.copy $w.main.bar2.box $w.main.bar2.line $w.main.bar2.fill $w.main.bar2.paint $w.main.bar2.select $w.main.bar2.objs -side right -padx 4
 
     ttk::frame $w.main.view
@@ -576,8 +577,15 @@ proc gk::leveled::dragSize {x y} {
         set nw [expr {max($nw, $mw)}]
         set nh [expr {max($nh, $mh)}]
     }
-    if {$nw > 1024 || $nh > 1024} {set note "A level is 1 to 1024 tiles wide and high."}
-    return [list [expr {min($nw, 1024)}] [expr {min($nh, 1024)}]]
+    # The largest size of a topdown level is a whole number of rooms.
+    set maxw 1024
+    set maxh 1024
+    if {[dict get $d kind] eq "topdown"} {
+        set maxw [expr {1024 / $rw * $rw}]
+        set maxh [expr {1024 / $rh * $rh}]
+    }
+    if {$nw > $maxw || $nh > $maxh} {set note "A level is 1 to 1024 tiles wide and high."}
+    return [list [expr {min($nw, $maxw)}] [expr {min($nh, $maxh)}]]
 }
 
 proc gk::leveled::press {x y} {
@@ -965,6 +973,15 @@ proc gk::leveled::drawAreas {} {
     }
 }
 
+# The Colors button: the map with the areas, or a note for a level that
+# has no color sets.
+proc gk::leveled::pickColors {} {
+    variable d
+    variable note
+    if {[dict size $d] && ![nes]} {set note $::gk::leveled::noColors}
+    draw
+}
+
 # Sets the area of the tile cx cy to the chosen color set.
 proc gk::leveled::colorCell {cx cy} {
     variable d
@@ -972,7 +989,7 @@ proc gk::leveled::colorCell {cx cy} {
     variable dirty
     variable note
     if {![nes]} {
-        set note "Only NES levels have color sets. A C64 level takes its colors from the tile set."
+        set note $::gk::leveled::noColors
         showInfo
         return
     }
@@ -984,10 +1001,13 @@ proc gk::leveled::colorCell {cx cy} {
 }
 
 # The objects in the box of a drag of the Select tool become the
-# selection; with none in the box, the selection stays.
+# selection. With none in the box or with Objects off, the selection
+# stays.
 proc gk::leveled::pickBox {x0 y0 x1 y1} {
     variable d
     variable path
+    variable objects
+    if {!$objects} {return {}}
     set ids [gk::group::inBox $d $x0 $y0 $x1 $y1]
     if {![llength $ids]} {return {}}
     pick $ids
@@ -1004,11 +1024,13 @@ proc gk::leveled::pick {ids} {
 }
 
 # Shift and a click: the object at the cell joins the group, or leaves it.
+# With Objects off, it changes no selection.
 proc gk::leveled::shiftClick {x y} {
     variable d
     variable path
+    variable objects
     sync
-    if {$path eq ""} return
+    if {!$objects || $path eq ""} return
     lassign [cellAt $x $y] cx cy
     set here [gk::level::objectsAt $d $cx $cy]
     if {![llength $here]} return

@@ -815,3 +815,54 @@ test level-paint-after-undo {
     }
     set r
 } {1 1}
+
+# With Objects off, a drag box and a shift-click skip the objects.
+test level-objects-off-group {
+    gk::app::show levels
+    gk::leveled::open levels/garden-1.level
+    gk::sel::clear
+    set ::gk::leveled::objects 0
+    try {
+        set r [list [gk::leveled::pickBox 0 9 10 11]]
+        gk::leveled::shiftClick {*}[gk::test::cellPixel 1 10]
+        lappend r [dict size [gk::sel::get]]
+    } finally {
+        set ::gk::leveled::objects 1
+    }
+    gk::leveled::shiftClick {*}[gk::test::cellPixel 1 10]
+    lappend r [dict get [gk::sel::get] what]
+    gk::sel::clear
+    set r
+} {{} 0 object}
+
+# The Colors button of a C64 level says that it has no color sets.
+test level-colors-note {
+    gk::app::show levels
+    gk::leveled::open levels/garden-1.level
+    try {
+        $gk::leveled::w.main.bar2.colors invoke
+        set r [string match "Only NES levels have color sets.*" [$gk::leveled::w.main.info cget -text]]
+    } finally {
+        set ::gk::leveled::tool select
+        gk::leveled::open levels/garden-1.level
+    }
+    set r
+} 1
+
+# A drag far past the largest size gives whole rooms, which resize takes.
+test level-grip-topdown-cap {
+    gk::app::show levels
+    gk::leveled::open levels/garden-1.level
+    set d0 $gk::leveled::d
+    try {
+        set ::gk::leveled::d [gk::level::new topdown 32 22]
+        set ::gk::leveled::resizing corner
+        set size [gk::leveled::dragSize 90000 90000]
+        set r [list $size [expr {$gk::leveled::note ne ""}] [catch {gk::level::resize $gk::leveled::d {*}$size}]]
+    } finally {
+        set ::gk::leveled::d $d0
+        set ::gk::leveled::resizing ""
+        set ::gk::leveled::note ""
+    }
+    set r
+} {{1024 1023} 1 0}
