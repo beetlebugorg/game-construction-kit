@@ -349,3 +349,45 @@ test avatar-colors-stale {
     set q [gk::avatar::load $dir]
     list [expr {[dict get $q colors] eq [dict get $p colors]}] [string match *#000061* $text]
 } {1 1}
+
+# The window of the voice shows voice.json again when it opens, after a
+# change of Bit, after an undo, and after a refused value.
+test voiced-follows {
+    gk::voice::bit::change {}
+    gk::voiced::show
+    gk::voice::bit::change {pitch 3}
+    gk::voiced::show
+    set r [list $gk::voiced::v(pitch) $gk::voiced::shown(pitch)]
+    gk::voiced::apply speed 1.5
+    gk::undo::oops
+    lappend r $gk::voiced::shown(speed)
+    lappend r [gk::voiced::apply pitch 13] $gk::voiced::shown(pitch) $gk::voiced::note
+    gk::voiced::reset
+    destroy $gk::voiced::w
+    set r
+} {3 3.0 1.00 0 3.0 {the pitch goes from -12 to 12}}
+
+# The arrow keys change a slider and voice.json, with the number in its
+# format. A key that moves nothing writes no file.
+test voiced-keys {
+    gk::voice::bit::change {}
+    gk::voiced::show
+    update
+    set f $gk::voiced::w.f
+    focus -force $f.strength
+    event generate $f.strength <KeyRelease-Tab>
+    set r [file exists [gk::files::abs .gamekit/voice.json]]
+    event generate $f.strength <KeyPress-Right>
+    lappend r $gk::voiced::shown(strength)
+    event generate $f.strength <KeyRelease-Right>
+    lappend r [dict get [gk::voice::bit::get] strength]
+    focus -force $f.pitch
+    event generate $f.pitch <KeyPress-Right>
+    lappend r $gk::voiced::shown(pitch)
+    event generate $f.pitch <KeyRelease-Right>
+    lappend r [dict get [gk::voice::bit::get] pitch]
+    gk::voiced::reset
+    destroy $f
+    destroy $gk::voiced::w
+    set r
+} {0 0.51 0.51 0.2 0.2}

@@ -23,6 +23,9 @@ namespace eval gk::voice::bit {
     variable defaults {base "" pitch 0 speed 1.0 character none strength 0.5}
     variable characters {none robot echo tiny giant}
     variable cache {}
+    # The count of the changes, for the window of the voice: it follows
+    # this variable with a trace.
+    variable changes 0
 }
 
 proc gk::voice::bit::path {} {
@@ -69,8 +72,10 @@ proc gk::voice::bit::check {v} {
 # the check. An empty dict of a reset goes back to the defaults.
 proc gk::voice::bit::change {fields} {
     variable defaults
+    variable changes
     if {![dict size $fields]} {
         catch {file delete [gk::files::abs [path]]}
+        incr changes
         return $defaults
     }
     # A name that is no field would be dropped by the write: refuse it, so
@@ -85,6 +90,7 @@ proc gk::voice::bit::change {fields} {
     set text [$J pretty [$J object base [$J string [dict get $v base]] pitch [$J number [dict get $v pitch]] \
         speed [$J number [dict get $v speed]] character [$J string [dict get $v character]] strength [$J number [dict get $v strength]]]]
     gk::files::write [path] $text
+    incr changes
     return $v
 }
 
@@ -95,11 +101,13 @@ proc gk::voice::bit::text {} {
 }
 
 proc gk::voice::bit::restore {text} {
+    variable changes
     if {$text eq ""} {
         catch {file delete [gk::files::abs [path]]}
     } else {
         gk::files::write [path] $text
     }
+    incr changes
 }
 
 # The pitch and the speed after the character: tiny is higher and

@@ -304,30 +304,55 @@ namespace eval gk::voiced {
     variable v
     variable line "Hi! I'm Bit. Let's make a game."
     variable note ""
+    # The numbers beside the sliders, with the decimals of `formats`.
+    variable shown
+    variable formats {pitch %.1f speed %.2f strength %.2f}
+}
+
+# Puts the voice of voice.json in the sliders and the buttons.
+proc gk::voiced::refresh {args} {
+    variable w
+    variable v
+    if {![winfo exists $w]} return
+    array set v [gk::voice::bit::get]
+    if {$v(base) eq ""} {set v(base) "the default voice"}
+    foreach key {pitch speed strength} {number $key}
+}
+
+# Shows the number of the slider KEY, also while it moves.
+proc gk::voiced::number {key args} {
+    variable v
+    variable shown
+    variable formats
+    set shown($key) [format [dict get $formats $key] $v($key)]
 }
 
 proc gk::voiced::show {} {
     variable w
     if {[winfo exists $w]} {
+        refresh
         raise $w
         return $w
     }
-    set cur [gk::voice::bit::get]
-    array set ::gk::voiced::v $cur
     toplevel $w
+    refresh
+    # The window follows each change of the voice: an undo, and a change
+    # that Bit makes.
+    trace remove variable ::gk::voice::bit::changes write gk::voiced::refresh
+    trace add variable ::gk::voice::bit::changes write gk::voiced::refresh
     wm title $w "Bit's voice"
     ttk::frame $w.f -padding 12
     pack $w.f -fill both -expand 1
     set f $w.f
     ttk::label $f.lbase -text "Voice"
     ttk::combobox $f.base -values [linsert [gk::voice::bit::voices] 0 "the default voice"] -textvariable gk::voiced::v(base) -state readonly
-    if {$::gk::voiced::v(base) eq ""} {set ::gk::voiced::v(base) "the default voice"}
     bind $f.base <<ComboboxSelected>> {gk::voiced::apply base [expr {$gk::voiced::v(base) eq "the default voice" ? "" : $gk::voiced::v(base)}]}
     grid $f.lbase $f.base -sticky w -pady 6
     foreach {key label from to} {pitch Pitch -12 12 speed Speed 0.5 2 strength Strength 0 1} {
         ttk::label $f.l$key -text $label
-        ttk::scale $f.$key -from $from -to $to -length 320 -variable gk::voiced::v($key)
-        ttk::label $f.v$key -textvariable gk::voiced::v($key) -width 6
+        ttk::scale $f.$key -from $from -to $to -length 320 -variable gk::voiced::v($key) \
+            -command [list gk::voiced::number $key]
+        ttk::label $f.v$key -textvariable gk::voiced::shown($key) -width 6
         bind $f.$key <ButtonRelease-1> [list gk::voiced::apply $key]
         bind $f.$key <KeyRelease> [list gk::voiced::apply $key]
         grid $f.l$key $f.$key $f.v$key -sticky w -pady 6
@@ -350,16 +375,24 @@ proc gk::voiced::show {} {
     return $w
 }
 
-# Puts one setting in the voice (one undo step), or tells why not.
+# Puts one setting in the voice (one undo step), or tells why not. The
+# window then shows the voice of now, also after a value that the check
+# refuses. A value with no change stays out of the undo and of the file:
+# a key that only moves the focus is a release on the slider too.
 proc gk::voiced::apply {key {value ""}} {
     variable note
     if {$value eq "" && $key ne "base"} {set value $::gk::voiced::v($key)}
-    if {$key in {pitch strength}} {set value [format %.1f $value]}
-    if {$key eq "speed"} {set value [format %.2f $value]}
-    if {$key ne "base"} {set ::gk::voiced::v($key) $value}
+    variable formats
+    if {[dict exists $formats $key]} {set value [format [dict get $formats $key] $value]}
+    if {$value == [dict get [gk::voice::bit::get] $key]} {
+        refresh
+        set note ""
+        return 1
+    }
     gk::undo::checkpoint
     if {[catch {gk::voice::bit::change [list $key $value]} m]} {
         set note $m
+        refresh
         return 0
     }
     gk::undo::checkpoint
@@ -369,8 +402,6 @@ proc gk::voiced::apply {key {value ""}} {
 
 proc gk::voiced::reset {} {
     gk::undo::checkpoint
-    set v [gk::voice::bit::change {}]
+    gk::voice::bit::change {}
     gk::undo::checkpoint
-    foreach k {pitch speed strength character} {set ::gk::voiced::v($k) [dict get $v $k]}
-    set ::gk::voiced::v(base) "the default voice"
 }
