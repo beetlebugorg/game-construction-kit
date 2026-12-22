@@ -30,7 +30,7 @@ proc gk::grownups::build {corner} {
     .grownups add command -label "Bit's look..." -command gk::looked::show
     .grownups add command -label "Bit's voice..." -command gk::voiced::show
     .grownups add command -label "C64 ROMs folder..." -command gk::grownups::roms
-    .grownups add command -label "Restart the agent program" -command gk::agent::stop
+    .grownups add command -label "Restart the agent program" -command gk::grownups::restart
     ttk::label $corner -text "Grown-ups" -foreground [gk::theme::color dim] -cursor hand2
     bind $corner <ButtonPress-1> gk::grownups::press
     bind $corner <ButtonRelease-1> gk::grownups::release
@@ -68,8 +68,23 @@ proc gk::grownups::open {} {
     variable opened
     release
     incr opened
-    catch {tk_popup .grownups [winfo rootx $button] [expr {[winfo rooty $button] - 140}]}
+    # The button is narrower while it counts down: the place of its left
+    # edge is right only after the text is "Grown-ups" again. The menu
+    # ends at the top of the button.
+    update idletasks
+    set y [expr {[winfo rooty $button] - [winfo reqheight .grownups]}]
+    catch {tk_popup .grownups [winfo rootx $button] [expr {max(0, $y)}]}
     return .grownups
+}
+
+# Stops the agent program and starts it again, with no request.
+proc gk::grownups::restart {} {
+    gk::agent::stop
+    if {![gk::agent::available]} return
+    if {[catch gk::agent::start m]} {
+        gk::log "agent: $m"
+        gk::drawer::add error $m
+    }
 }
 
 proc gk::grownups::fetch {} {

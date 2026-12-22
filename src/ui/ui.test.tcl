@@ -221,3 +221,38 @@ test talk-type-twice {
     gk::talk::untype
     lappend r [.bar.type get] [winfo manager .bar.type] [winfo manager .bar.bubble]
 } {0 {a red ball} pack {} {} pack}
+
+# The menu opens at the left edge of the corner button, as it reads
+# "Grown-ups", and ends above it.
+test grownups-popup-place {
+    rename tk_popup gk::test::realPopup
+    proc tk_popup {args} {set ::gk::test::popup $args}
+    try {
+        gk::grownups::press
+        update
+        .status.grownups configure -text "Hold 1"
+        gk::grownups::open
+    } finally {
+        rename tk_popup ""
+        rename gk::test::realPopup tk_popup
+    }
+    lassign $::gk::test::popup m x y
+    list $m [expr {$x == [winfo rootx .status.grownups]}] \
+        [expr {$y + [winfo reqheight .grownups] <= [winfo rooty .status.grownups]}]
+} {.grownups 1 1}
+
+# "Restart the agent program" stops the program and starts it again.
+test grownups-restart {
+    set old $::gk::agent
+    set ::gk::agent [list $::gk::exe --script [file join [file dirname $::gk::test::root] tests fake-agent.tcl]]
+    try {
+        gk::agent::start
+        set a [pid $::gk::agent::chan]
+        .grownups invoke 9
+        set b [expr {$::gk::agent::chan eq "" ? "" : [pid $::gk::agent::chan]}]
+    } finally {
+        gk::agent::stop
+        set ::gk::agent $old
+    }
+    list [expr {$b ne ""}] [expr {$a ne $b}]
+} {1 1}
