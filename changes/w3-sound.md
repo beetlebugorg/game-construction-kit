@@ -1,1 +1,2 @@
 - **Sound plots.** A click on a plot shows the level or the frequency at that point in the line below the plots.
+- **NES noise.** The Pitch box is hidden on the noise channel, where it has no effect. A click on the pitch plot of a noise sound selects the noise period.

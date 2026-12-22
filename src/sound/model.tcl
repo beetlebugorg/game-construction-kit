@@ -107,7 +107,9 @@ proc gk::sound::value {d key} {
 
 # Whether a parameter changes the sound of D: the pulse width only with
 # the pulse wave, the filter values only with a filter, the noise values
-# only on the noise channel. The editor shows only these.
+# only on the noise channel, and the frequency on each channel but the
+# noise channel, which plays at its noise period. The editor shows only
+# these.
 proc gk::sound::applies {d name} {
     set chip [dict get $d chip]
     if {$chip eq "sid"} {
@@ -123,6 +125,7 @@ proc gk::sound::applies {d name} {
     switch $name {
         duty {return [string match pulse* $ch]}
         noise_period - noise_short {return [expr {$ch eq "noise"}]}
+        freq {return [expr {$ch ne "noise"}]}
         sweep {return [string match pulse* $ch]}
         sweep_period - sweep_negate - sweep_shift {return [expr {[string match pulse* $ch] && [value $d sweep]}]}
         volume - constant - loop {return [expr {$ch ne "triangle"}]}

@@ -508,7 +508,7 @@ proc gk::sounded::plotClick {x y} {
                 } else {
                     set param [expr {[gk::sound::value $d constant] ? "volume" : "envelope"}]
                     dict set sel param $param
-                            dict set sel value [gk::sound::value $d $param]
+                    dict set sel value [gk::sound::value $d $param]
                 }
                 set lvl [gamekit::sound plot $d envelope 200]
                 dict set sel level [lindex $lvl [expr {min(199, int($k * 200))}]]
@@ -519,6 +519,8 @@ proc gk::sounded::plotClick {x y} {
                 set pts [gamekit::sound plot $d pitch 200]
                 dict set sel hz [format %.1f [lindex $pts [expr {min(199, int($k * 200))}]]]
                 set p [expr {$k < 0.5 ? "freq" : ([dict get $d chip] eq "sid" ? "freq_end" : "sweep_shift")}]
+                # The noise channel plays at its noise period, not at freq.
+                if {[dict get $d chip] eq "apu" && [gk::sound::value $d channel] eq "noise"} {set p noise_period}
                 dict set sel param $p
                 dict set sel value [gk::sound::value $d $p]
             }

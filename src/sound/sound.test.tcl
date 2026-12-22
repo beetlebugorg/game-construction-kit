@@ -105,8 +105,9 @@ test sound-applies-apu {
     set d {chip apu channel pulse1 freq 440}
     list [gk::sound::applies $d noise_period] [gk::sound::applies $d duty] \
         [gk::sound::applies [dict replace $d channel noise] noise_period] \
-        [gk::sound::applies [dict replace $d channel triangle] volume]
-} {0 1 1 0}
+        [gk::sound::applies [dict replace $d channel triangle] volume] \
+        [gk::sound::applies $d freq] [gk::sound::applies [dict replace $d channel noise] freq]
+} {0 1 1 0 1 0}
 
 # pw_end -1 shows as an empty box.
 test sound-pw-end-shown {
@@ -175,3 +176,14 @@ test sound-describe-level-hz {
         [gk::sound::describe {plot pitch time_ms 41 hz 435.3 param freq value 300}] \
         [gk::sound::describe {plot filter hz 632 param cutoff value 1024}]
 } {{envelope plot, attack phase at 1 ms, level 75%, parameter attack = 0} {pitch plot at 41 ms, 435.3 Hz, parameter freq = 300} {filter plot at 632 Hz, parameter cutoff = 1024}}
+
+# A click on the pitch of the noise channel points at the noise period.
+test sounded-noise-pitch-click {
+    gk::sound::save sounds/hiss.sound {chip apu name hiss channel noise noise_period 5 duration_ms 300}
+    gk::sounded::open sounds/hiss.sound
+    update
+    lassign [lsearch -inline -index 0 [gk::sounded::layout] pitch] name x0 y0 x1 y1
+    set s [gk::sounded::plotClick [expr {$x0 + 7}] [expr {($y0 + $y1) / 2}]]
+    file delete [gk::files::abs sounds/hiss.sound]
+    list [dict get $s param] [dict get $s value]
+} {noise_period 5}
