@@ -1,0 +1,1 @@
+- **Sprite editor**: a fast drag paints each pixel of the line, with no gaps. A click between two color boxes, or above or under them, picks no color.

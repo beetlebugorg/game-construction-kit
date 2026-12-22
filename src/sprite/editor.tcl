@@ -29,6 +29,8 @@ namespace eval gk::sprited {
     variable tool paint
     variable zoom 16
     variable start {}
+    # The last point of a paint stroke, in pixels of the frame.
+    variable last {}
     variable dirty 0
     variable problems ""
     variable files {}
@@ -446,14 +448,20 @@ proc gk::sprited::scaled {f colors s {wide 1}} {
     return $data
 }
 
+# The pixel position of a point of the canvas. It can be outside the
+# frame.
+proc gk::sprited::gridAt {x y} {
+    lassign [cell] cw ch
+    set c $::gk::sprited::w.main.body.c
+    list [expr {int(floor(([$c canvasx $x] - 8) / $cw))}] [expr {int(floor(([$c canvasy $y] - 8) / $ch))}]
+}
+
 # The pixel of a point of the canvas, or {} outside the frame.
 proc gk::sprited::pixelAt {x y} {
     variable d
     if {![dict size $d]} {return {}}
-    lassign [cell] cw ch
     set f [current]
-    set px [expr {int(floor(([$::gk::sprited::w.main.body.c canvasx $x] - 8) / $cw))}]
-    set py [expr {int(floor(([$::gk::sprited::w.main.body.c canvasy $y] - 8) / $ch))}]
+    lassign [gridAt $x $y] px py
     if {$px < 0 || $py < 0 || $py >= [llength $f] || $px >= [string length [lindex $f 0]]} {return {}}
     return [list $px $py]
 }
@@ -461,20 +469,27 @@ proc gk::sprited::pixelAt {x y} {
 proc gk::sprited::press {x y} {
     variable tool
     variable start
+    variable last
     set p [pixelAt $x $y]
     if {$p eq ""} return
     set start $p
+    set last $p
     if {$tool eq "paint"} {paintAt {*}$p}
 }
 
 proc gk::sprited::motion {x y} {
     variable tool
     variable start
-    set p [pixelAt $x $y]
-    if {$p eq "" || $start eq ""} return
+    variable d
+    if {$start eq "" || ![dict size $d]} return
     if {$tool eq "paint"} {
-        paintAt {*}$p
+        variable last
+        set p [gridAt $x $y]
+        paintLine {*}$last {*}$p
+        set last $p
     } else {
+        set p [pixelAt $x $y]
+        if {$p eq ""} return
         variable w
         lassign $start x0 y0
         lassign $p x1 y1
@@ -500,6 +515,21 @@ proc gk::sprited::release {x y} {
         selectRect [expr {min($x0, $x1)}] [expr {min($y0, $y1)}] [expr {max($x0, $x1)}] [expr {max($y0, $y1)}]
     }
     set start {}
+}
+
+# Paints the pixels of a line that are in the frame. A fast drag gives
+# few motion events, so the line joins the points of two events. It has
+# one pixel for each step of its longer axis.
+proc gk::sprited::paintLine {x0 y0 x1 y1} {
+    set f [current]
+    set fw [string length [lindex $f 0]]
+    set fh [llength $f]
+    set n [expr {max(abs($x1 - $x0), abs($y1 - $y0))}]
+    for {set i 0} {$i <= $n} {incr i} {
+        set px [expr {$n ? int(round($x0 + double($x1 - $x0) * $i / $n)) : $x0}]
+        set py [expr {$n ? int(round($y0 + double($y1 - $y0) * $i / $n)) : $y0}]
+        if {$px >= 0 && $py >= 0 && $px < $fw && $py < $fh} {paintAt $px $py}
+    }
 }
 
 proc gk::sprited::paintAt {px py} {
@@ -618,9 +648,12 @@ proc gk::sprited::deleteFrame {} {
     save
 }
 
+# A click on a swatch selects its index. The boxes are those of
+# drawSwatches: 40 pixels wide with a gap of 8, from y 4 to 40.
 proc gk::sprited::swatchClick {x y} {
     variable index
     variable d
+    if {$x < 4 || ($x - 4) % 48 > 40 || $y < 4 || $y > 40} return
     set i [expr {int(($x - 4) / 48)}]
     if {$i < 0 || $i >= [llength [gk::sprite::indexNames $d]]} return
     set index $i

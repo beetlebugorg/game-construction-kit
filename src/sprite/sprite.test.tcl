@@ -275,6 +275,48 @@ test sprited-speed-range {
     $gk::sprited::w.main.body.tb.c.f.problems cget -text
 } {Speed is 1 to 30.}
 
+# A fast drag gives few motion events: the stroke paints each pixel of
+# the line between them, and also when the pointer leaves the frame and
+# comes back. A pixel of this sprite is 10 by 10 on the canvas.
+test sprited-fast-stroke {
+    set rel sprites/w3-stroke.sprite
+    gk::sprite::save $rel [gk::sprite::new c64hires]
+    gk::sprited::open $rel
+    set ::gk::sprited::zoom 10
+    set ::gk::sprited::index 1
+    set ::gk::sprited::tool paint
+    # Row 0, columns 0 to 6. Then a diagonal in rows 2 to 5.
+    foreach {x0 y0 x1 y1} {13 13 73 13 13 33 43 63} {
+        gk::sprited::press $x0 $y0
+        gk::sprited::motion $x1 $y1
+        gk::sprited::release $x1 $y1
+    }
+    # Row 8 to the left edge and out of the frame, then back in row 10.
+    gk::sprited::press 43 93
+    gk::sprited::motion -17 93
+    gk::sprited::motion -17 113
+    gk::sprited::motion 23 113
+    gk::sprited::release 23 113
+    set f [lindex [gk::sprite::frames [gk::sprite::load $rel]] 0]
+    file delete [gk::files::abs $rel]
+    lmap y {0 1 2 3 4 5 6 8 9 10} {string range [lindex $f $y] 0 7}
+} {11111110 00000000 10000000 01000000 00100000 00010000 00000000 11110000 00000000 11000000}
+
+# A click between two swatches, or above or under them, picks no color.
+test sprited-swatch-gaps {
+    set rel sprites/w3-swatch.sprite
+    gk::sprite::save $rel [gk::sprite::new c64multi]
+    gk::sprited::open $rel
+    set out {}
+    foreach {x y} {46 20 94 20 190 20 2 20 20 1 20 52 20 66 4 4 44 40 120 20 188 20} {
+        set ::gk::sprited::index 1
+        gk::sprited::swatchClick $x $y
+        lappend out $gk::sprited::index
+    }
+    file delete [gk::files::abs $rel]
+    set out
+} {1 1 1 1 1 1 1 0 0 2 3}
+
 # The preview stops when the file opened has no pictures.
 test sprited-tiles-stop-preview {
     gk::sprited::open sprites/moth.sprite
