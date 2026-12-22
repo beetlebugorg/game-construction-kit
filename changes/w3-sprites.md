@@ -1,1 +1,1 @@
-- **Sprite editor**: a fast drag paints each pixel of the line, with no gaps. A click between two color boxes, or above or under them, picks no color.
+- **Sprite editor**: a fast drag paints each pixel of the line, with no gaps. A click between two color boxes, or above or under them, picks no color. The Speed box accepts decimal numbers only. For a tile set it goes back to 8, and a message explains that tile pictures have no speed.

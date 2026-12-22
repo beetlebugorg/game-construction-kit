@@ -771,19 +771,27 @@ proc gk::sprited::setSpeedText {} {
     set speedText "Speed: $n pictures a second"
 }
 
-# The speed of the Speed box goes in the file.
+# The speed of the Speed box goes in the file, as a decimal number.
 proc gk::sprited::setFps {} {
     variable d
     variable fps
-    if {![string is integer -strict $fps] || $fps < 1 || $fps > 30} {
-        variable w
+    variable w
+    if {![regexp {^0*([1-9][0-9]?)$} $fps -> n] || $n > 30} {
         $w.main.body.tb.c.f.problems configure -text "Speed is 1 to 30."
         set fps [expr {[dict exists $d fps] ? [dict get $d fps] : 8}]
         setSpeedText
         return
     }
-    if {![dict exists $d frames]} return
-    dict set d fps $fps
+    if {![dict exists $d frames]} {
+        set fps 8
+        setSpeedText
+        if {[dict exists $d tiles]} {
+            $w.main.body.tb.c.f.problems configure -text "Tile pictures do not move, so they have no speed."
+        }
+        return
+    }
+    set fps $n
+    dict set d fps $n
     setSpeedText
     save
 }

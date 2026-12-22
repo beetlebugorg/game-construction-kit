@@ -275,6 +275,37 @@ test sprited-speed-range {
     $gk::sprited::w.main.body.tb.c.f.problems cget -text
 } {Speed is 1 to 30.}
 
+# The Speed box accepts a decimal number only, and the file gets it as a
+# plain number.
+test sprited-speed-decimal {
+    set rel sprites/w3-speed.sprite
+    gk::sprite::save $rel [gk::sprite::new c64multi]
+    gk::sprited::open $rel
+    set out {}
+    foreach v {0x10 1e1 12 007} {
+        set gk::sprited::fps $v
+        gk::sprited::setFps
+        lappend out $gk::sprited::fps [dict get [gk::sprite::load $rel] fps]
+    }
+    file delete [gk::files::abs $rel]
+    set out
+} {8 8 8 8 12 12 7 7}
+
+# A tile set has no speed: the Speed box goes back to 8 and a message
+# explains it.
+test sprited-speed-tiles {
+    set rel tilesets/w3-speed.tiles
+    set t [list [dict create key a name A solid 0 rows [lrepeat 8 00000000]]]
+    gk::sprite::save $rel [dict create target c64 palette {0 1 2 3} tiles $t]
+    gk::sprited::open $rel
+    set gk::sprited::fps 12
+    gk::sprited::setFps
+    set out [list $gk::sprited::fps [dict exists [gk::sprite::load $rel] fps] \
+        [$gk::sprited::w.main.body.tb.c.f.problems cget -text]]
+    file delete [gk::files::abs $rel]
+    set out
+} {8 0 {Tile pictures do not move, so they have no speed.}}
+
 # A fast drag gives few motion events: the stroke paints each pixel of
 # the line between them, and also when the pointer leaves the frame and
 # comes back. A pixel of this sprite is 10 by 10 on the canvas.
