@@ -818,6 +818,31 @@ test level-paint-after-undo {
     set r
 } {1 1}
 
+# The stamp of a fresh write has a sum of the file, and a later stamp of
+# the same file has none. A press between the two loads nothing again.
+test level-sync-same-file {
+    gk::app::show levels
+    gk::leveled::open levels/garden-1.level
+    set rel levels/garden-1.level
+    set ::gk::test::opens 0
+    trace add execution gk::leveled::open enter {incr ::gk::test::opens ;#}
+    try {
+        lassign [gk::files::stamp $rel] time size
+        dict set ::gk::files::stamps $rel [list $time $size [gk::files::sum $rel]]
+        file mtime [gk::files::abs $rel] $time
+        gk::leveled::sync
+        set r $::gk::test::opens
+        # Another sum is another file.
+        dict set ::gk::files::stamps $rel [list $time $size 1]
+        gk::leveled::sync
+        lappend r $::gk::test::opens
+    } finally {
+        trace remove execution gk::leveled::open enter {incr ::gk::test::opens ;#}
+        dict set ::gk::files::stamps $rel [gk::files::stamp $rel]
+    }
+    set r
+} {0 1}
+
 # With Objects off, a drag box and a shift-click skip the objects.
 test level-objects-off-group {
     gk::app::show levels

@@ -211,7 +211,7 @@ proc gk::leveled::sync {} {
     variable synced
     if {$path eq "" || $dirty} return
     set s [gk::files::stamp $path]
-    if {[dict exists $::gk::files::stamps $path] && [dict get $::gk::files::stamps $path] eq $s} return
+    if {[dict exists $::gk::files::stamps $path] && ![gk::files::differs $path [dict get $::gk::files::stamps $path] $s]} return
     reload $path
     set synced [list $path $s]
 }
@@ -224,7 +224,7 @@ proc gk::leveled::reload {rel} {
     variable dirty
     variable synced
     if {$rel eq $path && [file exists [gk::files::abs $rel]]} {
-        if {$dirty && [list $rel [gk::files::stamp $rel]] eq $synced} return
+        if {$dirty && [lindex $synced 0] eq $rel && ![gk::files::differs $rel [lindex $synced 1] [gk::files::stamp $rel]]} return
         open $rel
     } elseif {$path ne "" && $kind in {tiles sprite}} {
         open $path
