@@ -2,11 +2,16 @@
 # JSON lines in and out), one long session for each project, with the
 # MCP tools of gamekit (.mcp.json of the project).
 #
-# The program starts at the first request and stays: each request is one
+# The program starts with the window (`warm`), so the first request does
+# not wait for its start, and stays. It sends no message before a
+# request. Each request is one
 # line `{"type":"user",...}` on its stdin. Its stdout gives one JSON line
 # for each event: `system` (the id of the session), `assistant` (text and
 # tool calls, for the log and the caption), and `result` (the end of the
-# turn, with the answer that Bit says, and the count of tokens). The
+# turn, with the answer that Bit says, and the count of tokens). With
+# --include-partial-messages, `stream_event` lines give the text of the
+# answer while the program writes it: each whole sentence goes to the
+# listener as `sentence`, when the next sentence starts (`grow`). The
 # reads run on the event loop, so the window and the game never wait.
 #
 # docs/dev/prompting.md explains the prompt. In short: the system prompt
@@ -37,8 +42,12 @@ namespace eval gk::agent {
     variable queue {}
     variable session ""
     variable watchdog ""
-    # Called with an event: text TEXT, tool NAME, done TEXT, error TEXT.
+    # Called with an event: sentence TEXT, text TEXT, tool NAME, done
+    # TEXT, error TEXT.
     variable listener ""
+    # The text of the block that the program writes, after its last
+    # whole sentence.
+    variable growing ""
     variable turns {}
     # The tools of Claude Code that the program has, and the ones it may
     # use with no question.
@@ -82,7 +91,7 @@ proc gk::agent::argv {} {
     variable session
     variable builtin
     variable tools
-    set cmd [concat [program] [::list -p --input-format stream-json --output-format stream-json --verbose \
+    set cmd [concat [program] [::list -p --input-format stream-json --output-format stream-json --verbose --include-partial-messages \
         --permission-mode acceptEdits --tools [join $builtin ,] --allowedTools [join $tools ,] \
         --strict-mcp-config --setting-sources project --disable-slash-commands \
         --exclude-dynamic-system-prompt-sections]]
@@ -188,6 +197,15 @@ proc gk::agent::start {} {
     }
     fconfigure $chan -blocking 0 -buffering line -translation lf -encoding utf-8
     fileevent $chan readable gk::agent::readable
+}
+
+# Starts the program before the first request. No error reaches the
+# child: the request starts it again and gives the reason.
+proc gk::agent::warm {} {
+    variable chan
+    variable busy
+    if {$chan ne "" || $busy || ![available]} return
+    if {[catch start m]} {gk::log "agent: $m"}
 }
 
 proc gk::agent::stop {} {
@@ -313,6 +331,19 @@ proc gk::agent::readable {} {
     }
 }
 
+# TEXT is the next piece of the answer. A sentence is whole when the
+# next one starts, so a line before a tool call ("Let me look.") is not
+# said: the call comes in place of a next sentence.
+proc gk::agent::grow {text} {
+    variable growing
+    variable listener
+    append growing $text
+    while {[regexp {^\s*(\S.*?[.!?]["')]*)\s+(\S.*)$} $growing -> first rest]} {
+        set growing $rest
+        if {$listener ne ""} {uplevel #0 [::list {*}$listener sentence $first]}
+    }
+}
+
 proc gk::agent::line {line} {
     variable session
     variable busy
@@ -324,6 +355,15 @@ proc gk::agent::line {line} {
             if {[dict exists $d session_id] && $session ne [dict get $d session_id]} {
                 set session [dict get $d session_id]
                 gk::files::write .gamekit/session "$session [promptVersion] [file normalize $::gk::project]\n"
+            }
+        }
+        stream_event {
+            variable growing
+            switch -- [dict getdef $d event type ""] {
+                content_block_start {set growing ""}
+                content_block_delta {
+                    if {[dict getdef $d event delta type ""] eq "text_delta"} {grow [dict get $d event delta text]}
+                }
             }
         }
         assistant {

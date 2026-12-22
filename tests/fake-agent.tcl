@@ -2,7 +2,8 @@
 # JSON lines of `claude -p --input-format stream-json` on stdin and
 # answers each one as Claude Code does, with no model. A request with
 # the word "slow" waits 1.5 s first; "fail" gives an error result;
-# "huge" reports a context of 70000 tokens. With the variable
+# "stream" gives the answer in pieces first, as --include-partial-messages
+# does, 300 ms before the result; "huge" reports a context of 70000 tokens. With the variable
 # GAMEKIT_FAKE_LOG, it appends its arguments and the text of each
 # request to that file, for the tests and the eval of the prompts.
 #
@@ -34,6 +35,14 @@ while {[gets stdin line] >= 0} {
     }
     out type [s assistant] message [ztcl::json object content [ztcl::json array \
         [ztcl::json object type [s text] text [s "Working on it."]]]]
+    if {[string match *stream* $text]} {
+        out type [s stream_event] event [ztcl::json object type [s content_block_start]]
+        foreach piece {"It is lon" "ger now! You" " can try it."} {
+            out type [s stream_event] event [ztcl::json object type [s content_block_delta] \
+                delta [ztcl::json object type [s text_delta] text [s $piece]]]
+        }
+        after 300
+    }
     set used [expr {[string match *huge* $text] ? 70000 : 5000}]
     out type [s result] is_error [ztcl::json bool 0] result [s "It is longer now! You can try it. The end."] \
         usage [ztcl::json object input_tokens [ztcl::json number 3] cache_read_input_tokens [ztcl::json number $used]]
