@@ -12,7 +12,11 @@
 # Copyright (c) 2026 Jeremy Collins
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-namespace eval gk::avatar::edit {}
+namespace eval gk::avatar::edit {
+    variable fields {name colors paint state frame rows shape anchor}
+    # The mouth shapes of docs/avatars.md.
+    variable shapes {rest open A E O U MBP FV L}
+}
 
 proc gk::avatar::edit::own {} {
     return [gk::files::abs .gamekit/avatar]
@@ -40,6 +44,48 @@ proc gk::avatar::edit::describe {} {
     return $out
 }
 
+# Checks the form of the fields A of a change: an error with the reason
+# in plain words for text that is no dict or list, a name that is no
+# field, and a field with a part missing.
+proc gk::avatar::edit::checkFields {a} {
+    variable fields
+    variable shapes
+    if {[catch {dict size $a} n] || !$n} {error "fields is a dict like: name Bit colors {A #ff8800}"}
+    foreach k [dict keys $a] {
+        if {$k ni $fields} {error "I don't know the field \"$k\" of my look: the fields are [join $fields {, }]"}
+    }
+    if {[dict exists $a name] && [string trim [dict get $a name]] eq ""} {error "I need a name"}
+    if {[dict exists $a colors] && ([catch {dict size [dict get $a colors]} n] || !$n)} {
+        error "colors is a dict of a letter and a color, like: A #ff8800"
+    }
+    if {[dict exists $a rows]} {
+        if {[catch {llength [dict get $a rows]}]} {error "rows is a list of rows of color letters"}
+        if {![dict exists $a state] && ![dict exists $a shape]} {error "rows needs a state and a frame, or a shape"}
+    }
+    if {[dict exists $a paint]} {
+        set paint [dict get $a paint]
+        if {[catch {llength $paint} n] || $n != 3 || ![whole [lrange $paint 0 1]]
+            || [catch {llength [lindex $paint 2]} n] || !$n} {
+            error "paint is x, y, and a list of rows, like: 5 0 {AAAA AAAA}"
+        }
+    }
+    if {[dict exists $a anchor]} {
+        set anchor [dict get $a anchor]
+        if {[catch {llength $anchor} n] || $n != 2 || ![whole $anchor]} {error "the anchor is x and y of my mouth, like: 6 10"}
+    }
+    if {[dict exists $a shape]} {
+        # A pack may have more shapes than the list.
+        if {[dict get $a shape] ni $shapes && ![dict exists [gk::bit::pack] mouth shapes [dict get $a shape]]} {error "there is no mouth shape \"[dict get $a shape]\": the shapes are [join $shapes {, }]"}
+        if {![dict exists $a rows]} {error "say the rows of the mouth shape [dict get $a shape]"}
+    }
+}
+
+# Whether each item of LIST is a whole number.
+proc gk::avatar::edit::whole {list} {
+    foreach v $list {if {![string is integer -strict $v]} {return 0}}
+    return 1
+}
+
 # Changes the look with the fields of dict A:
 #
 #   name     a new name
@@ -52,6 +98,7 @@ proc gk::avatar::edit::describe {} {
 #
 # Gives the text of the result, or an error with the reason.
 proc gk::avatar::edit::change {a} {
+    checkFields $a
     set p [gk::bit::pack]
     if {[dict exists $a name]} {dict set p name [dict get $a name]}
     if {[dict exists $a colors]} {
@@ -69,7 +116,8 @@ proc gk::avatar::edit::change {a} {
     if {[dict exists $a paint]} {
         lassign [dict get $a paint] x y rows
         lassign [dict get $p size] w h
-        if {$x < 0 || $y < 0 || $x + [string length [lindex $rows 0]] > $w || $y + [llength $rows] > $h} {
+        set wide [tcl::mathfunc::max {*}[lmap row $rows {string length $row}]]
+        if {$x < 0 || $y < 0 || $x + $wide > $w || $y + [llength $rows] > $h} {
             error "the paint goes off the picture"
         }
         dict for {s v} [dict get $p states] {

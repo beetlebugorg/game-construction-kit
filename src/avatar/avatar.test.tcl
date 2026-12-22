@@ -132,6 +132,27 @@ test avatar-tool-refused {
     list $m [dict get [gk::bit::pack] name]
 } {{I can't do that: I need my mouth to talk: the shape open is empty. I kept my look.} Bit}
 
+# Fields with a wrong form are refused with a reason, and the look stays.
+test avatar-tool-bad-fields {
+    gk::avatar::edit::reset
+    set open [format %c 123]
+    set out {}
+    foreach f [list {name {}} {anchor {x y}} {colors {}} {colors {A}} "name ${open}un" {} {colour {A #00ff00}} \
+        {paint {0 0}} {paint {a b {AA}}} {shape open} {shape nope rows {A}} {rows {A}}] {
+        lappend out [catch {gk::tools::avatar [list action set fields $f]} m] [regsub {[:,].*} $m ""]
+    }
+    lappend out [file exists [gk::files::abs .gamekit/avatar/avatar.json]]
+} {1 {I need a name} 1 {the anchor is x and y of my mouth} 1 {colors is a dict of a letter and a color}\
+ 1 {colors is a dict of a letter and a color} 1 {fields is a dict like} 1 {fields is a dict like}\
+ 1 {I don't know the field "colour" of my look} 1 {paint is x} 1 {paint is x}\
+ 1 {say the rows of the mouth shape open} 1 {there is no mouth shape "nope"} 1 {rows needs a state and a frame} 0}
+
+# A later row that is wider than the first is off the picture too.
+test avatar-paint-wide-row {
+    catch {gk::avatar::edit::change [list paint [list 0 0 [list A [string repeat A 40]]]]} m
+    set m
+} {the paint goes off the picture}
+
 test voice-tool {
     gk::tools::voice {action set fields {character robot strength 0.8 pitch -3}}
     set v [gk::voice::bit::get]
