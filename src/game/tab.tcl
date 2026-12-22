@@ -42,15 +42,16 @@ proc gk::game::build {w} {
     pack $w.play.go $w.play.pause $w.play.reset $w.play.sound -side left -padx 2
     ttk::frame $w.body
     set screen [gk::play::build $w.body]
-    ttk::label $w.body.keys -text "Keys: arrows, X = A, Z = B, Return = Start, Tab = Select" -font [gk::theme::font small]
-    text $w.out -height 8 -width 24 -wrap word -font [gk::theme::font mono] -relief flat -borderwidth 0
+    ttk::label $w.body.keys -text "Keys: arrows, X = A, Z = B, Return = Start, Tab or right Shift = Select" -font [gk::theme::font small]
+    text $w.out -height 8 -width 24 -wrap word -font [gk::theme::font mono] -relief flat -borderwidth 0 -state disabled
     grid $screen -in $w.body -row 0 -column 0 -sticky nw
     grid $w.body.keys -in $w.body -row 1 -column 0 -sticky nw -pady 4
     grid $w.out -in $w.body -row 0 -column 1 -rowspan 2 -sticky nsew -padx {8 0}
     grid columnconfigure $w.body 1 -weight 1 -minsize 200
     grid rowconfigure $w.body 1 -weight 1
-    # The picture of the game fits the room that the tab has.
-    bind $w.body <Configure> {gk::play::fit [expr {%w - 216}] [expr {%h - [winfo reqheight %W.keys] - 8}]}
+    # The picture of the game fits the room that the tab has, and the help
+    # of the keys wraps below it, so the output keeps its width.
+    bind $w.body <Configure> {%W.keys configure -wraplength [expr {max(120, min(448, %w - 216))}]; gk::play::fit [expr {%w - 216}] [expr {%h - [winfo reqheight %W.keys] - 8}]}
     pack $w.bar -side top -fill x -padx 8 -pady {8 2}
     pack $w.play -side top -fill x -padx 8 -pady {2 6}
     pack $w.body -side top -fill both -expand 1 -padx 8 -pady {0 8}
@@ -81,6 +82,8 @@ proc gk::game::show {text} {
     $w.out configure -state normal
     $w.out delete 1.0 end
     $w.out insert end $text
+    # The pane shows text and has no typing: a copy of it still works.
+    $w.out configure -state disabled
 }
 
 # Runs one action of the target and gives its text.

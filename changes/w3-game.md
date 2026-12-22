@@ -1,0 +1,1 @@
+- **Game tab**: the output pane is read-only, and the help of the keys names the right Shift key for Select.

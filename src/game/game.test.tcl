@@ -305,3 +305,24 @@ test game-missing-script {
         gk::game::run build
     }
 } {The project has no game.tcl. Put the game script in the project folder.}
+
+# The output pane shows the text of the last action and is read-only.
+test game-output-read-only {
+    set out $::gk::game::w.out
+    set r [$out cget -state]
+    gk::game::show "first"
+    gk::game::show "second"
+    $out insert end typed
+    lappend r [$out cget -state] [$out get 1.0 end-1c]
+} {disabled disabled second}
+
+# The help of the keys names each key of the pad.
+test game-key-help-complete {
+    set text [$::gk::game::w.body.keys cget -text]
+    set missing {}
+    foreach sym [dict keys $gk::play::keys] {
+        set name [dict getdef {Up arrows Down arrows Left arrows Right arrows Shift_R {right Shift}} $sym $sym]
+        if {![string match -nocase "*$name*" $text]} {lappend missing $sym}
+    }
+    set missing
+} {}
