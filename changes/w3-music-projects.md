@@ -1,1 +1,3 @@
 - **Same name in the game.** Two sprites, levels, sounds, or tunes whose names differ only in `-` and `_` have the same proc in the game. The export and the build now name the two files, so that you can rename one ([#3](https://github.com/beetlebugorg/game-construction-kit/issues/3)).
+- **Play an empty tune.** Play on a tune with no notes shows a message: put a note in the grid first.
+- **Highest notes.** The grid of the Music tab stops at the octaves that a tune can have. A click over the highest note no longer gives an error.

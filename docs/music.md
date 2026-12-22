@@ -18,7 +18,7 @@ The grid has a column for each step and a row for each note. A C row has its nam
 - Click an empty cell to put a note there. You hear it.
 - Drag to the right to make the note longer.
 - Click a note to remove it.
-- Higher and Lower move the grid by one octave.
+- Higher and Lower move the grid by one octave, from C0 to B7.
 - Speed sets the beats a minute.
 
 The notes of the track that you picked are full boxes. The notes of the other tracks are empty boxes with dashes. A track plays one note at a time, so a new note removes the notes of its track that it overlaps.

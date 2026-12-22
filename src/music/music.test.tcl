@@ -240,16 +240,52 @@ test tune-legend-speed {
 test tune-shift-range {
     gk::tune::save music/shift.tune [gk::tune::new sid]
     gk::app::openFile music/shift.tune
-    set gk::tuned::low 96
+    set gk::tuned::low 72
+    gk::tuned::shift 12
     gk::tuned::shift 12
     set up $gk::tuned::low
-    set gk::tuned::low 0
+    set gk::tuned::low 24
+    gk::tuned::shift -12
     gk::tuned::shift -12
     set r [list $up $gk::tuned::low]
     gk::tuned::stop
     file delete [gk::files::abs music/shift.tune]
     set r
-} {103 0}
+} {84 12}
+
+# A tune with C7 opens at the highest octaves, and Higher does not move
+# the grid down. A click on the row over B7 puts no note.
+test tune-highest-row {
+    gk::tune::save music/high.tune [gk::tune::putNote [gk::tune::new sid] 0 0 C7 1]
+    gk::app::openFile music/high.tune
+    set gk::tuned::track 0
+    gk::tuned::fitTrack
+    set a $gk::tuned::low
+    gk::tuned::shift 12
+    lappend a $gk::tuned::low
+    set c $gk::tuned::w.main.view.c
+    $c xview moveto 0
+    $c yview moveto 0
+    set x [expr {$gk::tuned::left + 2 * $gk::tuned::cw + 5}]
+    lappend a [gk::tuned::cellAt $x 5] [gk::tuned::cellAt $x [expr {$gk::tuned::ch + 5}]]
+    gk::tuned::press $x 5
+    gk::tuned::release
+    lappend a [dict get [lindex [dict get [gk::tune::load music/high.tune] tracks] 0] notes]
+    file delete [gk::files::abs music/high.tune]
+    set a
+} {84 84 {} {2 B7} {0 C7 1}}
+
+# Play on a tune with no notes stays off and says what to do.
+test tune-play-empty {
+    gk::tune::save music/none.tune [gk::tune::new sid]
+    gk::app::openFile music/none.tune
+    set w $gk::tuned::w.main
+    gk::tuned::togglePlay
+    set r [list $gk::tuned::playing [$w.top.play cget -text] [string match "The tune has no notes yet.*" [$w.info cget -text]]]
+    gk::tuned::stop
+    file delete [gk::files::abs music/none.tune]
+    set r
+} {0 {Play it!} 1}
 
 test tune-no-track {
     gk::tune::save music/empty.tune [dict replace [gk::tune::new sid] tracks {}]

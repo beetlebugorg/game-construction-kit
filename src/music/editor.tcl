@@ -25,6 +25,11 @@ namespace eval gk::tuned {
     # The lowest note of the grid (MIDI), and the size of a cell.
     variable low 60
     variable rows 25
+    # The range of low: C0 to C6. The highest note of a tune is B7
+    # (gk::tune::number), so with low at C6 the top row has no note.
+    variable lowest 12
+    variable highest 84
+    variable maxNote 107
     variable cw 28
     variable ch 21
     variable drawnHeight 0
@@ -278,6 +283,8 @@ proc gk::tuned::fitTrack {} {
     variable d
     variable track
     variable low
+    variable lowest
+    variable highest
     set nums {}
     # A tune with no track has no notes: the grid starts at the default.
     set t [lindex [dict get $d tracks] $track]
@@ -287,24 +294,18 @@ proc gk::tuned::fitTrack {} {
         }
     }
     if {[llength $nums]} {
-        set low [expr {12 * ([tcl::mathfunc::min {*}$nums] / 12)}]
+        set low [expr {max($lowest, min($highest, 12 * ([tcl::mathfunc::min {*}$nums] / 12)))}]
     } else {
         set low [expr {$track == 0 ? 60 : 36}]
     }
 }
 
-# Moves the grid by k rows. The grid stays within the notes 0 to 127, and
-# a move never goes against its direction when the grid is already past
-# the end.
+# Moves the grid by k rows, within the octaves that a tune can have.
 proc gk::tuned::shift {k} {
     variable low
-    variable rows
-    set top [expr {127 - $rows + 1}]
-    if {$k > 0} {
-        set low [expr {max($low, min($top, $low + $k))}]
-    } else {
-        set low [expr {min($low, max(0, $low + $k))}]
-    }
+    variable lowest
+    variable highest
+    set low [expr {max($lowest, min($highest, $low + $k))}]
     draw
 }
 
@@ -339,6 +340,7 @@ proc gk::tuned::draw {} {
     variable track
     variable problems
     variable shown
+    variable maxNote
     if {$w eq "" || ![dict size $d]} return
     set c $w.main.view.c
     $c delete all
@@ -356,7 +358,7 @@ proc gk::tuned::draw {} {
         if {$r < $rows} {
             set num [expr {$low + $rows - 1 - $r}]
             set name [gk::tune::name $num]
-            if {[regexp {^C[0-9]$} $name]} {
+            if {$num <= $maxNote && [regexp {^C[0-9]$} $name]} {
                 $c create text [expr {$left - 6}] [expr {$y + $ch / 2}] -text $name -anchor e -fill [gk::theme::color text] -font [gk::theme::font small]
             }
         }
@@ -418,6 +420,7 @@ proc gk::tuned::cellAt {x y} {
     variable ch
     variable rows
     variable low
+    variable maxNote
     variable d
     if {![dict size $d]} {return ""}
     set c $w.main.view.c
@@ -426,7 +429,9 @@ proc gk::tuned::cellAt {x y} {
     set s [expr {int(floor(($cx - $left) / double($cw)))}]
     set r [expr {int(floor($cy / double($ch)))}]
     if {$s < 0 || $s >= [dict get $d steps] || $r < 0 || $r >= $rows} {return ""}
-    return [list $s [gk::tune::name [expr {$low + $rows - 1 - $r}]]]
+    set num [expr {$low + $rows - 1 - $r}]
+    if {$num > $maxNote} {return ""}
+    return [list $s [gk::tune::name $num]]
 }
 
 proc gk::tuned::press {x y} {
@@ -520,6 +525,10 @@ proc gk::tuned::togglePlay {} {
     }
     if {[llength [gk::tune::check $d]]} {
         $w.main.info configure -text "Fix the problems first: [join [gk::tune::check $d] {; }]"
+        return
+    }
+    if {![llength [concat {*}[lmap t [dict get $d tracks] {dict get $t notes}]]]} {
+        $w.main.info configure -text "The tune has no notes yet. Click a cell of the grid to put a note there, then press Play."
         return
     }
     stopReveal
