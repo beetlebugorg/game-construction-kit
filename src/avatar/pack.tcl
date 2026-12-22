@@ -108,9 +108,9 @@ proc gk::avatar::checkGrid {p g w h what} {
     return {}
 }
 
-# A grid of a photo image: a letter for each color (new colors get the
-# next letter of COLORS, a dict that the caller keeps), "." for an empty
-# pixel.
+# A grid of a photo image: a letter for each color (a new color gets the
+# first free letter of COLORS, a dict that the caller keeps), "." for an
+# empty pixel.
 proc gk::avatar::fromPhoto {img colorsVar} {
     variable letters
     upvar 1 $colorsVar colors
@@ -126,8 +126,8 @@ proc gk::avatar::fromPhoto {img colorsVar} {
             set ch ""
             dict for {k v} $colors {if {$v eq $hex} {set ch $k; break}}
             if {$ch eq ""} {
-                set ch [string index $letters [dict size $colors]]
-                if {$ch eq ""} {error "a look has 16 colors at most"}
+                if {[dict size $colors] >= 16} {error "a look has 16 colors at most"}
+                foreach ch [split $letters ""] {if {![dict exists $colors $ch]} break}
                 dict set colors $ch $hex
             }
             append row $ch
@@ -186,7 +186,31 @@ proc gk::avatar::load {dir} {
         incr total [file size $path]
     }
     if {$total > $maxBytes} {error "the look is bigger than 1 MB"}
-    set colors {}
+    # The colors of avatar.json keep their letters. When they leave no
+    # room for the colors of PNGs that another program changed, the PNGs
+    # alone give the colors.
+    set named [namedColors $d]
+    if {![dict size $named] || [catch {grids $dir $d $named} p]} {set p [grids $dir $d {}]}
+    set problems [check $p]
+    if {[llength $problems]} {error [join $problems "; "]}
+    return $p
+}
+
+# The colors of avatar.json D: {LETTER #rrggbb ...}, with no bad entry.
+proc gk::avatar::namedColors {d} {
+    set out {}
+    if {![dict exists $d colors]} {return $out}
+    dict for {k v} [dict get $d colors] {
+        if {[string length $k] == 1 && $k ne "." && [regexp {^#[0-9a-fA-F]{6}$} $v]} {
+            dict set out $k [string tolower $v]
+        }
+    }
+    return $out
+}
+
+# The pack of avatar.json D in folder DIR, with the grids of its PNGs.
+# COLORS are the colors that have a letter before the first PNG.
+proc gk::avatar::grids {dir d colors} {
     set p [dict create name [dict get $d name] size [dict get $d size] schemes {}]
     if {[dict exists $d schemes]} {dict set p schemes [dict get $d schemes]}
     if {[dict exists $d lights]} {dict set p lights [dict get $d lights]}
@@ -207,8 +231,6 @@ proc gk::avatar::load {dir} {
         dict set p blink frames [lmap n [dict get $d blink frames] {apply $read $n}]
     }
     dict set p colors $colors
-    set problems [check $p]
-    if {[llength $problems]} {error [join $problems "; "]}
     return $p
 }
 
@@ -241,7 +263,8 @@ proc gk::avatar::save {p dir} {
     set mouth [$J object anchor [$J array [$J number $ax] [$J number $ay]] \
         on [$J array {*}[lmap s [dict get $p mouth on] {$J string $s}]] shapes [$J object {*}$shapes]]
     set fields [list name [$J string [dict get $p name]] \
-        size [$J array {*}[lmap n [dict get $p size] {$J number $n}]] states [$J object {*}$states] mouth $mouth]
+        size [$J array {*}[lmap n [dict get $p size] {$J number $n}]] \
+        colors [$J object {*}[concat {*}[lmap {k v} [dict get $p colors] {list $k [$J string $v]}]]] states [$J object {*}$states] mouth $mouth]
     if {[dict exists $p blink]} {
         set names {}
         set i 0

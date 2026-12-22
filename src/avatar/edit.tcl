@@ -141,6 +141,7 @@ proc gk::avatar::edit::change {a} {
     }
     if {[dict exists $a shape]} {dict set p mouth shapes [dict get $a shape] [dict get $a rows]}
     if {[dict exists $a anchor]} {dict set p mouth anchor [dict get $a anchor]}
+    if {[dict exists $a colors]} {set p [makeRoom $p [dict keys [dict get $a colors]]]}
     set problems [gk::avatar::check $p]
     if {[llength $problems]} {
         error "I can't do that: [join $problems {; }]. I kept my look."
@@ -150,6 +151,23 @@ proc gk::avatar::edit::change {a} {
     gk::bit::reload
     gk::undo::checkpoint
     return "Bit's look: [dict get $p name]"
+}
+
+# Pack P with 16 colors at most, when that is possible: the first colors
+# that no cell uses go away. The colors of KEEP stay.
+proc gk::avatar::edit::makeRoom {p keep} {
+    set extra [expr {[dict size [dict get $p colors]] - 16}]
+    if {$extra <= 0} {return $p}
+    set cells [join [dict get $p mouth shapes] ""]
+    dict for {s v} [dict get $p states] {append cells [join [dict get $v frames] ""]}
+    if {[dict exists $p blink]} {append cells [join [dict get $p blink frames] ""]}
+    foreach k [dict keys [dict get $p colors]] {
+        if {$extra > 0 && $k ni $keep && [string first $k $cells] < 0} {
+            dict unset p colors $k
+            incr extra -1
+        }
+    }
+    return $p
 }
 
 # The scheme keys are the hex colors of the grids (bit.tcl draw), so a

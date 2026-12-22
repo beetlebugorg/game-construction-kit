@@ -73,7 +73,7 @@ proc gk::bit::reload {} {
     }
     # The window of the look shows the look of now, also after an undo,
     # so the next stroke starts from it.
-    if {[info exists ::gk::looked::w] && [winfo exists $::gk::looked::w]} {catch gk::looked::pick}
+    if {[info exists ::gk::looked::w] && [winfo exists $::gk::looked::w]} {catch gk::looked::fill}
     return $problem
 }
 

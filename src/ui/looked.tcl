@@ -9,8 +9,10 @@
 # The look: a list of the parts (each frame of each state, each mouth
 # shape), the cells of the part at up to 40 pixels, and the colors
 # of the look. A click or a drag paints a cell with the color; the right
-# button clears it. The change goes in at the release of the button. On
-# a frame, a black and white box marks the place of the mouth.
+# button clears it. The change goes in at the release of the button. The
+# arrow keys move a cursor cell, Return or space paints it, and Delete
+# clears it. On a frame, a black and white box marks the place of the
+# mouth.
 #
 # The voice: the base voice, the pitch, the speed, the character and its
 # strength, as sliders and buttons, and a test line.
@@ -26,6 +28,10 @@ namespace eval gk::looked {
     variable cell 20
     variable side 640
     variable note ""
+    # The cell of the keys: {x y}.
+    variable cursor {0 0}
+    # The colors that the swatches show.
+    variable swatches {}
 }
 
 # The parts of the look: {label kind key index}.
@@ -61,33 +67,53 @@ proc gk::looked::show {} {
     # the canvas.
     variable side [expr {max(320, min(640, [lindex [gk::app::workArea] 3] - 32 - 260))}]
     canvas $w.main.c -width [expr {$side + 20}] -height [expr {$side + 20}] -highlightthickness 0 -background [gk::theme::color canvas]
-    bind $w.main.c <ButtonPress-1> {gk::looked::paint %x %y}
+    $w.main.c configure -takefocus 1
+    ztk::accessible $w.main.c -name "The cells of the picture"
+    bind $w.main.c <ButtonPress-1> {focus %W; gk::looked::paint %x %y}
     bind $w.main.c <B1-Motion> {gk::looked::paint %x %y}
     bind $w.main.c <ButtonRelease-1> gk::looked::commit
     bind $w.main.c <ButtonPress-3> {gk::looked::paint %x %y .}
     bind $w.main.c <B3-Motion> {gk::looked::paint %x %y .}
     bind $w.main.c <ButtonRelease-3> gk::looked::commit
+    # The `break` keeps space and Return from the keys that talk to Bit.
+    foreach k {Left Right Up Down Return space Delete BackSpace} {
+        bind $w.main.c <KeyPress-$k> {gk::looked::key %K; break}
+    }
+    bind $w.main.c <KeyRelease-space> break
+    bind $w.main.c <FocusOut> {%W delete cursor}
     ttk::frame $w.main.colors
     ttk::label $w.main.note -textvariable gk::looked::note -wraplength [expr {$side}]
     ttk::frame $w.main.bar
     ttk::button $w.main.bar.say -text "Say a test line" -command {gk::talk::speak "Hi! This is how I look now."}
     ttk::button $w.main.bar.color -text "New color..." -command gk::looked::newColor
-    ttk::button $w.main.bar.reset -text "Back to normal" -command {gk::avatar::edit::reset; gk::looked::fill}
+    ttk::button $w.main.bar.reset -text "Back to normal" -command gk::avatar::edit::reset
     pack $w.main.bar.say $w.main.bar.color $w.main.bar.reset -side left -padx 4
     pack $w.main.c $w.main.colors $w.main.note $w.main.bar -side top -anchor w -pady 4
     pack $w.main -side left -fill both -expand 1 -padx 8 -pady 8
     fill
+    trace remove variable ::gk::looked::color write gk::looked::changed
+    trace add variable ::gk::looked::color write gk::looked::changed
     return $w
 }
 
-# The list of the parts and the colors, after a change of the pack.
+proc gk::looked::changed {args} {
+    variable w
+    if {[winfo exists $w.main.colors.mnone]} mark
+}
+
+# The list of the parts, the colors, and the cells, after a change of the
+# pack. The list and the swatches change only when their contents do, so
+# a stroke keeps the scroll of the list and the focus.
 proc gk::looked::fill {} {
     variable w
     variable part
     if {![winfo exists $w]} return
-    $w.left.parts delete 0 end
     set all [parts]
-    foreach x $all {$w.left.parts insert end [lindex $x 0]}
+    set labels [lmap x $all {lindex $x 0}]
+    if {[$w.left.parts get 0 end] ne $labels} {
+        $w.left.parts delete 0 end
+        $w.left.parts insert end {*}$labels
+    }
     set i [lsearch -exact -index 0 $all [lindex $part 0]]
     if {$i < 0} {set i 0}
     $w.left.parts selection clear 0 end
@@ -99,16 +125,42 @@ proc gk::looked::fill {} {
 proc gk::looked::colors {} {
     variable w
     variable color
+    variable swatches
+    set all [dict get [gk::bit::pack] colors]
+    if {$color ne "." && ![dict exists $all $color]} {
+        set color [expr {[dict size $all] ? [lindex $all 0] : "."}]
+    }
+    if {[winfo exists $w.main.colors.none] && $all eq $swatches} return
+    set swatches $all
     foreach c [winfo children $w.main.colors] {destroy $c}
-    set p [gk::bit::pack]
     radiobutton $w.main.colors.none -text none -variable gk::looked::color -value . -indicatoron 0 -width 6
-    pack $w.main.colors.none -side left -padx 2
-    dict for {k v} [dict get $p colors] {
+    set names {none .}
+    dict for {k v} $all {
         radiobutton $w.main.colors.c$k -text "" -variable gk::looked::color -value $k -indicatoron 0 \
             -width 3 -background $v -selectcolor $v -activebackground $v
-        pack $w.main.colors.c$k -side left -padx 2
+        ztk::accessible $w.main.colors.c$k -name "Color $v"
+        lappend names c$k $k
     }
-    if {![dict exists $p colors $color]} {set color [lindex [dict keys [dict get $p colors]] 0]}
+    set col 0
+    foreach {name k} $names {
+        frame $w.main.colors.m$name -height 4
+        grid $w.main.colors.$name -row 0 -column $col -padx 2
+        grid $w.main.colors.m$name -row 1 -column $col -padx 2 -pady {3 0} -sticky ew
+        incr col
+    }
+    mark
+}
+
+# Draws a line under the swatch of the color that paints: the theme draws
+# a selected swatch as the others.
+proc gk::looked::mark {} {
+    variable w
+    variable color
+    set on [expr {$color eq "." ? "mnone" : "mc$color"}]
+    foreach m [winfo children $w.main.colors] {
+        if {[winfo class $m] ne "Frame"} continue
+        $m configure -background [gk::theme::color [expr {[winfo name $m] eq $on ? "text" : "bg"}]]
+    }
 }
 
 # Shows the part that the list selects.
@@ -119,14 +171,17 @@ proc gk::looked::pick {} {
     set i [$w.left.parts curselection]
     if {$i eq ""} return
     set part [lindex [parts] $i]
+    set grid [stored]
+    draw
+}
+
+# The grid of the part in the pack.
+proc gk::looked::stored {} {
+    variable part
     set p [gk::bit::pack]
     lassign $part - kind key index
-    if {$kind eq "state"} {
-        set grid [lindex [dict get $p states $key frames] $index]
-    } else {
-        set grid [dict get $p mouth shapes $key]
-    }
-    draw
+    if {$kind eq "state"} {return [lindex [dict get $p states $key frames] $index]}
+    return [dict get $p mouth shapes $key]
 }
 
 proc gk::looked::draw {} {
@@ -171,11 +226,43 @@ proc gk::looked::paint {x y {with ""}} {
     draw
 }
 
-# Puts the painted part in the look (one undo step), or tells why not.
+# Moves the cursor cell of the keys by one cell, or paints or clears it.
+proc gk::looked::key {k} {
+    variable w
+    variable grid
+    variable cell
+    variable cursor
+    lassign $cursor cx cy
+    # A mouth shape is smaller than a frame.
+    set maxx [expr {[string length [lindex $grid 0]] - 1}]
+    set maxy [expr {[llength $grid] - 1}]
+    set cx [expr {max(0, min($maxx, $cx))}]
+    set cy [expr {max(0, min($maxy, $cy))}]
+    switch -- $k {
+        Left {set cx [expr {max(0, $cx - 1)}]}
+        Right {set cx [expr {min($maxx, $cx + 1)}]}
+        Up {set cy [expr {max(0, $cy - 1)}]}
+        Down {set cy [expr {min($maxy, $cy + 1)}]}
+        default {
+            paint [expr {$cx * $cell}] [expr {$cy * $cell}] [expr {$k in {Delete BackSpace} ? "." : ""}]
+            commit
+        }
+    }
+    set cursor [list $cx $cy]
+    $w.main.c delete cursor
+    gk::theme::mark $w.main.c [expr {$cx * $cell}] [expr {$cy * $cell}] [expr {($cx + 1) * $cell}] [expr {($cy + 1) * $cell}] cursor {2 2}
+}
+
+# Puts the painted part in the look (one undo step), or tells why not. A
+# part with no change stays out of the undo and of the files.
 proc gk::looked::commit {} {
     variable part
     variable grid
     variable note
+    if {$grid eq [stored]} {
+        set note ""
+        return 1
+    }
     lassign $part - kind key index
     set a [expr {$kind eq "state" ? [list state $key frame $index rows $grid] : [list shape $key rows $grid]}]
     if {[catch {gk::avatar::edit::change $a} m]} {
@@ -187,12 +274,19 @@ proc gk::looked::commit {} {
     return 1
 }
 
-# Adds a color to the look, from the color dialog.
+# Adds a color to the look, from the color dialog, and selects it. A
+# color that the look has is only selected.
 proc gk::looked::newColor {} {
     variable color
     set v [tk_chooseColor -title "A new color for Bit"]
     if {$v eq ""} return
     set p [gk::bit::pack]
+    dict for {k old} [dict get $p colors] {
+        if {$old eq [string tolower $v]} {
+            set color $k
+            return
+        }
+    }
     foreach k [split abcdefghijklmnopqrstuvwxyz ""] {
         if {![dict exists $p colors $k]} break
     }
@@ -200,8 +294,8 @@ proc gk::looked::newColor {} {
         set ::gk::looked::note $m
         return
     }
+    set ::gk::looked::note ""
     set color $k
-    fill
 }
 
 namespace eval gk::voiced {

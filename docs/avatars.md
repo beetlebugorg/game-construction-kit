@@ -29,6 +29,7 @@ The fields of `avatar.json`:
 |---|---|
 | `name` | The name of the look, such as "Bit" or "Bit with a hat". |
 | `size` | `[w, h]` in cells, from 16 to 32. |
+| `colors` | Optional: the letter of each color in the text grids (`{"a": "#1d2238"}`). It keeps the letters steady, and keeps a new color that no cell uses yet. A color of a PNG with no entry gets the next free letter. |
 | `states` | For each state: `frames` (the PNG names) and `fps`. |
 | `mouth.anchor` | `[x, y]`: the top left cell of the mouth on each frame. |
 | `mouth.shapes` | The PNG of each shape: `rest` and `open` at least, and also `A`, `E`, `O`, `U`, `MBP`, `FV`, and `L` (L and TH). A missing shape uses the nearest one: `open` for A, E, O, U, and L, and `rest` for MBP and FV. |
@@ -61,7 +62,7 @@ A voice is a base voice and its settings, in `.gamekit/voice.json` of the projec
 
 A voice pack is a voice of a local engine that gamekit supports: its model files and a `voice.json` with the name, the language, the engine, and the license. gamekit makes no voice from a recording of a person.
 
-In the grown-ups' menu, "Bit's look..." shows each frame, mouth shape, and color of the look, with the place of the mouth, and a grown-up paints the cells (the right button clears one). "Bit's voice..." shows the base voice, the pitch, the speed, the character, and its strength as sliders and buttons, with a test line. Bit on the bar is the live preview. Each change keeps the rules above and is one undo step.
+In the grown-ups' menu, "Bit's look..." shows each frame, mouth shape, and color of the look, with the place of the mouth, and a grown-up paints the cells (the right button clears one). With the keyboard, the arrow keys move over the cells, Return or space paints one, and Delete clears it. "Bit's voice..." shows the base voice, the pitch, the speed, the character, and its strength as sliders and buttons, with a test line. Bit on the bar is the live preview. Each change keeps the rules above and is one undo step.
 
 ## The MCP tools
 

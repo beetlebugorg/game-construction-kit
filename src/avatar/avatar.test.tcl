@@ -204,3 +204,148 @@ test voiced-slider {
     destroy $gk::voiced::w
     set r
 } {5.0 0}
+
+# The letters of the colors stay after a save, so the swatch that is
+# selected paints its own color in each stroke.
+test looked-letters-stay {
+    gk::avatar::edit::reset
+    gk::looked::show
+    set before [dict get [gk::bit::pack] colors]
+    set gk::looked::color [lindex [dict keys $before] 3]
+    set want [lindex [dict values $before] 3]
+    gk::looked::paint 10 10
+    gk::looked::commit
+    gk::looked::paint 50 10
+    gk::looked::commit
+    set after [dict get [gk::bit::pack] colors]
+    set row [lindex [gk::looked::stored] 0]
+    set r [list [expr {$before eq $after}] \
+        [expr {[dict get $after [string index $row 0]] eq $want}] [expr {[dict get $after [string index $row 1]] eq $want}]]
+    gk::avatar::edit::reset
+    destroy $gk::looked::w
+    set r
+} {1 1 1}
+
+# A click outside the cells, or a paint of the same color, changes no
+# file and adds no undo step.
+test looked-no-change {
+    gk::avatar::edit::reset
+    gk::looked::show
+    set n [llength $gk::undo::stack]
+    gk::looked::paint 5000 5000
+    set r [list [gk::looked::commit] [file exists [gk::files::abs .gamekit/avatar/avatar.json]] [expr {[llength $gk::undo::stack] - $n}]]
+    destroy $gk::looked::w
+    set r
+} {1 0 0}
+
+# A new color with no cell stays, with a swatch that is selected, and it
+# paints. The undo removes the swatch.
+test looked-new-color {
+    gk::avatar::edit::reset
+    gk::looked::show
+    set c $gk::looked::w.main.colors
+    set n [llength [lsearch -all -glob [winfo children $c] *.c?]]
+    rename tk_chooseColor gk::test::chooseColor
+    proc tk_chooseColor {args} {return #FF8800}
+    try {
+        gk::looked::newColor
+        set k $gk::looked::color
+        set r [list [dict get [gk::bit::pack] colors $k] [expr {[llength [lsearch -all -glob [winfo children $c] *.c?]] - $n}] [$c.c$k cget -background]]
+        gk::looked::paint 10 10
+        lappend r [gk::looked::commit] [expr {[string index [lindex [gk::looked::stored] 0] 0] eq $k}]
+        # The same color again selects the swatch.
+        set gk::looked::color .
+        gk::looked::newColor
+        lappend r [expr {$gk::looked::color eq $k}] [expr {[llength [lsearch -all -glob [winfo children $c] *.c?]] - $n}]
+        gk::undo::oops
+        gk::undo::oops
+        lappend r [expr {[llength [lsearch -all -glob [winfo children $c] *.c?]] - $n}] [expr {$gk::looked::color in [dict keys [dict get [gk::bit::pack] colors]]}]
+    } finally {
+        rename tk_chooseColor {}
+        rename gk::test::chooseColor tk_chooseColor
+    }
+    gk::avatar::edit::reset
+    destroy $gk::looked::w
+    set r
+} {{#ff8800} 1 #ff8800 1 1 1 1 0 1}
+
+# "none" stays selected after a stroke, and a look with no color selects
+# it.
+test looked-none {
+    gk::avatar::edit::reset
+    gk::looked::show
+    set gk::looked::color .
+    gk::looked::paint 130 10
+    gk::looked::commit
+    set r [list $gk::looked::color [string index [lindex [gk::looked::stored] 0] 3]]
+    set gk::looked::color b
+    set keep [gk::bit::pack]
+    dict set gk::bit::pack colors {}
+    gk::looked::colors
+    lappend r $gk::looked::color
+    set gk::bit::pack $keep
+    # The line under the swatches shows the color that paints.
+    gk::looked::colors
+    set gk::looked::color c
+    set c $gk::looked::w.main.colors
+    foreach m {mnone mcb mcc} {
+        lappend r [expr {[$c.$m cget -background] eq [gk::theme::color text]}]
+    }
+    gk::avatar::edit::reset
+    destroy $gk::looked::w
+    set r
+} {. . . 0 0 1}
+
+test looked-keys {
+    gk::avatar::edit::reset
+    gk::looked::show
+    set gk::looked::cursor {0 0}
+    set gk::looked::color [lindex [dict keys [dict get [gk::bit::pack] colors]] 1]
+    update
+    set c $gk::looked::w.main.c
+    focus -force $c
+    event generate $c <Right>
+    event generate $c <Down>
+    event generate $c <Left>
+    event generate $c <Up>
+    event generate $c <Right>
+    event generate $c <Return>
+    set r [list $gk::looked::cursor [expr {[string index [lindex [gk::looked::stored] 0] 1] eq $gk::looked::color}]]
+    event generate $c <Delete>
+    lappend r [string index [lindex [gk::looked::stored] 0] 1] [llength [$c find withtag cursor]]
+    gk::avatar::edit::reset
+    destroy $gk::looked::w
+    set r
+} {{1 0} 1 . 2}
+
+# A look with 16 colors has room for a new one when a color has no cell.
+test avatar-colors-room {
+    gk::avatar::edit::reset
+    set n [dict size [dict get [gk::bit::pack] colors]]
+    foreach k [lrange {q r s t u v w x} 0 [expr {16 - $n}]] v {1 2 3 4 5 6 7 8} {
+        if {$k ne ""} {gk::avatar::edit::change [list colors [list $k #0${v}0000]]}
+    }
+    set colors [dict get [gk::bit::pack] colors]
+    set r [list [dict size $colors] [dict exists $colors q] [dict exists $colors r]]
+    gk::avatar::edit::reset
+    set r
+} {16 0 1}
+
+# PNGs of another program with new colors load, also when avatar.json
+# names 16 colors.
+test avatar-colors-stale {
+    set p [gk::avatar::load [gk::files::asset bit]]
+    set dir [file join [gk::test::tempdir] stale]
+    gk::avatar::save $p $dir
+    set f [open [file join $dir avatar.json]]
+    set text [read $f]
+    close $f
+    set names {}
+    foreach k [split abcdefghijklmnop ""] {lappend names "\"$k\": \"#0000[format %02x [scan $k %c]]\""}
+    regsub {"colors": \{[^\}]*\}} $text "\"colors\": {[join $names ,]}" text
+    set f [open [file join $dir avatar.json] w]
+    puts $f $text
+    close $f
+    set q [gk::avatar::load $dir]
+    list [expr {[dict get $q colors] eq [dict get $p colors]}] [string match *#000061* $text]
+} {1 1}
