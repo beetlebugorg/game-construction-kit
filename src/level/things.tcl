@@ -174,8 +174,9 @@ proc gk::things::pick {d which} {
     variable plurals
     set objs [dict get $d objects]
     set w [string tolower [string trim $which]]
-    regsub {^(all( of)? the |the |every |each )} $w "" w
-    if {$w in {all everything "" things objects}} {return [lmap o $objs {dict get $o id}]}
+    if {$w in {"the thing" "the object" thing object}} {error "Which object? Give an id, a kind like coins, or all."}
+    regsub {^(all( of)? the |all |the |every |each )} $w "" w
+    if {$w in {all everything "" things objects thing object}} {return [lmap o $objs {dict get $o id}]}
     if {[string is list $w] && [llength $w] && [llength [lmap n $w {if {[string is integer -strict $n]} {set n} continue}]] == [llength $w]} {
         set ids [lmap o $objs {dict get $o id}]
         foreach n $w {if {$n ni $ids} {error "no object #$n in this level"}}
@@ -204,7 +205,9 @@ proc gk::things::kindsHere {objs} {
 
 # The words of a child for a change, like "faster", as {key value}, or
 # {} when they name no change. A word with a negation in the three words
-# before it ("not faster", "don't make it faster") is skipped.
+# before it ("not faster", "don't make it faster") is skipped. So is one
+# direction after "move", "put", or "push" ("move the platform up"),
+# which names a new place. "move up and down" is a setting.
 proc gk::things::word {text} {
     variable words
     set toks [regexp -all -inline {[a-z-]+} [string map {' {}} [string tolower $text]]]
@@ -216,6 +219,8 @@ proc gk::things::word {text} {
         set negated 0
         foreach b $before {if {$b in $negations} {set negated 1}}
         if {$negated} continue
+        if {$w in {up down} && [regexp {(^| )(move|put|push) } "[lrange $toks 0 $i] "]
+                && [expr {$w eq "up" ? "down" : "up"}] ni $toks} continue
         return [dict get $words $w]
     }
     return {}

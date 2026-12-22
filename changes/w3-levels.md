@@ -1,0 +1,5 @@
+- **Levels after Oops:** a change right after an undo starts from the level that the undo put back, and has an undo step of its own. Before, the change could write the old level over it.
+- **Objects off:** in the Levels tab, a drag and a shift-click skip the objects when Objects is off, as a click does.
+- **Colors on a C64 level:** the Colors button shows at once that only NES levels have color sets.
+- **Size of a top-down level:** a drag of the corner far past the largest size stops at the last whole room.
+- **Words for things:** "every object", "all objects", and "each thing" pick every object. "Move the platform up" no longer changes the trip of the platform to up and down.

@@ -866,3 +866,19 @@ test level-grip-topdown-cap {
     }
     set r
 } {{1024 1023} 1 0}
+
+test level-things-pick-every {
+    set d [gk::level::place [gk::level::new side 20 10] coin "" 3 1 2]
+    lmap w {all "every object" "each thing" "all objects" "all things" "all coins"} {gk::things::pick $d $w}
+} {{1 2 3} {1 2 3} {1 2 3} {1 2 3} {1 2 3} {1 2 3}}
+
+# "the object" names one object with no id: a delete must not get all.
+test level-things-pick-the-object {
+    set d [gk::level::place [gk::level::new side 20 10] coin "" 3 1 2]
+    list [catch {gk::things::pick $d "the object"} m] $m
+} {1 {Which object? Give an id, a kind like coins, or all.}}
+
+# "move the platform up" names a place, and "up" alone names a setting.
+test level-things-move-words {
+    lmap t {up down "move the platform up" "move it down" "make it move up and down" "it goes up" "not locked"} {gk::things::word $t}
+} {{moves up-down} {moves up-down} {} {} {moves up-down} {moves up-down} {}}
