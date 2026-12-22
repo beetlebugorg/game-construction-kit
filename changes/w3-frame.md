@@ -1,0 +1,1 @@
+- **The window and the grown-ups' menu**: a second click on Bit keeps the box to type open with its words, and a sent line leaves the box empty. The grown-ups' menu opens above its button. "Restart the agent program" starts the program again at once. When the MCP bridge does not start, "What Bit did" shows the error.

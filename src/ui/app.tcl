@@ -86,13 +86,7 @@ proc gk::app::start {{demo c64}} {
     gk::sel::onchange gk::app::selChanged
     gk::sel::onchange {apply {{d text} {gk::firstrun::event select}}}
     gk::files::onchange gk::app::fileChanged
-    if {[catch {gk::bridge::start} port]} {
-        .status.bridge configure -text "no MCP bridge: $port"
-        gk::log "no MCP bridge: $port"
-    } else {
-        .status.bridge configure -text ""
-        gk::log "MCP bridge on port $port"
-    }
+    bridge
     set ::gk::agent::listener gk::talk::agent
     set ::gk::voice::stt::speech::onprogress gk::app::download
     gk::talk::bind
@@ -110,6 +104,19 @@ proc gk::app::start {{demo c64}} {
     }
     if {!$::gk::headless && [gk::firstrun::due]} {after 800 gk::firstrun::start}
     focus .
+}
+
+# Starts the bridge. A failure shows in the status bar and in the drawer
+# of the log.
+proc gk::app::bridge {} {
+    if {[catch {gk::bridge::start} port]} {
+        .status.bridge configure -text "no MCP bridge: $port"
+        gk::log "no MCP bridge: $port"
+        gk::drawer::add error "no MCP bridge: $port"
+    } else {
+        .status.bridge configure -text ""
+        gk::log "MCP bridge on port $port"
+    }
 }
 
 # The part of the screen that the window may use: X Y WIDTH HEIGHT. On

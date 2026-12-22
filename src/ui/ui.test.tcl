@@ -256,3 +256,26 @@ test grownups-restart {
     }
     list [expr {$b ne ""}] [expr {$a ne $b}]
 } {1 1}
+
+# A bridge that does not start shows its error in the status bar and in
+# the drawer.
+test app-bridge-failure {
+    rename gk::bridge::start gk::test::realBridge
+    proc gk::bridge::start {} {error "port busy"}
+    set old [.status.bridge cget -text]
+    try {
+        gk::app::bridge
+        set r [list [.status.bridge cget -text] [lrange $::gk::drawer::lines end-1 end]]
+    } finally {
+        rename gk::bridge::start ""
+        rename gk::test::realBridge gk::bridge::start
+        .status.bridge configure -text $old
+    }
+    set r
+} {{no MCP bridge: port busy} {error {no MCP bridge: port busy}}}
+
+# A line of an unknown kind is an error, and the log does not keep it.
+test drawer-bad-kind {
+    set n [llength $::gk::drawer::lines]
+    list [catch {gk::drawer::add undo x}] [expr {[llength $::gk::drawer::lines] - $n}]
+} {1 0}

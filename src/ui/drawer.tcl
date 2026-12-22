@@ -25,6 +25,7 @@ proc gk::drawer::build {w} {
 
 proc gk::drawer::add {kind text} {
     variable lines
+    if {$kind ni {you bit done tool error}} {error "no kind of line \"$kind\""}
     lappend lines $kind $text
     if {[llength $lines] > 800} {set lines [lrange $lines end-599 end]}
     put $kind $text
