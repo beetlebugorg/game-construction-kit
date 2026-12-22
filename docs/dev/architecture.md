@@ -31,11 +31,11 @@ The rule "Zig first" puts each computation of bytes or of samples in layer 1, so
 | `src/target/nes/` | The NES | `lib.tcl` (the NES library of a project: the CHR, the levels, the sprites, the tunes, and the sounds as procs of the 6502 subset), `things.tcl` (the locked doors, the keys, and the goals of a level in that library), `build.tcl` (the build and the run of game.tcl through `ztcl::nes`), `ines.zig`, `preview.zig` (the preview program), `export.tcl`, `machine.zig` and `nestopia.cpp` (Nestopia UE behind the API of a machine). |
 | `src/mcp/` | MCP | `bridge.tcl`, `server.tcl`, `tools.tcl`. |
 | `src/ui/` | The window | `app.tcl` (the tabs, the bar of Bit, the status bar), `bit.tcl` (Bit and its bubble), `drawer.tcl` (the log of the turns), `firstrun.tcl` (the first run with Bit, and the 3 game types), `grownups.tcl` (the menu and the voice settings), `scroll.tcl` (a column that scrolls on a short window), `screen.zig` (`gamekit::workarea`, the part of the screen that the window may use), `theme.tcl`. |
-| `src/voice/` | The voice | `voice.tcl` (the interface of a backend, the order, the settings), one file for each backend (`stt_speech.tcl`, `stt_system.tcl`, `stt_cloud.tcl`, `tts_ours.tcl`, `tts_system.tcl`, `tts_cloud.tcl`), `fetch.tcl` (the download of a model), `talk.tcl` (push to talk and the turn). |
+| `src/voice/` | The voice | `voice.tcl` (the interface of a backend, the order, the settings), one file for each backend (`stt_speech.tcl`, `stt_system.tcl`, `stt_cloud.tcl`, `tts_ours.tcl`, `tts_system.tcl`, `tts_cloud.tcl`), `fetch.tcl` (the download of a model), `command.tcl` (the short commands that need no agent), `endpoint.tcl` (the silence that ends a request, by its words), `names.tcl` (the names of the project in the words), `talk.tcl` (push to talk and the turn). |
 | `src/agent/` | The agent | `agent.tcl` (`claude -p` with JSON lines), `ack.tcl` (the first words of Bit). |
 | `src/project/undo.tcl` | Undo | The checkpoints of the files for Oops. |
 | `tests/` | The test harness | `run.tcl`. The tests of each area are next to its code: `src/AREA/AREA.test.tcl`, and `src/target/TARGET/TARGET.test.tcl` for a target. The unit tests of Zig are in each `.zig` file. |
-| `tools/dev/` | `./dev` | `main.tcl`, `check.tcl`, `land.tcl`, `release.tcl`. |
+| `tools/dev/` | `./dev` | `main.tcl`, `check.tcl`, `land.tcl`, `release.tcl`, `voice.tcl` (the speed and the accuracy of the voice). |
 | `tools/release/` | Release programs | `build.tcl`. |
 | `tools/docs/` | Screenshots | `shots.tcl`. |
 | `tools/research/` | Research measures | `raycast.tcl` and `raycast-way1.tcl` to `raycast-way3.tcl`: the cycles of the ways of a first person view on the C64 (`./dev raycast`). |

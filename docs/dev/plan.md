@@ -37,8 +37,8 @@ Each line is a target that a test measures (`src/voice/voice.test.tcl`).
 | Target | The test | State |
 |---|---|---|
 | Bit shows that it hears under 100 ms after the space bar or a click. | `latency-listen` | Passes. |
-| The text is back under 1 s after the child stops: the STT streams while the child talks, and ends on a silence (no stop button). | `latency-text`: the words of `say` at the speed of the audio into the stream of ztcl::speech | Needs the model in the cache and a release build: a Debug build of the kernels is too slow. |
-| The first spoken word under 2 s: Bit says a short "OK, making it longer!" from the request at once, then the answer. | `latency-first-word` | Passes with `say` on macOS. |
+| The text is back under 1 s after the child stops: the model decodes while the child talks, and the listen ends on a silence that fits the words (no stop button). | `latency-text`: the words of `say` at the speed of the sound into a listen; `./dev voice` for 70 requests | Needs the model in the cache and a release build: a Debug build of the kernels is too slow. |
+| The first spoken word under 2 s: Bit says a short "OK, making it longer!" from the request at once, then the answer. | `latency-first-word`, and `./dev voice` | Passes with `say` on macOS. |
 | The window never waits: each turn of the agent runs in the background, and the game keeps running. | `agent-turn-fake`: no gap of the event loop over 100 ms during a turn of 1.5 s of a fake agent | See the test. |
 | One way to talk: a big Bit (hold or tap) and the space bar. No settings to start. | `latency-listen` and the start of the window | Done. |
 | The model downloads in the background at the first launch, not at the first word. | `gk::app::start` | Done. |
@@ -53,7 +53,7 @@ Each line is a target that a test measures (`src/voice/voice.test.tcl`).
 | Part | State |
 |---|---|
 | Bit: the pixel robot, its states, the bubble that fades, the download bar | Done (`src/ui/bit.tcl`). Its picture goes to the owner before the README. |
-| Push to talk, the endpoint on silence, the typed line, the words undo and stop | Done (`src/voice/talk.tcl`). |
+| Push to talk, the live words, the end of a request by its words, the typed line, the short commands with no agent | Done (`src/voice/talk.tcl`, `endpoint.tcl`, `command.tcl`). [voice-speed.md](voice-speed.md) has the measures. |
 | The backends of STT and TTS, their order and settings | Done for ztcl::speech and the voices of the system; the other slots wait (`docs/voice.md`). |
 | The agent in the background, one session for each project | Done (`src/agent/agent.tcl`). |
 | The drawer of the log, the grown-ups' menu | Done. |
